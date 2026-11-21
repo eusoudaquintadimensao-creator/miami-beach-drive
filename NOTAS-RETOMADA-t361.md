@@ -291,3 +291,11 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 14:06 site check d (1280x720) PASS: /, /solara-bay/, /neon-distrito/ 200, canvas+MBD, 0 SW, 0 caches, 0 erros. Script /workspace/t441/sitecheck.js.
 - 14:08 site check i (390x844) PASS igual. Próximo: imagens email, NOTAS.md do site, commit notas.
 - 14:10 imagens email em /workspace/t441/email/ (1 cartão Solara, 2 olho3 celular, 3 olho3 deitado). NOTAS.md do site atualizado. t441 CONCLUÍDO; falta só o relatório.
+
+## t467 14:00 (21/11) avatares masculinos/armadura — INÍCIO
+- Solara HEAD 4a90cff. Plano: auditar modelos (src/*), armadura plated, roupas masculinas; depois overlaps (bolha pedestre vs olho, recado vs minimapa); sweep; push; port Neon; deploy site.
+- 14:20 servidor Solara t467 na porta 8767 (8765 é de /workspace/wt-sol, não mexer). Vitrine test/vitrine.html + /workspace/t467/vit.js.
+- 14:55 t467 em progresso: avatar.js mascBuild (porte masc. no ele.glb, ombros nas trilhas), wardrobe calças masc. retas/cinto/botões/bota/relógio, itens novos. Falta: armadura plated, crowd, overlaps.
+- 15:20 t467: heroes.js plateArmor/plateHelmet/segPlate (ARMOR.low no main), titã/solar/sentinela/férreo/titã com placas, capa do Férreo estreita; wardrobe Davi de traje = placas; people.js homens (ímpar) cores masc + tronco 1.16. Próximo: teste no jogo + overlaps.
+- 16:05 t467: notePush (recado empurra HUD do alto) + msgguard say.top desvia HUD; test/t467.js. Rodando t467 i.
+- 16:20 t467: recado espera menu dos olhos fechar (celular em pé); eyes.js mTop com push. run1.sh (t467 i/il/d) rodando → /workspace/t467/run1.out
