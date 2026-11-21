@@ -272,3 +272,22 @@ Plano: src/wardrobe.js (catálogo roupas m/f + acessórios presos aos ossos + tr
 - t439 sweep14 FIM: t388 d/i, t401 d/i, t436 i, t423 i PASS; t432 local PASS (2392 KB sem gzip, 1º quadro 4,8 s, pronto 16 s, heap 87 MB). Push agora.
 - 21:0x rótulos: Heli, volume '66%'/'Mudo'; SW v33 solara-v33-2026-11-15-olhos-rotulos; t439 il/i PASS. v32 já estava no ar (t432 live 835 KB/1,9 s/10,2 s, t439 live i PASS).
 - t439 AO VIVO v33 (eyes.js com 'Heli'), t432 live PASS. Neon/site NÃO mexidos.
+- 21:01 t441 APROVADO: portar t435–t440 para Neon + redeploy site MIAMI DRIVE (Solara v33 + Neon novo). Início.
+- 19/11 21:32 t441 retomado (nada feito antes). Servidores 8765/8766 religados (python http.server).
+- t441 passo 1: merge 3-vias (git merge-file base=Solara 74daa21, theirs=21fa929) em Neon; novos arquivos copiados. Conflitos: index.html, home, jetrace, loadman, main, serpentina, ui, world, sw.
+t441 passo 2: ldsolara TX Neon, áudio intro Neon (gen /workspace/t441/gen.py), acento #29f0ff, loadman regen
+t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (Solara idem) → t439 robusto (anim/espera). Sweep: /workspace/t441/sweepN.sh > sweepN.out
+- 21/11 13:35 t441 retomado: port Neon estava COMPLETO no disco (sweepN 19/11 22:31 quase todo PASS). Commitado em 7 commits locais (até 5cf6a42 ). Falta: t437note (aSec/bJump timing, carga), sweep curto de novo, push, site.
+- 13:40 sweepR (t439 4 setups, t437note, t436 i, serp/t423/t413 i, t432) → /workspace/t441/sweepR.out
+- 13:50 Neon: em vez do SW 'mesma versão' (t439), aplicado KILL-SWITCH igual Solara 8b9305f (outro agente achou ERR_FAILED na Cloudflare: index.html 307 no cache). Commit f99e6e8. live-drive.js espera serviceWorker.ready → trava sem SW; usar t432/t439 live.
+
+## t441 13:51 (21/11) sweepR concluído
+- Neon f99e6e8 local: t439 d/i/il/al PASS, t436 i PASS, t423 i PASS, t413 i PASS, serp i rc0, t432 PASS (kb 2396, firstFrame 5331, ready 18752).
+- t437note FAIL só timing (Solara igual com load 13). Próximo: rerun t437note com load baixo, push Neon, verificar live, deploy site.
+- 13:55 Neon push f99e6e8 ok (fa6f5d9..f99e6e8). t437note i rerun aSec 16 (aVis 2.4 ok) = ambiente. Próximo: verificar Pages live.
+- 13:58 Pages live OK: sw.js neon-dist-v23-sem-sw, eyes.js 200, intro-pt 200; t432 live PASS (kb 862, firstFrame 2988, ready 11621, fpsMin 3.7); t439 live PASS. Prints Neon copiados p/ /workspace/t441/prints/. Próximo: deploy site.
+- 14:00 site build: solara 8b9305f + neon f99e6e8 (neon-dist-v23 sem-sw), manifest 2290 arquivos. Próximo: session.js via MCP, upload.py, gerar-put-sem-segredo, put.
+- 14:03 site PUT ok (etag 8cf71544…). Próximo: verificar /solara-bay/ e /neon-distrito/.
+- 14:06 site check d (1280x720) PASS: /, /solara-bay/, /neon-distrito/ 200, canvas+MBD, 0 SW, 0 caches, 0 erros. Script /workspace/t441/sitecheck.js.
+- 14:08 site check i (390x844) PASS igual. Próximo: imagens email, NOTAS.md do site, commit notas.
+- 14:10 imagens email em /workspace/t441/email/ (1 cartão Solara, 2 olho3 celular, 3 olho3 deitado). NOTAS.md do site atualizado. t441 CONCLUÍDO; falta só o relatório.
