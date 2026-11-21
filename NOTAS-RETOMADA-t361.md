@@ -299,3 +299,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 15:20 t467: heroes.js plateArmor/plateHelmet/segPlate (ARMOR.low no main), titã/solar/sentinela/férreo/titã com placas, capa do Férreo estreita; wardrobe Davi de traje = placas; people.js homens (ímpar) cores masc + tronco 1.16. Próximo: teste no jogo + overlaps.
 - 16:05 t467: notePush (recado empurra HUD do alto) + msgguard say.top desvia HUD; test/t467.js. Rodando t467 i.
 - 16:20 t467: recado espera menu dos olhos fechar (celular em pé); eyes.js mTop com push. run1.sh (t467 i/il/d) rodando → /workspace/t467/run1.out
+- 14:55 PAUSA (t468): WIP t467 salvo no branch local wip-t467 (não publicado). Retomar: git checkout wip-t467, rodar run1.sh (t467 i/il/d), sweep, merge em main, push, portar Neon, deploy site.
