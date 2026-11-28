@@ -302,3 +302,5 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 14:55 PAUSA (t468): WIP t467 salvo no branch local wip-t467 (não publicado). Retomar: git checkout wip-t467, rodar run1.sh (t467 i/il/d), sweep, merge em main, push, portar Neon, deploy site.
 - 11:40 (28/11) retomada t469: branch wip-t467; box restaurada, reinstalei node_modules do miami-test; ui.bubbleAvoid (fala a pé desvia HUD) adicionada
 - 11:55 t467: NOTE_SKIP inclui MSG_IDS (briga radio×push resolvida); test fecha nota. run2.sh → /workspace/t467/run2.out
+- 11:54 t467 d/i/il/al PASS (Solara wip-t467 4b90c77). Rodando sweepS.sh → /workspace/t467/sweepS.out
+- 12:12 sweepS: t439/t413 d/i falharam bClean×bEye2 (push com dy diferente) → notePush agora agrupa por x e desce junto. sweepT.sh → sweepT.out
