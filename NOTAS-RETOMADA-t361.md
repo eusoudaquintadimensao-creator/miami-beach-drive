@@ -307,3 +307,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 12:22 commit 195bd38; sweepT rodando (t439 d/i/il PASS, al timeout screenshot → repetir)
 - 12:40 sweepT: tudo PASS (t436 i, t423 i, t426 x4, t432 kb2417 ff4775 ready15851 fpsMin5.4, t467 i/il/d, t413 d/il/al, t439 d/i/il) EXCETO t413 i (#note phone coberto por mapa empurrado) → note entra no push (a pé) + msgguard avoidHud p/ note; sweepU.sh rodando
 - 12:52 t413 i corrigido: #note entra no push a pé (sem transição) + phoneNote chama notePush; t413 i PASS; rodando sweepT.sh completo (sweepT2.out)
+13:11 t413: removi campos de diagnóstico do teste 2 (só {bad}); sweepT2 ALL PASS (t439/t413/t426 x4, t423 i, t467 i/il/d, t436 i, t432 kb2418 ff4809 ready15980 fpsMin3.7 heap103 PASS).
