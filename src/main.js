@@ -59,7 +59,7 @@ import { Gifts } from './gifts.js';
 import { Street } from './street.js';
 import { DriveUI, respawnFade } from './driveui.js';
 import { setupTopBar } from './topbar.js';
-import { setupMsgGuard } from './msgguard.js';
+import { setupMsgGuard, MSG_IDS } from './msgguard.js';
 import { setupEyes } from './eyes.js';
 import { flyCam } from './flyover.js';
 
@@ -1074,7 +1074,7 @@ function solNext() {
   const need = (opt.ms || 2400) / 1000; let vis = 0, tl = performance.now(); const tick = (now) => { if (gone) return; const d = Math.min(0.1, Math.max(0, (now - tl) / 1000)); tl = now; if (!down) vis += hold ? d * 0.25 : d; /* t439: mouse parado em cima não prende o recado (nem a fila) para sempre */ lg.vis = +vis.toFixed(2); if (vis >= need) close(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 }
 // t467: enquanto o recado está na tela, os controles do alto que ele cobriria descem (como notificação de celular empurrando a tela)
-const NOTE_SKIP = new Set(['say', 'toast', 'big', 'note', 'area', 'eyeMenu', 'stickZone', 'touch', 'phone', 'pauseMenu', 'mapFull', 'fade', 'prompt', 'radioSub', 'mis', 'misTime']);
+const NOTE_SKIP = new Set([...MSG_IDS, 'say', 'toast', 'big', 'note', 'area', 'eyeMenu', 'stickZone', 'touch', 'phone', 'pauseMenu', 'mapFull', 'fade', 'prompt', 'radioSub', 'mis', 'misTime']); // mensagens (MSG_IDS) já são posicionadas pelo msgguard
 const curDy = (e) => { const t = getComputedStyle(e).translate; if (!t || t === 'none') return 0; const p = t.split(' '); return parseFloat(p[1] || 0) || 0; };
 function notePush(el) {
   const hud = document.getElementById('hud'), ey = document.getElementById('eyes'); const els = [...(hud ? hud.children : []), ...(ey ? ey.children : [])].filter(e => e.id && e.id !== 'eyes' && !NOTE_SKIP.has(e.id) && !e.classList.contains('solNote'));
