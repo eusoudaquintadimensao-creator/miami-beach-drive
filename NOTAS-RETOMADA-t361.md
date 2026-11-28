@@ -313,3 +313,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 13:35 site republicado (Solara b5a7af9 / Neon e260465), sitecheck d+i PASS (200, canvas, 0 SW, 0 caches, 0 erros). Contadores intactos. Imagens em /workspace/t467/email/ (1 armaduras, 2 roupas, 3 recado no celular). E-mail NÃO enviado.
 
 ## t470 13:36 FASE 0 (pesquisa /workspace/t470/PESQUISA-ULTRA-REALISMO.md): tone mapping A/B, meshopt nos GLB de avatar, portão do pacote HD, resolução dinâmica com histerese. Ramo wip-t470 (base 661d4bb). Linha de base t432: kb2418 ff4809 ready15980 fpsMin3.7 heap103 (local); live kb869 ff1831 ready9916.
+13:43 t470 Solara WIP commit: look.js (A/B: Neutral escolhido; ACES 141/76/38 lum, Neutral 155/89/43 com sat +11..28%, AgX nublado sd 40), meshopt (ele 217→105 KB, ela 222→109 KB; gzip 80→46 KB; decoder 24.8 KB/6.4 KB gz), hdpack.js (portão), adapt() com p90 + teto 90 s. Falta: rodar t470 + sweep.
