@@ -1079,12 +1079,17 @@ const curDy = (e) => { const t = getComputedStyle(e).translate; if (!t || t === 
 function notePush(el) {
   const hud = document.getElementById('hud'), ey = document.getElementById('eyes'); const els = [...(hud ? hud.children : []), ...(ey ? ey.children : [])].filter(e => e.id && e.id !== 'eyes' && !NOTE_SKIP.has(e.id) && !e.classList.contains('solNote'));
   const on = el && el.isConnected; const nrc = on ? el.getBoundingClientRect() : null; const nb = on ? el.offsetTop + el.offsetHeight : 0, nl = on ? nrc.left : 0, nr = on ? nrc.right : 0; // horizontal pelo retângulo (translateX(-50%)), altura sem a animação de entrada
-  const pushed = [];
-  for (const e of els) { let dy = 0;
-    if (on) { const cs = getComputedStyle(e); if (cs.display !== 'none' && cs.visibility !== 'hidden') { const o = curDy(e); let L = 1e9, R = -1e9, T = 1e9, B = -1e9;
+  const pushed = []; const info = [];
+  for (const e of els) { let need = 0, L = 1e9, R = -1e9;
+    const cs = getComputedStyle(e); if (cs.display !== 'none' && cs.visibility !== 'hidden') { const o = curDy(e); let T = 1e9, B = -1e9;
       for (const k of [e, ...e.querySelectorAll('button,canvas')]) { const q = k.getBoundingClientRect(); if (q.width < 3 || q.height < 3) continue; if (k !== e && getComputedStyle(k).display === 'none') continue; L = Math.min(L, q.left); R = Math.max(R, q.right); T = Math.min(T, q.top - o); B = Math.max(B, q.bottom - o); }
-      if (R > L && B - T < innerHeight * 0.6 && Math.min(R, nr) - Math.max(L, nl) > 2 && T < nb + 4) dy = Math.ceil(nb + 6 - T); } }
-    if (dy !== (e._np || 0)) { e.style.transition = 'translate .3s ease'; e.style.translate = dy ? `0 ${dy}px` : ''; e._np = dy; } if (dy) pushed.push(e.id); }
+      if (R > L && B - T < innerHeight * 0.6 && (!on || T < nb + 120)) { info.push({ e, L, R, T }); if (on && Math.min(R, nr) - Math.max(L, nl) > 2 && T < nb + 4) info[info.length - 1].need = Math.ceil(nb + 6 - T); } } }
+  // grupos que se tocam na horizontal descem juntos (mesmo deslocamento) para não se atropelarem
+  const grp = info.map((_, i) => i); const f = (i) => grp[i] === i ? i : (grp[i] = f(grp[i]));
+  for (let i = 0; i < info.length; i++) for (let j = i + 1; j < info.length; j++) if (Math.min(info[i].R, info[j].R) - Math.max(info[i].L, info[j].L) > 1) grp[f(j)] = f(i);
+  const gd = new Map(); info.forEach((o, i) => { const g = f(i); gd.set(g, Math.max(gd.get(g) || 0, o.need || 0)); });
+  info.forEach((o, i) => { const dy = on ? gd.get(f(i)) : 0; const e = o.e; if (dy !== (e._np || 0)) { e.style.transition = 'translate .3s ease'; e.style.translate = dy ? `0 ${dy}px` : ''; e._np = dy; } if (dy) pushed.push(e.id); });
+  for (const e of els) if (e._np && !info.some(o => o.e === e)) { e.style.translate = ''; e._np = 0; }
   G.notePushed = pushed; return pushed;
 }
 G.solaraNote = solaraNote; G.notePush = notePush;
