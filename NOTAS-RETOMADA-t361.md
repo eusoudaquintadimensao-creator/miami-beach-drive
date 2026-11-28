@@ -316,3 +316,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 13:43 t470 Solara WIP commit: look.js (A/B: Neutral escolhido; ACES 141/76/38 lum, Neutral 155/89/43 com sat +11..28%, AgX nublado sd 40), meshopt (ele 217→105 KB, ela 222→109 KB; gzip 80→46 KB; decoder 24.8 KB/6.4 KB gz), hdpack.js (portão), adapt() com p90 + teto 90 s. Falta: rodar t470 + sweep.
 13:46 t470.js d PASS (meshopt ele/ela 31 ossos 7 clipes, HD gate, histerese 6 trocas). Rodando sweepV (t439 t413 t426 t423 t467 t436 t470 t432).
 14:15 sweepV Solara ALL PASS (t439/t413/t426 x4, t423 i, t467 x4, t470 i/il/d, t436 i, t432). Peso: t432 antes-do-pronto kb 2418→2449 (+31: decodificador 24 KB bruto/~6,4 KB gzip + código) mas depois do play 227→116 KB (GLBs 217→106 KB cada): total 2645→2565 KB (-80). first frame 4795→4926 ms, ready 16045→16541 ms, heap 82→104 MB (ruído do swiftshader), fpsMin 5.3→4.3.
+14:26 merge ff wip-t470 → main e push (sweepV ALL PASS).
