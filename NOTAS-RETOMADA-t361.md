@@ -304,3 +304,5 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 11:55 t467: NOTE_SKIP inclui MSG_IDS (briga radio×push resolvida); test fecha nota. run2.sh → /workspace/t467/run2.out
 - 11:54 t467 d/i/il/al PASS (Solara wip-t467 4b90c77). Rodando sweepS.sh → /workspace/t467/sweepS.out
 - 12:12 sweepS: t439/t413 d/i falharam bClean×bEye2 (push com dy diferente) → notePush agora agrupa por x e desce junto. sweepT.sh → sweepT.out
+- 12:22 commit 195bd38; sweepT rodando (t439 d/i/il PASS, al timeout screenshot → repetir)
+- 12:40 sweepT: tudo PASS (t436 i, t423 i, t426 x4, t432 kb2417 ff4775 ready15851 fpsMin5.4, t467 i/il/d, t413 d/il/al, t439 d/i/il) EXCETO t413 i (#note phone coberto por mapa empurrado) → note entra no push (a pé) + msgguard avoidHud p/ note; sweepU.sh rodando
