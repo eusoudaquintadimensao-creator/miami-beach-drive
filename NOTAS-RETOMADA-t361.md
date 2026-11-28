@@ -311,3 +311,5 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 13:12 Solara main ff-merge wip-t467 e push: b5a7af9 (4a90cff..b5a7af9). Aguardando Pages.
 13:16 Solara Pages no ar (b5a7af9): mascBuild/bubbleAvoid/plateArmor/phoneNote confirmados. t432 live PASS kb869 ff1831 ready9916 fpsAvg5.1 heap94. t467 i-live PASS (recado/fala/armadura).
 13:35 site republicado (Solara b5a7af9 / Neon e260465), sitecheck d+i PASS (200, canvas, 0 SW, 0 caches, 0 erros). Contadores intactos. Imagens em /workspace/t467/email/ (1 armaduras, 2 roupas, 3 recado no celular). E-mail NÃO enviado.
+
+## t470 13:36 FASE 0 (pesquisa /workspace/t470/PESQUISA-ULTRA-REALISMO.md): tone mapping A/B, meshopt nos GLB de avatar, portão do pacote HD, resolução dinâmica com histerese. Ramo wip-t470 (base 661d4bb). Linha de base t432: kb2418 ff4809 ready15980 fpsMin3.7 heap103 (local); live kb869 ff1831 ready9916.
