@@ -1074,25 +1074,26 @@ function solNext() {
   const need = (opt.ms || 2400) / 1000; let vis = 0, tl = performance.now(); const tick = (now) => { if (gone) return; const d = Math.min(0.1, Math.max(0, (now - tl) / 1000)); tl = now; if (!down) vis += hold ? d * 0.25 : d; /* t439: mouse parado em cima não prende o recado (nem a fila) para sempre */ lg.vis = +vis.toFixed(2); if (vis >= need) close(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 }
 // t467: enquanto o recado está na tela, os controles do alto que ele cobriria descem (como notificação de celular empurrando a tela)
-const NOTE_SKIP = new Set([...MSG_IDS, 'say', 'toast', 'big', 'note', 'area', 'eyeMenu', 'stickZone', 'touch', 'phone', 'pauseMenu', 'mapFull', 'fade', 'prompt', 'radioSub', 'mis', 'misTime']); // mensagens (MSG_IDS) já são posicionadas pelo msgguard
+const NOTE_SKIP = new Set([...MSG_IDS.filter(i => i !== 'note'), 'say', 'toast', 'big', 'area', 'eyeMenu', 'stickZone', 'touch', 'phone', 'pauseMenu', 'mapFull', 'fade', 'prompt', 'radioSub', 'mis', 'misTime']); // mensagens (MSG_IDS) já são posicionadas pelo msgguard
 const curDy = (e) => { const t = getComputedStyle(e).translate; if (!t || t === 'none') return 0; const p = t.split(' '); return parseFloat(p[1] || 0) || 0; };
 function notePush(el) {
-  const hud = document.getElementById('hud'), ey = document.getElementById('eyes'); const els = [...(hud ? hud.children : []), ...(ey ? ey.children : [])].filter(e => e.id && e.id !== 'eyes' && !NOTE_SKIP.has(e.id) && !e.classList.contains('solNote'));
+  const hud = document.getElementById('hud'), ey = document.getElementById('eyes'); const els = [...(hud ? hud.children : []), ...(ey ? ey.children : [])].filter(e => e.id && e.id !== 'eyes' && !NOTE_SKIP.has(e.id) && !(e.id === 'note' && G.player && G.player.vehicle) /* dirigindo, o msgguard cuida do #note */ && !e.classList.contains('solNote'));
   const on = el && el.isConnected; const nrc = on ? el.getBoundingClientRect() : null; const nb = on ? el.offsetTop + el.offsetHeight : 0, nl = on ? nrc.left : 0, nr = on ? nrc.right : 0; // horizontal pelo retângulo (translateX(-50%)), altura sem a animação de entrada
   const pushed = []; const info = [];
   for (const e of els) { let need = 0, L = 1e9, R = -1e9;
     const cs = getComputedStyle(e); if (cs.display !== 'none' && cs.visibility !== 'hidden') { const o = curDy(e); let T = 1e9, B = -1e9;
       for (const k of [e, ...e.querySelectorAll('button,canvas')]) { const q = k.getBoundingClientRect(); if (q.width < 3 || q.height < 3) continue; if (k !== e && getComputedStyle(k).display === 'none') continue; L = Math.min(L, q.left); R = Math.max(R, q.right); T = Math.min(T, q.top - o); B = Math.max(B, q.bottom - o); }
-      if (R > L && B - T < innerHeight * 0.6 && (!on || T < nb + 120)) { info.push({ e, L, R, T }); if (on && Math.min(R, nr) - Math.max(L, nl) > 2 && T < nb + 4) info[info.length - 1].need = Math.ceil(nb + 6 - T); } } }
+      if (R > L && B - T < innerHeight * 0.6 && (!on || T < nb + 120 || e.id === 'note')) { info.push({ e, L, R, T }); if (on && Math.min(R, nr) - Math.max(L, nl) > 2 && T < nb + 4) info[info.length - 1].need = Math.ceil(nb + 6 - T); } } }
   // grupos que se tocam na horizontal descem juntos (mesmo deslocamento) para não se atropelarem
   const grp = info.map((_, i) => i); const f = (i) => grp[i] === i ? i : (grp[i] = f(grp[i]));
   for (let i = 0; i < info.length; i++) for (let j = i + 1; j < info.length; j++) if (Math.min(info[i].R, info[j].R) - Math.max(info[i].L, info[j].L) > 1) grp[f(j)] = f(i);
   const gd = new Map(); info.forEach((o, i) => { const g = f(i); gd.set(g, Math.max(gd.get(g) || 0, o.need || 0)); });
-  info.forEach((o, i) => { const dy = on ? gd.get(f(i)) : 0; const e = o.e; if (dy !== (e._np || 0)) { e.style.transition = 'translate .3s ease'; e.style.translate = dy ? `0 ${dy}px` : ''; e._np = dy; } if (dy) pushed.push(e.id); });
+  info.forEach((o, i) => { const dy = on ? gd.get(f(i)) : 0; const e = o.e; if (dy !== (e._np || 0)) { e.style.transition = e.id === 'note' ? 'none' : 'translate .3s ease'; e.style.translate = dy ? `0 ${dy}px` : ''; e._np = dy; } if (dy) pushed.push(e.id); });
   for (const e of els) if (e._np && !info.some(o => o.e === e)) { e.style.translate = ''; e._np = 0; }
   G.notePushed = pushed; return pushed;
 }
 G.solaraNote = solaraNote; G.notePush = notePush;
+{ const pn = G.ui && G.ui.phoneNote; if (pn) G.ui.phoneNote = function (...a) { const r = pn.apply(this, a); const sn = document.querySelector('.solNote'); if (sn) { notePush(sn); requestAnimationFrame(() => notePush(sn)); } return r; }; } /* t467: o aviso do celular entra já fora do minimapa empurrado */
 function solaraHi() { G.solaraHiShow = solaraHi;
   if (document.getElementById('solaraHi')) return;
   solaraNote('Oi, eu sou a Solara! Se precisar sair do jogo, é só arrastar para cima.' + (touch ? ' Tela cheia fica na pausa ⏸.' : ''));
