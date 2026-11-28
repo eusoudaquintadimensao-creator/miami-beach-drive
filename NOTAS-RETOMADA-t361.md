@@ -308,3 +308,6 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 12:40 sweepT: tudo PASS (t436 i, t423 i, t426 x4, t432 kb2417 ff4775 ready15851 fpsMin5.4, t467 i/il/d, t413 d/il/al, t439 d/i/il) EXCETO t413 i (#note phone coberto por mapa empurrado) → note entra no push (a pé) + msgguard avoidHud p/ note; sweepU.sh rodando
 - 12:52 t413 i corrigido: #note entra no push a pé (sem transição) + phoneNote chama notePush; t413 i PASS; rodando sweepT.sh completo (sweepT2.out)
 13:11 t413: removi campos de diagnóstico do teste 2 (só {bad}); sweepT2 ALL PASS (t439/t413/t426 x4, t423 i, t467 i/il/d, t436 i, t432 kb2418 ff4809 ready15980 fpsMin3.7 heap103 PASS).
+13:12 Solara main ff-merge wip-t467 e push: b5a7af9 (4a90cff..b5a7af9). Aguardando Pages.
+13:16 Solara Pages no ar (b5a7af9): mascBuild/bubbleAvoid/plateArmor/phoneNote confirmados. t432 live PASS kb869 ff1831 ready9916 fpsAvg5.1 heap94. t467 i-live PASS (recado/fala/armadura).
+13:35 site republicado (Solara b5a7af9 / Neon e260465), sitecheck d+i PASS (200, canvas, 0 SW, 0 caches, 0 erros). Contadores intactos. Imagens em /workspace/t467/email/ (1 armaduras, 2 roupas, 3 recado no celular). E-mail NÃO enviado.
