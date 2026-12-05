@@ -842,11 +842,11 @@ body.touch #topBar #qCar{display:none!important} /* 🚘 Chamar já está no bot
 body.touch.land:not(.driving) #note{top:calc(var(--sat) + 58px)!important;left:calc(var(--sal) + 132px)!important;width:min(270px,36vw)!important;font-size:12px!important;padding:7px 10px!important}
 body.touch:not(.land):not(.driving) #note{top:calc(var(--sat) + 146px)!important;left:calc(var(--sal) + 10px)!important;right:auto!important;width:calc(100vw - 20px - var(--sal) - var(--sar))!important;max-width:380px;font-size:12px!important;padding:7px 10px!important}
 /* t408/t410: lojas da orla — cartão, catálogo (vidro claro) e reações do espelho */
-#lojaCard{position:absolute;left:50%;top:calc(var(--sat) + 64px);transform:translateX(-50%);pointer-events:auto;background:rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.92);border-radius:14px;padding:8px 12px;color:#fff;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.85);font-size:14px;z-index:6}
-#lojaCard[hidden]{display:none}
-#lojaCard .stAsk{display:flex;gap:8px;justify-content:center;margin-top:6px}
-#lojaCard button{min-height:40px;min-width:118px;border-radius:12px;border:1.5px solid rgba(255,255,255,.92);font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.14);text-shadow:0 1px 3px rgba(0,0,0,.85)}
-#lojaCard button.hot{background:linear-gradient(90deg,rgba(255,127,168,.75),rgba(255,209,102,.7))}
+#estabCard,#lojaCard{position:absolute;left:50%;top:calc(var(--sat) + 64px);transform:translateX(-50%);pointer-events:auto;background:rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.92);border-radius:14px;padding:8px 12px;color:#fff;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.85);font-size:14px;z-index:6}
+#estabCard[hidden],#lojaCard[hidden]{display:none}
+#estabCard .stAsk,#lojaCard .stAsk{display:flex;gap:8px;justify-content:center;margin-top:6px}
+#estabCard button,#lojaCard button{min-height:40px;min-width:118px;border-radius:12px;border:1.5px solid rgba(255,255,255,.92);font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.14);text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#estabCard button.hot,#lojaCard button.hot{background:linear-gradient(90deg,rgba(255,127,168,.75),rgba(255,209,102,.7))}
 #lojaPanel{position:fixed;right:10px;top:calc(var(--sat,0px) + 10px);bottom:calc(var(--sab,0px) + 10px);width:min(390px,46vw);z-index:40;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:18px;background:rgba(20,16,30,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,.85);color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 #lojaPanel[hidden]{display:none}
 #lojaPanel .lojaHead{display:flex;align-items:center;justify-content:space-between;font-size:17px}
@@ -866,7 +866,7 @@ body.touch:not(.land):not(.driving) #note{top:calc(var(--sat) + 146px)!important
 #lojaPanel .lojaPoses{display:flex;gap:5px;flex:none}
 #lojaPanel .lojaPoses button{flex:1;min-height:46px;border-radius:12px;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,255,255,.12);color:#fff;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #lojaPanel .lojaNote{margin:0;font-size:11px;opacity:.8}
-body.lojaOpen #mapw,body.lojaOpen #bClean,body.lojaOpen #edgeCol,body.lojaOpen #topBar,body.lojaOpen #btns,body.lojaOpen #stick,body.lojaOpen #lojaCard,body.lojaOpen #note,body.lojaOpen #toast{display:none!important}
+body.lojaOpen #mapw,body.lojaOpen #bClean,body.lojaOpen #edgeCol,body.lojaOpen #topBar,body.lojaOpen #btns,body.lojaOpen #stick,body.lojaOpen #lojaCard,body.lojaOpen #estabCard,body.lojaOpen #note,body.lojaOpen #toast{display:none!important}
 @media (orientation:portrait){#lojaPanel{left:8px;right:8px;width:auto;top:auto;height:56vh}}
 #lojaReact{position:fixed;left:12px;top:calc(var(--sat,0px) + 70px);z-index:41;pointer-events:none;color:#fff;font-weight:900;font-size:20px;text-shadow:0 2px 6px rgba(0,0,0,.8);background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.9);backdrop-filter:blur(8px);border-radius:16px;padding:8px 14px}
 #lojaReact[hidden]{display:none}#lojaReact i{font-style:normal;margin-left:8px}
