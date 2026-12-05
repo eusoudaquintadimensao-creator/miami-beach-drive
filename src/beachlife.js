@@ -45,7 +45,7 @@ export class BeachLife {
     for (let i = 0; i < N([4, 7, 10]); i++) add({ kind: 'jog', x: SHORE - 1.5 - r() * 2.5, z: -600 + r() * 1200, dir: r() < 0.5 ? 1 : -1, v: 2.6 + r() * 1.2, h: 0, day: false });
     // surfistas e nadadores
     for (let i = 0; i < N([4, 7, 10]); i++) add({ kind: 'surf', x: 400 + r() * 30, z: -560 + r() * 1120, st: r() < 0.5 ? 'wait' : 'paddle', tt: 2 + r() * 6, h: 0, day: true, board: Math.floor(r() * THEME.boards.length) });
-    for (let i = 0; i < N([6, 10, 14]); i++) add({ kind: 'swim', x: SHORE + 3 + r() * 9, z: -580 + r() * 1160, h: r() * 6, day: true });
+    for (let i = 0; i < N([6, 10, 14]); i++) add({ kind: 'swim', x: SHORE + 4.6 + r() * 8, z: -580 + r() * 1160, h: r() * 6, day: true });
     // carrinhos de picolé com vendedor (na calçada da orla)
     this.carts = [[336, -205], [336, 65], [336, 335]].filter(([x, z]) => !huts(z));
     for (const [x, z] of this.carts) add({ kind: 'vendor', x: x + 1.3, z, h: -Math.PI / 2, day: true, late: true });

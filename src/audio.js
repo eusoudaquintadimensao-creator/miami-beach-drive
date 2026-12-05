@@ -151,7 +151,7 @@ export class AudioSys {
   // 5) o poste caindo no chão depois. Tudo proporcional à velocidade (m/s). kind: 'poste' | 'sinal' (sinaleira tem mais plástico/vidro).
   poleHit(spd = 10, kind = 'poste', fall = true) {
     if (!this.ok) return; const c = this.ctx, t = c.currentTime + 0.005, out = this.bus, R = Math.random;
-    const k = Math.max(0.15, Math.min(1, spd / 18)); const env = (g, t0, a, d, node) => { node.gain.setValueAtTime(0.0001, t0); node.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), t0 + a); node.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d); };
+    const k = Math.max(0.15, Math.min(1, spd / 18)); const env = (g, t0, a, d, node) => { node.gain.value = 0.0001; node.gain.setValueAtTime(0.0001, t0); node.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), t0 + a); node.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d); };
     const nz = (t0, d, g, type, f, q = 1, sweepTo) => { const s = c.createBufferSource(); s.buffer = this.noiseBuf; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t0); if (sweepTo) fl.frequency.exponentialRampToValueAtTime(sweepTo, t0 + d); fl.Q.value = q; const v = c.createGain(); env(g, t0, 0.003, d, v); s.connect(fl); fl.connect(v); v.connect(out); s.start(t0, R() * 1.5); s.stop(t0 + d + 0.1); };
     const osc = (t0, f, d, g, type = 'sine', fTo) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0); if (fTo) o.frequency.exponentialRampToValueAtTime(fTo, t0 + d); const v = c.createGain(); env(g, t0, 0.002, d, v); o.connect(v); v.connect(out); o.start(t0); o.stop(t0 + d + 0.1); };
     // 1) pancada: corpo grave que cai de tom + sopro grave
