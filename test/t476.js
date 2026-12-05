@@ -84,7 +84,7 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
   ck('praia: dá para entrar e dirigir o jipe/picape na areia', drv.inV && drv.dist > 25 && drv.onSand, drv);
 
   // 4) personagens mais realistas (figurantes): rosto, pescoço, mãos, proporções e variedade de postura/andar, sem aumentar draw calls
-  const ch = await ev(async () => { const P = await import('/src/people.js'); const G = P.partGeos(); const W = window.__G; const cnt = g => g.attributes.position.count;
+  const ch = await ev(async () => { const P = await import(new URL('src/people.js', location.href).href); const G = P.partGeos(); const W = window.__G; const cnt = g => g.attributes.position.count;
     const dark = (() => { const c = G.head.attributes.color; let n = 0; for (let i = 0; i < c.count; i++) if (c.getX(i) < 0.3) n++; return n; })();
     const bb = k => { G[k].computeBoundingBox(); const b = G[k].boundingBox; return [+b.min.y.toFixed(3), +b.max.y.toFixed(3), +(b.max.x - b.min.x).toFixed(3)]; };
     const legW = (y) => { const p = G.leg.attributes.position; let m = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < 0.05) m = Math.max(m, Math.abs(p.getX(i))); return +m.toFixed(3); };
