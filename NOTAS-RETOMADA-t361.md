@@ -321,3 +321,5 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 15:00 site republicado (Solara dbdf615 / Neon 2e20e52), sitecheck d+i PASS (200, canvas, 0 SW, 0 caches, 0 erros). Contadores intactos. Imagens em /workspace/t470/email/ (1 Solara meio-dia ACES/Neutral, 2 Solara pôr do sol, 3 Neon noite). E-mail NÃO enviado.
 
 ## t476 09:43 (5/12) ramo wip-t476 a partir de 94f3fdf. Pedidos: 1 som de batida no poste realista; 2 estabelecimentos na orla com interior + NPCs; 3 jipes/picapes off-road na praia; 4 personagens mais realistas. Servidores 8767/8766, miami-test reinstalado.
+09:43 1) poleHit procedural (audio.js) no breakPole; clang antigo (sino triangular 0,6 s) só como reserva.
+- t476 passo 2 (09:56): src/estab.js — 4 lojas na orla x265-289 z21-128 (Café Maré, Lanchonete Onda, Surf Shop Prancha do Sol, Sorveteria Coco Gelado); casca sempre, interior sob demanda (<70m, descarta >130m), móveis/NPCs instanciados, card #estabCard (Entrar/Sair/Pedir, E). Marcador Oficina Neon (291,60) fica na calçada em frente à lanchonete (só ícone; mantido). Commit 587a22c.
