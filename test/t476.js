@@ -83,6 +83,20 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
     const r = { inV, dist: +dist.toFixed(1), x: +v.x.toFixed(1), onSand, top: +(v.speed * 3.6).toFixed(0) }; MBD.leaveCar && MBD.leaveCar(true); MBD.sim(5, 1 / 30); return r; });
   ck('praia: dá para entrar e dirigir o jipe/picape na areia', drv.inV && drv.dist > 25 && drv.onSand, drv);
 
+  // 4) personagens mais realistas (figurantes): rosto, pescoço, mãos, proporções e variedade de postura/andar, sem aumentar draw calls
+  const ch = await ev(async () => { const P = await import('/src/people.js'); const G = P.partGeos(); const W = window.__G; const cnt = g => g.attributes.position.count;
+    const dark = (() => { const c = G.head.attributes.color; let n = 0; for (let i = 0; i < c.count; i++) if (c.getX(i) < 0.3) n++; return n; })();
+    const bb = k => { G[k].computeBoundingBox(); const b = G[k].boundingBox; return [+b.min.y.toFixed(3), +b.max.y.toFixed(3), +(b.max.x - b.min.x).toFixed(3)]; };
+    const legW = (y) => { const p = G.leg.attributes.position; let m = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < 0.05) m = Math.max(m, Math.abs(p.getX(i))); return +m.toFixed(3); };
+    const idle = [0.1, 0.5, 0.9].map(st => +P.poseFor('idle', 3, 0, 0, st).armL.toFixed(2)); const walk = [0.1, 0.9].map(st => +Math.abs(P.poseFor('walk', 1.2, 0.55, 0, st).armL).toFixed(2));
+    const C = W.crowd, B = W.beach; const mats = [C && C.torso.material.vertexColors, B && B.torso.material.vertexColors];
+    const parts = C ? [C.torso, C.head, C.hair, C.legs, C.arms].every(m => m.geometry.attributes.color && m.material === C.torso.material) : false;
+    const nan = ['leg', 'arm', 'torso', 'head', 'hair'].some(k => { const a = G[k].attributes.position.array; for (let i = 0; i < a.length; i++) if (!isFinite(a[i])) return true; return false; });
+    return { headV: cnt(G.head), dark, head: bb('head'), arm: bb('arm'), thigh: legW(-0.1), ankle: legW(-0.8), idle, walk, mats, parts, nan, colors: ['leg', 'arm', 'torso', 'head', 'hair'].every(k => !!G[k].attributes.color) }; });
+  ck('personagens: rosto (olhos/sobrancelhas escuros), pescoço e orelhas na malha da cabeça', ch.dark > 20 && ch.headV > 400 && ch.head[0] < 1.47 && ch.colors && !ch.nan, ch);
+  ck('personagens: proporções — coxa mais grossa que o tornozelo, mão no fim do braço', ch.thigh > ch.ankle * 1.3 && ch.arm[0] < -0.63, { thigh: ch.thigh, ankle: ch.ankle, arm: ch.arm });
+  ck('personagens: posturas paradas variadas e ritmo de braço individual ao andar', new Set(ch.idle).size === 3 && ch.walk[1] > ch.walk[0] * 1.2, { idle: ch.idle, walk: ch.walk });
+  ck('personagens: multidão e praia usam cor de vértice (rosto/sombreado) no mesmo material — sem draw calls extras', ch.mats.every(Boolean) && ch.parts, { mats: ch.mats, parts: ch.parts });
   ck('sem erros no console', errs.length === 0, errs.slice(0, 4));
   await page.screenshot({ path: `/tmp/t476-${out}.png` });
   await browser.close();

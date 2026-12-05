@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { addBox, HOOKS, surfaceY } from './world.js';
 import { canvasTex } from './util.js';
-import { partGeos, poseFor } from './people.js';
+import { partGeos, poseFor, bodyMat } from './people.js';
 const $ = (id) => document.getElementById(id);
 
 // ---- tema (o Neon Distrito troca só este bloco)
@@ -168,7 +168,7 @@ export class Estab {
     const npcs = []; L.staff.forEach(([x, z], i) => npcs.push({ x, z, h: Math.PI / 2, mode: 'chat', staff: true, ph: R(i) * 6, man: i % 2 === 1 }));
     const seats = s.chairs.filter((_, i) => R(i + 10) < 0.55).slice(0, 7); seats.forEach(([x, z, r], i) => npcs.push({ x, z, h: r + Math.PI, mode: 'sit', ph: R(i + 20) * 6, man: R(i + 30) < 0.5 }));
     L.line.forEach(([x, z], i) => npcs.push({ x, z, h: -Math.PI / 2, mode: i ? 'phone' : 'chat', ph: R(i + 40) * 6, man: i % 2 === 0 }));
-    const G = partGeos(); const mat = new THREE.MeshStandardMaterial({ roughness: 0.8 }); s.own.push(mat);
+    const G = partGeos(); const mat = bodyMat(0.78); s.own.push(mat);
     const n = npcs.length; const P = { torso: mk(G.torso, mat, n, true), head: mk(G.head, mat, n, true), hair: mk(G.hair, mat, n), legs: mk(G.leg, mat, n * 2, true), arms: mk(G.arm, mat, n * 2, true) };
     for (const k of Object.keys(P)) s.own.push(P[k].geometry);
     const col = new THREE.Color();

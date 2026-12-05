@@ -1,5 +1,6 @@
 // Pessoas: pedestres instanciados com rotina diária (casa, trabalho, café, praia, academia, balada) e o personagem do jogador
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp, lerp, angDiff, pick } from './util.js';
 import { BLOCKS, groundY, surfaceY, walkable, collide } from './world.js';
 import { VENUES, SPOTS, isOpen, PERSONA_LIST, activity } from './life.js';
@@ -17,14 +18,56 @@ const HAIR = [0x1a1110, 0x3b2314, 0x6a4e2a, 0xd8b26e, 0x111111, 0x8a3b12, 0xcccc
 const DOGC = [0x8a5a2b, 0x1d1d1d, 0xf2e6d0, 0xd8a24a, 0x6b6b6b];
 export const LINES_PT = ['Bom dia! ☀️', 'Que calor hoje, né?', 'Já viu o pôr do sol no píer?', 'Bora pra praia!', 'Esse carro é lindo!', 'Cuidado aí, motorista! 😅', 'Ei! Quase!', 'Ufa, essa foi perto!', 'Solara Bay é demais 🌴', 'Vou postar essa vista!', 'Alguém viu meu chinelo?', 'Hoje tem festa na Ocean Drive!', 'Vai chover mais tarde…', 'Melhor açaí da cidade é aqui!'];
 
-export function partGeos() {
-  const leg = new THREE.CapsuleGeometry(0.085, 0.72, 2, 6); leg.translate(0, -0.44, 0);
-  const arm = new THREE.CapsuleGeometry(0.058, 0.5, 2, 6); arm.translate(0, -0.3, 0);
-  const torso = new THREE.CapsuleGeometry(0.19, 0.24, 3, 8); torso.scale(1.08, 1, 0.66); torso.translate(0, 1.22, 0);
-  const head = new THREE.SphereGeometry(0.125, 10, 8); head.scale(1, 1.15, 1.05); head.translate(0, 1.67, 0);
-  const hair = new THREE.SphereGeometry(0.135, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5); hair.scale(1.05, 1.05, 1.1); hair.translate(0, 1.71, -0.03);
+// t477: figurantes mais realistas — proporções (cintura/peito/quadril, coxa→tornozelo, braço→pulso + mão), rosto (olhos, sobrancelhas,
+// nariz, boca, orelhas), pescoço e sombreamento suave por cor de vértice (oclusão sob o peito, pernas mais escuras embaixo).
+// As cores de vértice multiplicam a cor da instância (pele/roupa), então tudo continua num InstancedMesh por parte (mesmo nº de draw calls).
+const _tint = (g, fn) => { const P = g.attributes.position, n = P.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = fn(P.getX(i), P.getY(i), P.getZ(i)); c[i * 3] = v[0]; c[i * 3 + 1] = v[1]; c[i * 3 + 2] = v[2]; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+const _flat = (k) => () => [k[0], k[1], k[2]];
+const _deform = (g, fn) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const v = fn(P.getX(i), P.getY(i), P.getZ(i)); P.setXYZ(i, v[0], v[1], v[2]); } g.computeVertexNormals(); return g; };
+const _merge = (L) => mergeGeometries(L.map(x => { x.deleteAttribute('uv'); return x; })); // todas indexadas: a malha fica indexada (menos vértices)
+const _smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let PARTS = null;
+function buildParts() {
+  // perna: coxa mais grossa afinando até o tornozelo, joelho levemente marcado; um pouco mais escura embaixo
+  const leg = new THREE.CapsuleGeometry(0.085, 0.72, 2, 7); leg.translate(0, -0.44, 0);
+  _deform(leg, (x, y, z) => { const t = Math.min(1, Math.max(0, -y / 0.88)); const k = 1.12 - 0.42 * t + 0.05 * Math.exp(-((t - 0.5) ** 2) / 0.004); return [x * k, y, z * k * (z > 0 && t < 0.45 ? 1.06 : 1)]; });
+  _tint(leg, (x, y) => { const k = 1 - 0.12 * Math.min(1, Math.max(0, -y / 0.88)); return [k, k, k]; });
+  // braço: ombro → pulso afinando, mão achatada no fim
+  const arm0 = new THREE.CapsuleGeometry(0.058, 0.5, 2, 6); arm0.translate(0, -0.3, 0);
+  _deform(arm0, (x, y, z) => { const t = Math.min(1, Math.max(0, -y / 0.58)); const k = 1.12 - 0.36 * t; return [x * k, y, z * k]; });
+  const hand = new THREE.SphereGeometry(0.046, 6, 4); hand.scale(0.62, 1.25, 1); hand.translate(0, -0.6, 0.008);
+  _tint(arm0, () => [1, 1, 1]); _tint(hand, () => [0.97, 0.94, 0.93]);
+  const arm = _merge([arm0, hand]);
+  // tronco: ombros/peito mais largos, cintura marcada, quadril; sombra suave sob o peito e na cintura
+  const torso = new THREE.CapsuleGeometry(0.19, 0.24, 3, 10); torso.scale(1.08, 1, 0.66); torso.translate(0, 1.22, 0);
+  _deform(torso, (x, y, z) => { const t = (y - 0.91) / 0.62; const kx = 0.86 + 0.07 * Math.exp(-((t - 0.1) ** 2) / 0.01) + 0.2 * _smooth(0.42, 0.82, t) - 0.04 * _smooth(0.9, 1.0, t); const kz = 0.88 + 0.1 * _smooth(0.4, 0.7, t) + (z > 0 ? 0.08 * Math.exp(-((t - 0.7) ** 2) / 0.012) : 0) - 0.06 * _smooth(0.92, 1.0, t); return [x * kx, y, z * kz]; });
+  _tint(torso, (x, y, z) => { const t = (y - 0.91) / 0.62; const k = 0.86 + 0.14 * _smooth(0.05, 0.75, t) - (z > 0 ? 0.05 * Math.exp(-((t - 0.55) ** 2) / 0.004) : 0); return [k, k, k]; });
+  // cabeça: crânio + queixo mais estreito, pescoço, orelhas, nariz, olhos, sobrancelhas e boca
+  const skull = new THREE.SphereGeometry(0.125, 12, 9); skull.scale(0.96, 1.14, 1.06); skull.translate(0, 1.67, 0);
+  _deform(skull, (x, y, z) => { const d = y - 1.67; const jaw = d < 0 ? 1 - 0.16 * Math.min(1, -d / 0.14) : 1; return [x * jaw, y, z * (d < 0 && z > 0 ? 1 - 0.06 * Math.min(1, -d / 0.14) : 1)]; });
+  _tint(skull, (x, y, z) => { const k = 1 - 0.06 * Math.max(0, (1.6 - y) / 0.08); return [k, k, k]; });
+  const neck = new THREE.CylinderGeometry(0.052, 0.06, 0.16, 7, 1, true); neck.translate(0, 1.53, -0.008); _tint(neck, _flat([0.9, 0.88, 0.87]));
+  const feat = [];
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.SphereGeometry(0.017, 6, 4); eye.scale(1.15, 0.85, 0.6); eye.translate(sx * 0.041, 1.684, 0.117); feat.push(_tint(eye, _flat([0.07, 0.06, 0.06])));
+    const lid = new THREE.SphereGeometry(0.021, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.45); lid.scale(1.15, 0.5, 0.6); lid.translate(sx * 0.041, 1.697, 0.113); feat.push(_tint(lid, _flat([0.86, 0.8, 0.78])));
+    const brow = new THREE.BoxGeometry(0.044, 0.009, 0.012); brow.rotateZ(sx * -0.12); brow.translate(sx * 0.043, 1.716, 0.119); feat.push(_tint(brow, _flat([0.22, 0.18, 0.16])));
+    const ear = new THREE.SphereGeometry(0.03, 6, 4); ear.scale(0.38, 1, 0.7); ear.translate(sx * 0.118, 1.672, -0.006); feat.push(_tint(ear, _flat([0.93, 0.88, 0.87])));
+  }
+  const nose = new THREE.ConeGeometry(0.017, 0.045, 5); nose.rotateX(Math.PI / 2 - 0.45); nose.translate(0, 1.66, 0.134); feat.push(_tint(nose, _flat([0.96, 0.92, 0.9])));
+  const lips = new THREE.CapsuleGeometry(0.0065, 0.03, 1, 5); lips.rotateZ(Math.PI / 2); lips.scale(1, 0.9, 0.7); lips.translate(0, 1.626, 0.125); feat.push(_tint(lips, _flat([0.74, 0.48, 0.47])));
+  const head = _merge([skull, neck, ...feat]);
+  // cabelo: calota um pouco mais atrás e acima, deixando a testa à mostra
+  const hair = new THREE.SphereGeometry(0.135, 11, 5, 0, Math.PI * 2, 0, Math.PI * 0.52); hair.scale(1.02, 1.05, 1.1); hair.translate(0, 1.722, -0.036);
+  _tint(hair, (x, y) => { const k = 0.85 + 0.15 * Math.min(1, (y - 1.72) / 0.13); return [k, k, k]; });
   return { leg, arm, torso, head, hair };
 }
+// as geometrias são compartilhadas (cada consumidor ainda recebe objetos próprios: clone barato, para poder descartar sem afetar os outros)
+export function partGeos() { if (!PARTS) PARTS = buildParts(); const o = {}; for (const k in PARTS) o[k] = PARTS[k].clone(); return o; }
+// material dos figurantes: usa a cor de vértice (rosto/sombreado) × cor da instância (pele/roupa)
+export function bodyMat(rough = 0.72) { return new THREE.MeshStandardMaterial({ roughness: rough, vertexColors: true }); }
+// estilo individual (0..1) a partir do índice: ritmo do braço, inclinação e postura parada variam de pessoa para pessoa
+export const styleOf = (i) => { const x = Math.sin((i + 1) * 12.9898) * 43758.5453; return x - Math.floor(x); };
 function mergeHat(a, b) { const L = [a.toNonIndexed(), b.toNonIndexed()]; const n = L[0].attributes.position.count + L[1].attributes.position.count; const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0; for (const g of L) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return g; }
 function dogGeo() { // cachorro low-poly numa malha só
   const parts = [[0.24, 0.22, 0.56, 0, 0.4, 0], [0.2, 0.2, 0.24, 0, 0.55, 0.34], [0.12, 0.1, 0.12, 0, 0.5, 0.5], [0.06, 0.1, 0.04, -0.07, 0.68, 0.3], [0.06, 0.1, 0.04, 0.07, 0.68, 0.3], [0.05, 0.05, 0.22, 0, 0.5, -0.36]];
@@ -37,7 +80,7 @@ function dogGeo() { // cachorro low-poly numa malha só
 const _m = new THREE.Matrix4(), _b = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _z = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // pose: retorna ângulos {legL, legR, armL, armR, lean, yOff, lie}
-export function poseFor(mode, ph, amt, ex) {
+export function poseFor(mode, ph, amt, ex, sty = 0.5) {
   if (mode === 'lie') return { legL: 0, legR: 0, armL: 0.3, armR: -0.3, lean: 0, yOff: 0, lie: 1 };
   if (mode === 'sit') { const sip = Math.max(0, Math.sin(ph * 0.55) - 0.55) * 4; return { legL: -1.5, legR: -1.5, armL: -0.5, armR: -0.5 - sip, lean: 0, yOff: -0.45, lie: 0 }; } // bebe o suco de vez em quando
   if (mode === 'dodge') return { legL: -0.8, legR: 0.5, armL: -2.6, armR: -2.4, lean: -0.3, yOff: 0.05, lie: 0 };
@@ -53,8 +96,14 @@ export function poseFor(mode, ph, amt, ex) {
   }
   if (mode === 'jump') return { legL: -0.5, legR: 0.3, armL: -0.9, armR: -0.9, lean: 0, yOff: 0, lie: 0 };
   if (mode === 'drive') return { legL: -1.4, legR: -1.4, armL: -1.2, armR: -1.2, lean: 0, yOff: -0.45, lie: 0 };
-  const s = Math.sin(ph) * amt;
-  return { legL: s, legR: -s, armL: -s * 0.8, armR: s * 0.8, lean: amt * 0.12, yOff: Math.abs(Math.cos(ph)) * amt * 0.06, lie: 0 };
+  if (amt <= 0.01) { // t477: parado — respiração, troca do peso entre as pernas e três posturas (braços soltos, mãos à frente, mãos atrás)
+    const b = Math.sin(ph * 0.9 + sty * 6) * 0.018, w = Math.sin(ph * 0.23 + sty * 9);
+    const arm = sty < 0.34 ? 0.04 : sty < 0.67 ? -0.42 : 0.28;
+    return { legL: 0.05 * Math.max(0, w), legR: -0.05 * Math.max(0, -w), armL: arm + b * 2, armR: arm - b * 2 + Math.sin(ph * 0.4) * 0.03, lean: 0.015 + b, yOff: Math.abs(b) * 0.25, lie: 0 };
+  }
+  // t477: andar com variação individual (amplitude do braço, inclinação e quique)
+  const s = Math.sin(ph) * amt, aK = 0.62 + sty * 0.42, lK = 0.08 + sty * 0.08;
+  return { legL: s, legR: -s, armL: -s * aK, armR: s * aK, lean: amt * lK, yOff: Math.abs(Math.cos(ph)) * amt * (0.045 + sty * 0.03), lie: 0 };
 }
 const STAY = new Set(['sit', 'dance', 'exercise', 'chat', 'shop']); // atividades paradas (voltam depois de acenar/desviar)
 const SEAT_KINDS = { cafe: ['cafe', 'sorveteria'], almoco: ['restaurante', 'cafe', 'sorveteria'], jantar: ['restaurante', 'bar'], bar: ['bar', 'restaurante'], balada: ['balada'] };
@@ -62,7 +111,7 @@ const SEAT_KINDS = { cafe: ['cafe', 'sorveteria'], almoco: ['restaurante', 'cafe
 export class Crowd {
   constructor(scene, Q, n) {
     this.n = n; this.Q = Q; const G = partGeos(); this.hour = 12; this.frame = 0;
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
+    const mat = bodyMat(0.75);
     const mk = (g, c, m = mat) => { const im = new THREE.InstancedMesh(g, m, c); im.castShadow = Q.level !== 'low'; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); return im; };
     this.torso = mk(G.torso, n); this.head = mk(G.head, n); this.hair = mk(G.hair, n); this.legs = mk(G.leg, n * 2); this.arms = mk(G.arm, n * 2);
     // sapatos e cabelo comprido (metade das pessoas): mais realismo, mesmas chamadas instanciadas
@@ -216,7 +265,7 @@ export class Crowd {
       const far = p.hidden || Math.abs(p.x - camX) > 180 || Math.abs(p.z - camZ) > 180;
       if (far) { this.torso.setMatrixAt(p.i, _z); this.head.setMatrixAt(p.i, _z); this.hair.setMatrixAt(p.i, _z); for (const k of [0, 1]) { this.legs.setMatrixAt(p.i * 2 + k, _z); this.arms.setMatrixAt(p.i * 2 + k, _z); } this.dogs.setMatrixAt(p.i, _z); this.bags.setMatrixAt(p.i, _z); this.skirts.setMatrixAt(p.i, _z); this.hats.setMatrixAt(p.i, _z); this.hairL.setMatrixAt(p.i, _z); this.shoes.setMatrixAt(p.i * 2, _z); this.shoes.setMatrixAt(p.i * 2 + 1, _z); continue; }
       const m = p.mode === 'line' || p.mode === 'walk' || p.mode === 'wander' ? 'walk' : p.mode === 'idle' && p.act2 === 'phone' && !p.looking ? 'phone' : p.mode === 'shop' ? 'idle' : p.mode;
-      const pose = poseFor(m, p.ph, p.moving === 2 ? 0.9 : p.moving ? 0.55 : 0, p.ex);
+      const pose = poseFor(m, p.ph, p.moving === 2 ? 0.9 : p.moving ? 0.55 : 0, p.ex, styleOf(p.i));
       const y = surfaceY(p.x, p.z) + (p.mode === 'sit' && p.slot && p.slot.table && p.slot.y ? p.slot.y : 0);
       _e.set(pose.lie ? -Math.PI / 2 : pose.lean, p.h, 0, 'YXZ'); _q.setFromEuler(_e);
       _p.set(p.x, y + (pose.lie ? 0.14 : pose.yOff), p.z); _s.setScalar(p.scale);
