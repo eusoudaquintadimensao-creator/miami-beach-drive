@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 
 // ---- tema (o Neon Distrito troca só este bloco)
 export const ESTAB = {
-  x0: 265, x1: 289, H: 6.2, money: '$', neon: false,
+  x0: 265, x1: 289, H: 6.2, money: '$', avoid: [[291, 60]], /* marcador da oficina na calçada: o letreiro desvia dele */ neon: false,
   shops: [
     { id: 'cafe', kind: 'cafe', name: 'Café Maré', short: 'CAFÉ MARÉ', sub: 'CAFÉ · PÃO DE QUEIJO · BOLO', icon: '☕', z0: 21, z1: 47, wall: 0xf3e6d6, facade: 0xe9c9a8, trim: 0x8a5a3c, neon: '#ffb36b', floor: ['#c9a27a', '#b88f66'], light: 0xffe2b8,
       menu: [['Cafezinho', 4], ['Pão de queijo', 5], ['Bolo de cenoura', 6]], hi: ['Bom dia! O que vai ser hoje?', 'Café fresquinho saindo!', 'Fica à vontade, a mesa da janela tem vista pro mar.'] },
@@ -96,7 +96,7 @@ export class Estab {
     const awn = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, Z1 - Z0 - 3), new THREE.MeshStandardMaterial({ map: aw, roughness: 0.7 })); awn.position.set(X1 + 0.95, y0 + 3.9, s.cz); awn.rotation.z = -0.22; g.add(awn);
     const sign = canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(0,0,0,0)'; c.clearRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowBlur = 16; c.shadowColor = s.neon; c.fillStyle = '#fff'; c.font = '800 56px sans-serif'; c.fillText(s.short, w / 2, h * 0.42); c.shadowBlur = 0; c.font = '600 20px sans-serif'; c.fillStyle = s.neon; c.fillText(s.sub, w / 2, h * 0.82); });
     const sm = new THREE.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false, depthWrite: false }); s.signM = sm;
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sm); sg.position.set(X1 + 0.4, y0 + 4.95, s.cz); sg.rotation.y = Math.PI / 2; g.add(sg);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sm); const av = (E.avoid || []).find(([ax, az]) => Math.abs(az - s.cz) < 6.5 && ax > X1 - 1 && ax < X1 + 6); const sz = av ? (av[1] <= s.cz ? Math.min(s.z1 - 5, av[1] + 6.8) : Math.max(s.z0 + 5, av[1] - 6.8)) : s.cz; sg.position.set(X1 + 0.4, y0 + 4.95, sz); sg.rotation.y = Math.PI / 2; g.add(sg);
     if (E.neon) { // tema neon: tubos luminosos contornando a fachada, a porta e as vitrines (uma malha por loja)
       const nm = new THREE.MeshBasicMaterial({ color: new THREE.Color(s.neon), toneMapped: false }); s.neonM = nm; const e = 0.06, x = X1 + 0.2;
       add(boxes([[x, H + 0.62, Z0 - 0.1, x + e, H + 0.68, Z1 + 0.1], [x, 0.3, Z0 + 0.05, x + e, 0.36, Z1 - 0.05], [x, 0.3, Z0 - 0.1, x + e, H + 0.68, Z0 - 0.04], [x, 0.3, Z1 + 0.04, x + e, H + 0.68, Z1 + 0.1],
