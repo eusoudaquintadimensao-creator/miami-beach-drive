@@ -146,6 +146,27 @@ export class AudioSys {
   // t418/t419: sons sintetizados — madeira estalando, metal tombando, spray da cabine de pintura
   crack(v = 10) { if (!this.ok) return; const t = this.ctx.currentTime, g = Math.min(0.55, 0.15 + v * 0.025); for (let k = 0; k < 6; k++) { const tt = t + k * (0.018 + Math.random() * 0.03); this.noise(tt, 0.03 + Math.random() * 0.03, g * (1 - k * 0.12), 'bandpass', 1200 + Math.random() * 2400, this.bus); } this.noise(t, 0.18, g * 0.7, 'lowpass', 300, this.bus); this.tone(t, 140, 0.12, 'triangle', g * 0.25, this.bus, 0.002, 0.08); }
   clang(v = 10) { if (!this.ok) return; const t = this.ctx.currentTime, g = Math.min(0.4, 0.1 + v * 0.02); for (const [f, k] of [[420, 1], [1130, 0.6], [1870, 0.4], [2650, 0.25]]) this.tone(t, f * (0.95 + Math.random() * 0.1), 0.6, 'triangle', g * k, this.bus, 0.002, 0.5); this.noise(t, 0.12, g, 'highpass', 2000, this.bus); this.noise(t + 0.35, 0.2, g * 0.6, 'lowpass', 500, this.bus); }
+  // t476: carro batendo em poste de metal (procedural, sem arquivo): 1) pancada grave da carroceria, 2) lataria amassando, 3) tubo de aço vibrando
+  // (modos de flexão de um tubo oco: razões ~1 : 2,76 : 5,40 : 8,93, decaimento mais longo no grave), 4) caquinhos de vidro/plástico do farol e da luminária,
+  // 5) o poste caindo no chão depois. Tudo proporcional à velocidade (m/s). kind: 'poste' | 'sinal' (sinaleira tem mais plástico/vidro).
+  poleHit(spd = 10, kind = 'poste', fall = true) {
+    if (!this.ok) return; const c = this.ctx, t = c.currentTime + 0.005, out = this.bus, R = Math.random;
+    const k = Math.max(0.15, Math.min(1, spd / 18)); const env = (g, t0, a, d, node) => { node.gain.setValueAtTime(0.0001, t0); node.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), t0 + a); node.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d); };
+    const nz = (t0, d, g, type, f, q = 1, sweepTo) => { const s = c.createBufferSource(); s.buffer = this.noiseBuf; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t0); if (sweepTo) fl.frequency.exponentialRampToValueAtTime(sweepTo, t0 + d); fl.Q.value = q; const v = c.createGain(); env(g, t0, 0.003, d, v); s.connect(fl); fl.connect(v); v.connect(out); s.start(t0, R() * 1.5); s.stop(t0 + d + 0.1); };
+    const osc = (t0, f, d, g, type = 'sine', fTo) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0); if (fTo) o.frequency.exponentialRampToValueAtTime(fTo, t0 + d); const v = c.createGain(); env(g, t0, 0.002, d, v); o.connect(v); v.connect(out); o.start(t0); o.stop(t0 + d + 0.1); };
+    // 1) pancada: corpo grave que cai de tom + sopro grave
+    osc(t, 95 + R() * 15, 0.28, 0.55 * k, 'sine', 38); nz(t, 0.22, 0.5 * k, 'lowpass', 420, 0.7, 120);
+    // 2) lataria amassando: rajadas curtas de ruído médio (chapa dobrando)
+    for (let i = 0; i < 4 + Math.round(k * 4); i++) { const tt = t + 0.004 + i * (0.012 + R() * 0.02); nz(tt, 0.05 + R() * 0.05, (0.32 - i * 0.025) * k, 'bandpass', 700 + R() * 1500, 1.4); }
+    // 3) tubo de aço vibrando (não é sino: parciais inarmônicas, abafadas por um passa-baixa)
+    const f0 = (kind === 'sinal' ? 260 : 190) * (0.92 + R() * 0.16); const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.connect(out);
+    [[1, 0.9, 0.16], [2.76, 0.55, 0.12], [5.4, 0.3, 0.08], [8.93, 0.18, 0.05]].forEach(([r, d, g]) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f0 * r; o.detune.value = (R() - 0.5) * 18; const v = c.createGain(); env(g * k, t + 0.004, 0.003, d * (0.6 + k * 0.6), v); o.connect(v); v.connect(lp); o.start(t); o.stop(t + d * 1.3 + 0.2); });
+    // 4) caquinhos: vidro (agudo, brilhante) e plástico (clique seco) caindo e quicando
+    const nGlass = Math.round((kind === 'sinal' ? 10 : 6) * (0.4 + k)); for (let i = 0; i < nGlass; i++) { const tt = t + 0.06 + R() * 0.55 + (i > nGlass / 2 ? 0.25 : 0); nz(tt, 0.02 + R() * 0.03, (0.12 + R() * 0.08) * k, 'bandpass', 3500 + R() * 4500, 6); }
+    for (let i = 0; i < 4; i++) nz(t + 0.08 + R() * 0.5, 0.015, 0.1 * k, 'highpass', 1800 + R() * 900, 0.8);
+    // 5) o poste tomba e bate no chão (pancada metálica grave e curta), só quando ele cai mesmo
+    if (fall && spd > 4) { const tf = t + 0.7 + R() * 0.35 + (1 - k) * 0.3; osc(tf, 70, 0.22, 0.35 * k, 'sine', 40); nz(tf, 0.18, 0.3 * k, 'lowpass', 600, 0.8); [[1.0, 0.25], [2.76, 0.12]].forEach(([r, g]) => osc(tf + 0.003, f0 * 0.85 * r, 0.35, g * k * 0.5)); }
+  }
   // t439: cadeira/mesa de café de alumínio: pancada + vários tinidos curtos espalhados (caindo e quicando no chão)
   clatter(v = 10, kind = 'cadeira') { if (!this.ok) return; const t = this.ctx.currentTime, g = Math.min(0.32, 0.08 + v * 0.016), big = kind === 'mesa';
     this.noise(t, 0.09, g * 1.2, 'lowpass', big ? 700 : 1100, this.bus);
