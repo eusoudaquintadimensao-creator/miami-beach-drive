@@ -16,6 +16,7 @@ export const OFFROAD = {
   lane: { xa: 384.5, xb: 385.9, z0: -540, z1: 540, bend: 9 }, // volta alongada na beira d'água (areia molhada / 2-5 cm de água): longe das crianças, corredores e banhistas
   cruise: [{ type: 'trilha', col: 0xb23a48, s: 0.1 }, { type: 'jipe', col: 0xd8442b, s: 0.58 }],
   speed: 4.2, // ~15 km/h
+  glow: null, // tema neon: cor do neon sob a carroceria por veículo (null = sem)
 };
 const L = OFFROAD.lane, R = (L.xb - L.xa) / 2, XC = (L.xa + L.xb) / 2, STR = L.z1 - L.z0, CURVE = Math.PI * Math.hypot(R, L.bend) * 0.75, LOOP = 2 * STR + 2 * CURVE;
 // posição e direção ao longo da volta (s em metros)
@@ -34,15 +35,22 @@ function driver(col) { // motorista simples (tronco, cabeça, cabelo) visível p
   g.add(new THREE.Mesh(DRV.P.torso, sh), new THREE.Mesh(DRV.P.head, DRV.skin), new THREE.Mesh(DRV.P.hair, DRV.hair));
   return g;
 }
+// tema neon (Neon Distrito): faixas luminosas sob as portas, no para-choque e na grade — visual futurista
+function neonKit(v, col) {
+  const P = v.spec, w = P.w, L = P.len, y = P.wr * 2 - 0.12; const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col), toneMapped: false });
+  const add = (sx, sy, sz, x, yy, z) => { const me = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); me.position.set(x, yy, z); v.body.add(me); };
+  add(0.05, 0.05, L * 0.62, -w / 2 - 0.02, y, -0.1); add(0.05, 0.05, L * 0.62, w / 2 + 0.02, y, -0.1); add(w * 0.8, 0.05, 0.05, 0, y + 0.2, L / 2 - 0.02); add(w * 0.7, 0.04, 0.04, 0, y + 0.55, -L / 2 + 0.03);
+  v.neonMat = m; return m;
+}
 
 export class Offroad {
   constructor(G) {
     this.G = G; this.parked = []; this.cruisers = [];
-    for (const p of OFFROAD.parked) { const v = new Vehicle(p.type, G.scene, G.Q, p.col); v.place(p.x, p.z, p.h); v.parked = true; v.offroadSpot = true; G.vehicles.push(v); this.parked.push(v); }
+    for (const p of OFFROAD.parked) { const v = new Vehicle(p.type, G.scene, G.Q, p.col); v.place(p.x, p.z, p.h); v.parked = true; v.offroadSpot = true; if (OFFROAD.glow) neonKit(v, OFFROAD.glow[this.parked.length % OFFROAD.glow.length]); G.vehicles.push(v); this.parked.push(v); }
     for (const c of OFFROAD.cruise) {
       const v = new Vehicle(c.type, G.scene, G.Q, c.col); Object.assign(v, { npc: true, noEnter: true, cruiser: true, s: c.s * LOOP, spd: 0 });
       const d = driver(c.type === 'jipe' ? 0x2ec4b6 : 0xffd166); const st = v.spec.seat; d.position.set(st[0], st[1] - 0.15, st[2]); v.body.add(d);
-      const p = lanePos(v.s); v.place(p.x, p.z, p.h); G.vehicles.push(v); this.cruisers.push(v);
+      if (OFFROAD.glow) neonKit(v, OFFROAD.glow[(this.cruisers.length + 2) % OFFROAD.glow.length]); const p = lanePos(v.s); v.place(p.x, p.z, p.h); G.vehicles.push(v); this.cruisers.push(v);
     }
     HOOKS.map.push((g, X, Z) => { g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillText('🛻', X(331.5), Z(162) + 5); });
   }

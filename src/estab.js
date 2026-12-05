@@ -97,6 +97,12 @@ export class Estab {
     const sign = canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(0,0,0,0)'; c.clearRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowBlur = 16; c.shadowColor = s.neon; c.fillStyle = '#fff'; c.font = '800 56px sans-serif'; c.fillText(s.short, w / 2, h * 0.42); c.shadowBlur = 0; c.font = '600 20px sans-serif'; c.fillStyle = s.neon; c.fillText(s.sub, w / 2, h * 0.82); });
     const sm = new THREE.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false, depthWrite: false }); s.signM = sm;
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sm); sg.position.set(X1 + 0.4, y0 + 4.95, s.cz); sg.rotation.y = Math.PI / 2; g.add(sg);
+    if (E.neon) { // tema neon: tubos luminosos contornando a fachada, a porta e as vitrines (uma malha por loja)
+      const nm = new THREE.MeshBasicMaterial({ color: new THREE.Color(s.neon), toneMapped: false }); s.neonM = nm; const e = 0.06, x = X1 + 0.2;
+      add(boxes([[x, H + 0.62, Z0 - 0.1, x + e, H + 0.68, Z1 + 0.1], [x, 0.3, Z0 + 0.05, x + e, 0.36, Z1 - 0.05], [x, 0.3, Z0 - 0.1, x + e, H + 0.68, Z0 - 0.04], [x, 0.3, Z1 + 0.04, x + e, H + 0.68, Z1 + 0.1],
+        [x - 0.1, dh + 0.04, dz0 - 0.08, x - 0.04, dh + 0.1, dz1 + 0.08], [x - 0.1, 0, dz0 - 0.1, x - 0.04, dh + 0.1, dz0 - 0.04], [x - 0.1, 0, dz1 + 0.04, x - 0.04, dh + 0.1, dz1 + 0.1],
+        [x - 0.12, 3.62, Z0 + 1, x - 0.06, 3.68, dz0 - 0.5], [x - 0.12, 3.62, dz1 + 0.5, x - 0.06, 3.68, Z1 - 1]]), nm);
+    }
     s.inner = new THREE.Group(); g.add(s.inner);
   }
   // posições fixas (balcão, mesas, prateleiras) — também viram colisão
