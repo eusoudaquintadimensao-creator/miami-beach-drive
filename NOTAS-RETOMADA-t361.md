@@ -319,3 +319,5 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 14:26 merge ff wip-t470 → main e push (sweepV ALL PASS).
 14:32 Solara Pages no ar (dbdf615): look Neutral, hdpack, meshopt decoder, ele.mo.glb 105 KB, ftP90. t432 live PASS kb879 ff1865 ready10530 fpsAvg3.4 heap109 (t467 live era kb869 ff1831 ready9916 fpsAvg5.1 — sem regressão do orçamento). t470 i-live PASS (meshopt ela/ele, tm=7 Neutral, histerese 6 trocas, 0 erros).
 15:00 site republicado (Solara dbdf615 / Neon 2e20e52), sitecheck d+i PASS (200, canvas, 0 SW, 0 caches, 0 erros). Contadores intactos. Imagens em /workspace/t470/email/ (1 Solara meio-dia ACES/Neutral, 2 Solara pôr do sol, 3 Neon noite). E-mail NÃO enviado.
+
+## t476 09:43 (5/12) ramo wip-t476 a partir de 94f3fdf. Pedidos: 1 som de batida no poste realista; 2 estabelecimentos na orla com interior + NPCs; 3 jipes/picapes off-road na praia; 4 personagens mais realistas. Servidores 8767/8766, miami-test reinstalado.

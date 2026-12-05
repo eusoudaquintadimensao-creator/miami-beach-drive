@@ -85,7 +85,7 @@ export class Breakables {
     for (let k = 0; k < 10; k++) this.bit('faisca', o.x, 0.6 + Math.random(), o.z, fx * 4 + (Math.random() - 0.5) * 6, 2 + Math.random() * 4, fz * 4 + (Math.random() - 0.5) * 6, 0.7);
     for (let k = 0; k < 8; k++) this.bit('metal', o.x, 0.3 + Math.random() * 0.4, o.z, fx * 5 + (Math.random() - 0.5) * 5, 1.5 + Math.random() * 3, fz * 5 + (Math.random() - 0.5) * 5);
     for (let k = 0; k < 10; k++) this.bit('vidro', o.x + fx * 2, 5 + Math.random(), o.z + fz * 2, fx * 3 + (Math.random() - 0.5) * 4, Math.random() * 2, fz * 3 + (Math.random() - 0.5) * 4, 2.2);
-    G.audio && G.audio.clang && G.audio.clang(Math.min(16, spd)); G.shake && G.shake(0.2);
+    G.audio && (G.audio.poleHit ? G.audio.poleHit(spd, o.kind) : G.audio.clang && G.audio.clang(Math.min(16, spd))); G.shake && G.shake(Math.min(0.45, 0.12 + spd * 0.015)); /* t476: batida realista no poste */
     G.onBreak && G.onBreak(o);
   }
   breakUmb(o, v, spd) {
