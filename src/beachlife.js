@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { rng, C } from './util.js';
 import { BEACH, WATER_Y, groundY, addBox, HOOKS, inKeep } from './world.js';
-import { partGeos, poseFor } from './people.js';
+import { partGeos, poseFor, bodyMat, styleOf } from './people.js';
 
 const THEME = { dayStart: 6.5, dayEnd: 19.5, swim: [0xff4f6d, 0x2ab3b8, 0xffd23f, 0x7d6cf0, 0xff8a3c, 0x46c08c, 0x1e90ff, 0xffffff, 0x111111, 0xff6fa6], boards: [0xffd23f, 0xff4fb8, 0x29f0ff, 0xffffff, 0xff8a3c, 0x46c08c], net: 0xffffff, cart: [0xffffff, 0xff6fa6, 0x2ab3b8], kites: [0xff2d55, 0xffd23f, 0x29f0ff, 0x7d6cf0, 0x46c08c] };
 // rotinas por hora (t386): cada tipo de frequentador tem sua janela do dia, com uma folga individual (uns chegam antes, outros saem depois)
@@ -55,7 +55,7 @@ export class BeachLife {
   }
   build(scene) {
     const n = this.figs.length, P = partGeos(); const r = this.r;
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+    const mat = bodyMat(0.7); // t477: rosto/sombreado por cor de vértice
     const mk = (g, c, m = mat) => { const im = new THREE.InstancedMesh(g, m, c); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); return im; };
     this.torso = mk(P.torso, n); this.head = mk(P.head, n); this.hair = mk(P.hair, n); this.legs = mk(P.leg, n * 2); this.arms = mk(P.arm, n * 2);
     for (const f of this.figs) {
@@ -158,7 +158,7 @@ export class BeachLife {
         _e.set(0, f.h, f.st === 'ride' ? Math.sin(this.t * 2 + f.i) * 0.08 : 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, by, f.z); _s.setScalar(1); this.boards.setMatrixAt(f.bi, _m.compose(_p, _q, _s));
         if (f.st === 'paddle') { mode = 'lie'; y = by + 0.04; amt = 0; } else if (f.st === 'wait') { mode = 'sit'; y = by - 0.35; } else { mode = 'surfride'; y = by + 0.04; }
       }
-      const pose = mode === 'surfride' ? { legL: -0.35, legR: 0.35, armL: -1.4, armR: 1.0, lean: 0.25, yOff: -0.08, lie: 0 } : poseFor(mode, f.ph, amt, ex);
+      const pose = mode === 'surfride' ? { legL: -0.35, legR: 0.35, armL: -1.4, armR: 1.0, lean: 0.25, yOff: -0.08, lie: 0 } : poseFor(mode, f.ph, amt, ex, styleOf(f.i));
       if (f.kind === 'lie' || (f.kind === 'surf' && f.st === 'paddle')) { const s = f.kind === 'surf' ? Math.sin(f.ph * 2) : 0; pose.armL = -2.6 + s * 0.6; pose.armR = -2.6 - s * 0.6; if (f.kind === 'lie') { pose.armL = 0.25; pose.armR = -0.25; } }
       if (f.kind === 'kiter') { pose.armR = -2.3; pose.armL = -2.0; }
       _e.set(pose.lie ? -Math.PI / 2 : pose.lean + lean, f.h + (f.kind === 'surf' && f.st === 'ride' ? Math.PI / 2 : 0), 0, 'YXZ'); _q.setFromEuler(_e);

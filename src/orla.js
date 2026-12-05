@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { rng, C, canvasTex } from './util.js';
 import { WATER_Y, groundY, addBox, HOOKS } from './world.js';
-import { partGeos, poseFor } from './people.js';
+import { partGeos, poseFor, bodyMat, styleOf } from './people.js';
 
 // ---- tema (a versão Neon troca só este bloco)
 const THEME = {
@@ -45,7 +45,7 @@ function emojiSprite(ch, s = 1.2) {
 // figurantes instanciados (mesmas peças do povo da cidade)
 class Crew {
   constructor(parent, n) {
-    const P = partGeos(); const mat = new THREE.MeshStandardMaterial({ roughness: 0.7 }); this.n = n;
+    const P = partGeos(); const mat = bodyMat(0.7); this.n = n;
     const mk = (g, c) => { const im = new THREE.InstancedMesh(g, mat, c); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(im); for (let i = 0; i < c; i++) im.setMatrixAt(i, _z); return im; };
     this.torso = mk(P.torso, n); this.head = mk(P.head, n); this.hair = mk(P.hair, n); this.legs = mk(P.leg, n * 2); this.arms = mk(P.arm, n * 2);
     this.parts = [this.torso, this.head, this.hair, this.legs, this.arms];
@@ -461,7 +461,7 @@ body.touch #gymGame #ggGo{min-height:52px;font-size:17px}`; document.head.append
         case 'muso': { if (!mOn) { cr.hide(f.i); continue; } f.ph += dt * 6; pose = poseFor(f.cd > 17 ? 'wave' : 'idle', f.ph, 0); if (f.cd <= 17) { pose.armL = -1.25; pose.armR = -0.75 + Math.sin(f.ph) * 0.18; }
           B = cr.set(f.i, x, y, z, h, pose, f.scale); const gt = this.guitars[this.musos.indexOf(f)]; _v.set(0.02, 1.12, 0.17).applyMatrix4(B); gt.position.copy(_v); gt.rotation.set(0, h, 0.45); gt.rotateY(0); continue; }
         case 'qgiver': case 'qsit': { f.ph += dt; const q = this.quests.find(q => q.giver === f); const wave = q && q.state === 'idle' && q.cd <= 0 && Math.sin(f.ph * 1.5) > 0.6; pose = poseFor(f.kind === 'qsit' ? (wave ? 'wave' : 'sit') : wave ? 'wave' : 'idle', f.ph * 3, 0); if (f.kind === 'qsit') { y -= 0.36 * f.scale; if (wave) { const p2 = poseFor('sit', 0, 0); pose.legL = p2.legL; pose.legR = p2.legR; pose.yOff = p2.yOff; } } break; }
-        default: pose = poseFor('idle', f.ph, 0);
+        default: pose = poseFor('idle', f.ph, 0, 0, styleOf(f.i));
       }
       cr.set(f.i, x, y, z, h, pose, f.scale);
     }

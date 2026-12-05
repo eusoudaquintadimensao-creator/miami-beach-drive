@@ -29,8 +29,8 @@ export function lanePos(s) {
 
 let DRV = null;
 function driver(col) { // motorista simples (tronco, cabeça, cabelo) visível pelo para-brisa
-  if (!DRV) { const P = partGeos(); DRV = { P, skin: new THREE.MeshStandardMaterial({ color: 0xc68642, roughness: 0.6 }), hair: new THREE.MeshStandardMaterial({ color: 0x1a1110, roughness: 0.8 }) }; }
-  const g = new THREE.Group(); const sh = new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 });
+  if (!DRV) { const P = partGeos(); DRV = { P, skin: new THREE.MeshStandardMaterial({ color: 0xc68642, roughness: 0.6, vertexColors: true }), hair: new THREE.MeshStandardMaterial({ color: 0x1a1110, roughness: 0.8, vertexColors: true }) }; }
+  const g = new THREE.Group(); const sh = new THREE.MeshStandardMaterial({ color: col, roughness: 0.75, vertexColors: true });
   g.add(new THREE.Mesh(DRV.P.torso, sh), new THREE.Mesh(DRV.P.head, DRV.skin), new THREE.Mesh(DRV.P.hair, DRV.hair));
   return g;
 }
