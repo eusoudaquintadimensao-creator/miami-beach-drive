@@ -12,6 +12,9 @@ export const SPECS = {
   sedan: { name: 'Sedã Urbano', len: 4.7, w: 1.85, max: 46, acc: 9.5, brake: 24, grip: 6.2, steer: 0.55, wb: 2.75, wr: 0.34, cam: 7, susp: 0.05, colors: [0xc7c7cc, 0x34495e, 0x8e2c3c, 0xf5f5f5, 0x22313f, 0x7a8a5a] },
   taxi: { name: 'Táxi Solara', len: 4.7, w: 1.85, max: 46, acc: 9.5, brake: 24, grip: 6.2, steer: 0.55, wb: 2.75, wr: 0.34, cam: 7, susp: 0.05, colors: [0xffc400] },
   pickup: { name: 'Caminhonete Atol', len: 5.3, w: 2.05, max: 50, acc: 11, brake: 25, grip: 5.8, steer: 0.5, wb: 3.2, wr: 0.45, cam: 8, susp: 0.07, seat: [0.44, 0.22, 0.25], colors: [0x2f9e44, 0xf2f2f7, 0x1c1c1e, 0xc0392b] },
+  // t476: fora de estrada da praia (modelos originais, sem marcas): rodas de ~1 m, kit de suspensão elevada, barra de LED no teto, snorkel
+  jipe: { name: 'Jipe Duna 4x4', offroad: true, len: 4.3, w: 2.02, max: 40, acc: 9, brake: 22, grip: 5.6, steer: 0.58, wb: 2.55, wr: 0.5, cam: 8.4, susp: 0.1, seat: [0.42, 0.66, -0.4], colors: [0xf2b134, 0x2e7d5b, 0xe8e1d0, 0xd8442b, 0x2b6cb0] },
+  trilha: { name: 'Picape Trilha XL', offroad: true, len: 5.45, w: 2.16, max: 44, acc: 9.5, brake: 23, grip: 5.4, steer: 0.5, wb: 3.3, wr: 0.53, cam: 9.2, susp: 0.1, seat: [0.46, 0.74, 0.2], colors: [0x1c1c1e, 0xf2f2f7, 0x8a5a2b, 0x3d5a80, 0xb23a48] },
   moto: { name: 'Moto Brisa 600', len: 2.1, w: 0.8, max: 56, acc: 17, brake: 26, grip: 8, steer: 0.7, wb: 1.4, wr: 0.32, cam: 5, susp: 0.04, colors: [0xff2d55, 0x0a84ff, 0x111111, 0xffffff, 0x30d158] },
   // carros de corrida (modelos originais, sem marcas): perfis com caixas de roda, kit aerodinâmico e física de drift
   rc_gt: { name: 'Solara GT-R', race: true, len: 4.62, w: 1.98, max: 64, acc: 17.5, brake: 32, grip: 8.6, steer: 0.58, wb: 2.72, wr: 0.36, cam: 6.6, susp: 0.022, drift: 0.8, seat: [0.4, -0.34, -0.42], colors: [0xff2d55],
@@ -33,6 +36,8 @@ const PROFILES = {
 };
 PROFILES.taxi = PROFILES.sedan;
 PROFILES.pickup = { lower: [[-2.62, 0.5], [2.42, 0.5], [2.52, 0.8], [2.46, 1.12], [1.42, 1.2], [-2.64, 1.2], [-2.68, 0.8]], glass: [[1.38, 1.2], [0.78, 1.82], [-0.5, 1.84], [-0.62, 1.2]], roof: [-0.56, 0.74, 1.84], gw: 0.14 };
+PROFILES.jipe = { lower: [[-2.08, 0.98], [2.02, 0.98], [2.13, 1.24], [2.09, 1.6], [1.05, 1.68], [-2.06, 1.7], [-2.13, 1.24]], glass: [[1.0, 1.68], [0.84, 2.34], [-1.96, 2.36], [-2.03, 1.7]], roof: [-1.96, 0.84, 2.36], gw: 0.12, bump: 0.92, lift: true };
+PROFILES.trilha = { lower: [[-2.72, 1.02], [2.52, 1.02], [2.64, 1.3], [2.58, 1.66], [1.45, 1.74], [-2.74, 1.74], [-2.78, 1.3]], glass: [[1.4, 1.74], [0.82, 2.34], [-0.48, 2.36], [-0.6, 1.74]], roof: [-0.54, 0.76, 2.36], gw: 0.14, bump: 0.96, lift: true };
 
 let SH = null; // materiais compartilhados
 function shared(Q) {
@@ -142,6 +147,43 @@ function decalTexture(text, style, accent, paint) {
       g.fillStyle = ink; g.fillText(text, 0, 0); g.restore();
     }
   }, { clamp: true, aniso: 8 });
+}
+// t476: pneu de lama (cravos na banda de rodagem) com aro beadlock escuro, para os fora de estrada da praia
+function mudWheel(S, r, w) {
+  const g = cached('mw' + r + '_' + w, () => {
+    const b = new MeshBuilder();
+    b.addGeo(new THREE.CylinderGeometry(r - 0.03, r - 0.03, w, 22).rotateZ(Math.PI / 2), new THREE.Matrix4(), C(0x161616));
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; for (const sx of [-1, 1]) { const m = new THREE.Matrix4().makeRotationX(a); m.multiply(new THREE.Matrix4().makeTranslation(sx * w * 0.24 + (i % 2 ? 0.03 : -0.03) * sx, r - 0.025, 0)); b.addGeo(new THREE.BoxGeometry(w * 0.44, 0.06, 0.12), m, C(0x1d1d1d)); } }
+    b.addGeo(new THREE.CylinderGeometry(r * 0.56, r * 0.56, w + 0.02, 16).rotateZ(Math.PI / 2), new THREE.Matrix4(), C(0x2a2c2e));
+    b.addGeo(new THREE.CylinderGeometry(r * 0.6, r * 0.6, w * 0.3, 16).rotateZ(Math.PI / 2).translate(w * 0.4, 0, 0), new THREE.Matrix4(), C(0x5a5e62));
+    b.addGeo(new THREE.CylinderGeometry(r * 0.6, r * 0.6, w * 0.3, 16).rotateZ(Math.PI / 2).translate(-w * 0.4, 0, 0), new THREE.Matrix4(), C(0x5a5e62));
+    for (let i = 0; i < 6; i++) b.addGeo(new THREE.BoxGeometry(w + 0.03, r * 0.9, 0.07), new THREE.Matrix4().makeRotationX(i / 6 * Math.PI), C(0x3a3d40));
+    b.addGeo(new THREE.CylinderGeometry(r * 0.16, r * 0.16, w + 0.06, 10).rotateZ(Math.PI / 2), new THREE.Matrix4(), C(0xb8bcc0));
+    return b.geometry();
+  });
+  return new THREE.Mesh(g, S.wheel);
+}
+// t476: kit elevado — chassi e longarinas aparentes, amortecedores com molas, para-lamas alargados, para-choque de impulsão com guincho,
+// barra de LED no teto (acende à noite com os faróis), snorkel no para-lama direito; jipe com estepe atrás, picape com caçamba e santantônio
+function liftKit(v, S, P, sp, type, paint) {
+  const w = sp.w, wb = sp.wb, r = sp.wr, B = v.body, fz = P.lower[2][0], rz = P.lower[0][0], top = P.roof[2], y0 = P.lower[0][1];
+  B.add(new THREE.Mesh(cached('lkch' + type, () => { let g = new THREE.BoxGeometry(0.14, 0.16, wb + 1.3).translate(-w * 0.28, r + 0.08, 0); g = mergeTwo(g, new THREE.BoxGeometry(0.14, 0.16, wb + 1.3).translate(w * 0.28, r + 0.08, 0));
+    for (const z of [wb / 2, -wb / 2]) { g = mergeTwo(g, new THREE.BoxGeometry(w * 0.86, 0.16, 0.2).translate(0, r, z)); g = mergeTwo(g, new THREE.CylinderGeometry(0.12, 0.12, 0.22, 10).rotateX(Math.PI / 2).translate(0, r, z)); }
+    for (const sx of [-1, 1]) for (const z of [wb / 2, -wb / 2]) g = mergeTwo(g, new THREE.BoxGeometry(0.1, 0.1, wb * 0.42).translate(sx * w * 0.2, r + 0.02, z * 0.55));
+    g = mergeTwo(g, new THREE.BoxGeometry(w * 0.7, 0.04, (fz - rz) * 0.7).translate(0, y0 - 0.02, (fz + rz) / 2)); return g; }), S.trim));
+  B.add(new THREE.Mesh(cached('lksh' + type, () => { let g = null; for (const sx of [-1, 1]) for (const z of [wb / 2, -wb / 2]) { const c = new THREE.CylinderGeometry(0.045, 0.045, y0 - r + 0.1, 8).translate(sx * (w / 2 - 0.42), (y0 + r) / 2 + 0.02, z + 0.18); g = g ? mergeTwo(g, c) : c; } return g; }), S.chrome));
+  B.add(new THREE.Mesh(cached('lksp' + type, () => { let g = null; for (const sx of [-1, 1]) for (const z of [wb / 2, -wb / 2]) { const c = new THREE.TorusGeometry(0.09, 0.022, 5, 10).rotateX(Math.PI / 2); let s2 = null; for (let k = 0; k < 4; k++) { const t2 = c.clone().translate(sx * (w / 2 - 0.42), r + 0.12 + k * (y0 - r - 0.1) / 4, z + 0.18); s2 = s2 ? mergeTwo(s2, t2) : t2; } g = g ? mergeTwo(g, s2) : s2; } return g; }), S.paint(0xffc400)));
+  B.add(new THREE.Mesh(cached('lkfl' + type, () => { let g = null; for (const sx of [-1, 1]) for (const z of [wb / 2, -wb / 2]) { const f = new THREE.BoxGeometry(0.2, 0.09, r * 2.3).translate(sx * (w / 2 + 0.02), y0 + 0.02, z); const fa = new THREE.BoxGeometry(0.2, 0.3, 0.09).translate(sx * (w / 2 + 0.02), y0 - 0.1, z + r * 1.12); const fb = fa.clone().translate(0, 0, -r * 2.24); const m = mergeTwo(mergeTwo(f, fa), fb); g = g ? mergeTwo(g, m) : m; } return g; }), S.trim));
+  B.add(new THREE.Mesh(cached('lkbb' + type, () => { const by = P.bump; let g = new THREE.BoxGeometry(w * 0.7, 0.07, 0.07).translate(0, by + 0.42, fz + 0.2); for (const sx of [-1, 1]) g = mergeTwo(g, new THREE.BoxGeometry(0.07, 0.5, 0.07).translate(sx * w * 0.33, by + 0.2, fz + 0.2));
+    g = mergeTwo(g, new THREE.BoxGeometry(0.44, 0.18, 0.2).translate(0, by + 0.02, fz + 0.2)); g = mergeTwo(g, new THREE.BoxGeometry(w * 0.9, 0.08, 0.3).translate(0, y0 - 0.12, fz - 0.05)); return g; }), S.trim));
+  B.add(new THREE.Mesh(cached('lklbB' + type, () => { const z = P.roof[1] - 0.12; let g = new THREE.BoxGeometry(w * 0.8, 0.1, 0.12).translate(0, top + 0.13, z); for (const sx of [-1, 1]) g = mergeTwo(g, new THREE.BoxGeometry(0.05, 0.12, 0.05).translate(sx * w * 0.34, top + 0.06, z)); return g; }), S.trim));
+  B.add(new THREE.Mesh(cached('lklb' + type, () => { let g = new THREE.BoxGeometry(w * 0.76, 0.06, 0.03).translate(0, top + 0.13, P.roof[1] - 0.05); for (const sx of [-1, 1]) g = mergeTwo(g, new THREE.BoxGeometry(0.16, 0.12, 0.03).translate(sx * 0.42, (P.bump) + 0.42 + 0.1, fz + 0.25)); return g; }), S.head));
+  B.add(new THREE.Mesh(cached('lksn' + type, () => { const x = w / 2 + 0.06, zf = P.glass[0][0] + 0.1; let g = new THREE.CylinderGeometry(0.06, 0.06, top - y0 + 0.1, 8).translate(x, (top + y0) / 2 + 0.05, zf); g = mergeTwo(g, new THREE.BoxGeometry(0.1, 0.14, 0.22).translate(x, top + 0.12, zf + 0.06)); g = mergeTwo(g, new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8).rotateZ(Math.PI / 2).translate(x - 0.2, y0 + 0.1, zf)); return g; }), S.trim));
+  if (type === 'jipe') { const sp2 = mudWheel(S, 0.44, 0.3); sp2.rotation.y = Math.PI / 2; sp2.position.set(0, y0 + 0.42, rz - 0.22); B.add(sp2);
+    B.add(new THREE.Mesh(cached('lkjr', () => new THREE.BoxGeometry(w - 0.3, 0.05, 1.6).translate(0, top + 0.06, -0.7)), S.trim)); }
+  if (type === 'trilha') { B.add(new THREE.Mesh(cached('lkbed', () => new THREE.BoxGeometry(w - 0.24, 0.04, 1.86).translate(0, y0 + 0.72, -1.72)), S.trim));
+    B.add(new THREE.Mesh(cached('lkrb', () => { let g = null; for (const sx of [-1, 1]) { const a = new THREE.CylinderGeometry(0.045, 0.045, 0.7, 8).translate(sx * (w / 2 - 0.2), 1.74 + 0.35, -0.8); g = g ? mergeTwo(g, a) : a; } g = mergeTwo(g, new THREE.CylinderGeometry(0.045, 0.045, w - 0.36, 8).rotateZ(Math.PI / 2).translate(0, 2.08, -0.8)); return g; }), S.chrome));
+    B.add(new THREE.Mesh(cached('lkrl', () => { let g = null; for (const sx of [-1, -0.33, 0.33, 1]) { const a = new THREE.BoxGeometry(0.16, 0.14, 0.08).translate(sx * 0.6, 2.18, -0.78); g = g ? mergeTwo(g, a) : a; } return g; }), S.head)); }
 }
 function tunedWheel(S, r, w, rim) {
   const g = cached('tw' + r + '_' + w + '_' + rim, () => {
@@ -371,12 +413,12 @@ export class Vehicle {
       const L = sp.len;
       // para-choques, faróis, lanternas, grade
       const fz = P.lower[2][0], rz = P.lower[0][0];
-      this.body.add(new THREE.Mesh(cached('bf' + type, () => new THREE.BoxGeometry(w * 0.96, 0.18, 0.18).translate(0, 0.38, fz + 0.06)), S.trim));
-      this.body.add(new THREE.Mesh(cached('br' + type, () => new THREE.BoxGeometry(w * 0.96, 0.18, 0.18).translate(0, 0.38, rz - 0.04)), S.trim));
+      this.body.add(new THREE.Mesh(cached('bf' + type, () => new THREE.BoxGeometry(w * 0.96, 0.18, 0.18).translate(0, P.bump || 0.38, fz + 0.06)), S.trim));
+      this.body.add(new THREE.Mesh(cached('br' + type, () => new THREE.BoxGeometry(w * 0.96, 0.18, 0.18).translate(0, P.bump || 0.38, rz - 0.04)), S.trim));
       const hl = new THREE.Mesh(cached('hl' + type, () => { const g = new THREE.BoxGeometry(0.42, 0.11, 0.06); const a = g.clone().translate(-w / 2 + 0.32, P.lower[3][1] - 0.04, P.lower[3][0] - 0.02); const b = g.translate(w / 2 - 0.32, P.lower[3][1] - 0.04, P.lower[3][0] - 0.02); return mergeTwo(a, b); }), S.head);
       const ty = P.lower[P.lower.length - 1][1] - 0.1, tz = Math.min(rz, P.lower[P.lower.length - 1][0]) - 0.04;
       const tl = new THREE.Mesh(cached('tl' + type, () => { const g = new THREE.BoxGeometry(0.46, 0.13, 0.06); const a = g.clone().translate(-w / 2 + 0.33, ty, tz); const b = g.translate(w / 2 - 0.33, ty, tz); const bar = new THREE.BoxGeometry(w * 0.5, 0.035, 0.05).translate(0, ty + 0.03, tz); return mergeTwo(mergeTwo(a, b), bar); }), S.tail);
-      this.body.add(new THREE.Mesh(cached('pl' + type, () => new THREE.BoxGeometry(0.5, 0.13, 0.03).translate(0, 0.52, rz - 0.15)), S.plate));
+      this.body.add(new THREE.Mesh(cached('pl' + type, () => new THREE.BoxGeometry(0.5, 0.13, 0.03).translate(0, (P.bump || 0.38) + 0.14, rz - 0.15)), S.plate));
       this.body.add(hl, tl); this.tailMesh = tl;
       // retrovisores e maçanetas (detalhe realista, uma malha só por modelo)
       this.body.add(new THREE.Mesh(cached('mir' + type, () => { const [gz, gy] = P.glass[0]; let g = null; for (const sx of [-1, 1]) { const h = new THREE.BoxGeometry(0.1, 0.13, 0.2).translate(sx * (w / 2 + 0.07), gy + 0.07, gz - 0.16); const st = new THREE.BoxGeometry(0.1, 0.04, 0.06).translate(sx * (w / 2 + 0.01), gy + 0.03, gz - 0.12); const m = mergeTwo(h, st); g = g ? mergeTwo(g, m) : m;
@@ -397,9 +439,10 @@ export class Vehicle {
         this.body.add(new THREE.Mesh(cached('pkled', () => new THREE.BoxGeometry(1.1, 0.07, 0.1).translate(0, 1.88, 0.6)), S.head));
       }
       if (type === 'suv') this.body.add(new THREE.Mesh(cached('rr', () => { const a = new THREE.BoxGeometry(0.06, 0.06, 2.6).translate(-0.7, 1.86, -0.7); const b = new THREE.BoxGeometry(0.06, 0.06, 2.6).translate(0.7, 1.86, -0.7); return mergeTwo(a, b); }), S.chrome));
-      const ww = type === 'suv' || type === 'pickup' ? 0.32 : 0.24;
+      if (P.lift) liftKit(this, S, P, sp, type, paint);
+      const ww = P.lift ? 0.42 : type === 'suv' || type === 'pickup' ? 0.32 : 0.24;
       for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-        const T = this.tune; const pivot = new THREE.Group(); pivot.position.set(sx * (w / 2 - 0.16 + (T && T.kit ? 0.09 : 0)), sp.wr, sz * sp.wb / 2); const wh = T ? tunedWheel(S, sp.wr, ww + (T.kit ? 0.06 : 0), T.rim) : wheel(S, sp.wr, ww); pivot.add(wh); this.root.add(pivot);
+        const T = this.tune; const pivot = new THREE.Group(); pivot.position.set(sx * (P.lift ? w / 2 - 0.08 : w / 2 - 0.16 + (T && T.kit ? 0.09 : 0)), sp.wr, sz * sp.wb / 2); const wh = P.lift ? mudWheel(S, sp.wr, ww) : T ? tunedWheel(S, sp.wr, ww + (T.kit ? 0.06 : 0), T.rim) : wheel(S, sp.wr, ww); pivot.add(wh); this.root.add(pivot);
         this.wheels.push(wh); if (sz > 0) this.front.push(pivot);
       }
       if (this.tune) applyTune(this, S, P, sp, this.tune);
@@ -465,6 +508,7 @@ export class Vehicle {
       if (ts) { surf = ts; offroad = ts < 1; } else
       if (this.x > 324 && this.x < 400) surf = 0.55; else if (inSwamp(this.x, this.z)) surf = 0.6; else if (offroad) surf = 0.85;
       if (gy < -6) surf = 0.3;
+      if (sp.offroad && surf < 1) surf = Math.max(surf, 0.92); // t476: pneus de lama e tração 4x4 seguram na areia
     }
     // nitro (só carros tunados)
     this.boosting = !!(this.tune && inp.nitro && this.nitro > 0.02 && thr > 0.05 && vf > 1);

@@ -6,7 +6,7 @@ export const WATER_Y = -0.6;
 // vida na praia (beachlife.js): quadras de vôlei ficam livres de guarda-sóis; guarda-sóis/toalhas exportados para banhistas
 export const BEACH = { courts: [{ x: 366, z: -350, hw: 4.5, hl: 9 }, { x: 366, z: 210, hw: 4.5, hl: 9 }], umbrellas: [], towels: [],
   // áreas da orla reservadas (t386): academia ao ar livre, arena de futebol, clube de tênis e roda do pôr do sol — sem guarda-sóis nelas
-  keep: [{ x: 346, z: 95, hw: 11, hl: 10 }, { x: 356, z: -210, hw: 12, hl: 23 }, { x: 353, z: 464, hw: 17, hl: 18 }, { x: 372, z: -60, hw: 8, hl: 8 }] };
+  keep: [{ x: 346, z: 95, hw: 11, hl: 10 }, { x: 356, z: -210, hw: 12, hl: 23 }, { x: 353, z: 464, hw: 17, hl: 18 }, { x: 372, z: -60, hw: 8, hl: 8 }, { x: 332, z: 162, hw: 5, hl: 16 }] }; // t476: + bolsão 4x4
 export const inKeep = (x, z, m = 0) => BEACH.keep.some(c => Math.abs(x - c.x) < c.hw + m && Math.abs(z - c.z) < c.hl + m);
 export const SHORE_X = 390;
 export const BOUNDS = { x0: -1100, x1: 1500, z0: -1100, z1: 1160 }; // leste/sul ampliados p/ a ponte sobre o mar
