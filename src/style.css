@@ -842,9 +842,9 @@ body.touch #topBar #qCar{display:none!important} /* 🚘 Chamar já está no bot
 body.touch.land:not(.driving) #note{top:calc(var(--sat) + 58px)!important;left:calc(var(--sal) + 132px)!important;width:min(270px,36vw)!important;font-size:12px!important;padding:7px 10px!important}
 body.touch:not(.land):not(.driving) #note{top:calc(var(--sat) + 146px)!important;left:calc(var(--sal) + 10px)!important;right:auto!important;width:calc(100vw - 20px - var(--sal) - var(--sar))!important;max-width:380px;font-size:12px!important;padding:7px 10px!important}
 /* t408/t410: lojas da orla — cartão, catálogo (vidro claro) e reações do espelho */
-#estabCard,#lojaCard{position:absolute;left:50%;top:calc(var(--sat) + 64px);transform:translateX(-50%);pointer-events:auto;background:rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.92);border-radius:14px;padding:8px 12px;color:#fff;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.85);font-size:14px;z-index:6}
-#estabCard[hidden],#lojaCard[hidden]{display:none}
-#estabCard .stAsk,#lojaCard .stAsk{display:flex;gap:8px;justify-content:center;margin-top:6px}
+#estabCard,#lojaCard,#jetPierCard,#metroCard{position:absolute;left:50%;top:calc(var(--sat) + 64px);transform:translateX(-50%);pointer-events:auto;background:rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.92);border-radius:14px;padding:8px 12px;color:#fff;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.85);font-size:14px;z-index:6}
+#estabCard[hidden],#lojaCard[hidden],#jetPierCard[hidden],#metroCard[hidden]{display:none}
+#estabCard .stAsk,#lojaCard .stAsk,#metroCard .stAsk{display:flex;gap:8px;justify-content:center;margin-top:6px}
 #estabCard button,#lojaCard button{min-height:40px;min-width:118px;border-radius:12px;border:1.5px solid rgba(255,255,255,.92);font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.14);text-shadow:0 1px 3px rgba(0,0,0,.85)}
 #estabCard button.hot,#lojaCard button.hot{background:linear-gradient(90deg,rgba(255,127,168,.75),rgba(255,209,102,.7))}
 #lojaPanel{position:fixed;right:10px;top:calc(var(--sat,0px) + 10px);bottom:calc(var(--sab,0px) + 10px);width:min(390px,46vw);z-index:40;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:18px;background:rgba(20,16,30,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,.85);color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
