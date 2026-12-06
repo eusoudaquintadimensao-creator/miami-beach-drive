@@ -4,6 +4,7 @@ import { STATIONS } from './audio.js';
 import { RACES } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
+const ROTA_URL = 'https://lourdes.conhecimento-solar.workers.dev/rota/';
 const AGUIA_ENGLISH_URL = 'https://eusoudaquintadimensao-creator.github.io/aguia-primordial-english/#topo';
 const FEED = [
   ['@sol.da.manha', 'O pôr do sol do Píer da Praia hoje 🌅🔥', '2 min'], ['@neon.lover', 'Ocean Drive de noite é outro planeta 💜💙', '8 min'],
@@ -36,6 +37,7 @@ export class UI {
     this.bm.addEventListener('pointercancel', (e) => { bpts.delete(e.pointerId); bpin = 0; });
     this.bm.addEventListener('wheel', (e) => { e.preventDefault(); const [px, py] = cpx(e); this.zoomBig(e.deltaY < 0 ? 1.25 : 0.8, px, py); }, { passive: false });
     document.querySelectorAll('#bmBtns button').forEach(b => b.onclick = () => { const z = +b.dataset.z; if (z === 0) { this.centerBig(); this.drawBig(); } else this.zoomBig(z > 0 ? 1.5 : 1 / 1.5, this.bm.width / 2, this.bm.height / 2); });
+    $('rotaClose').onclick = () => this.closeRota(); $('rotaTab').href = ROTA_URL;
     $('phClose').onclick = () => this.closePhone(); $('phBack').onclick = () => this.phoneHome();
     $('phOk').onclick = () => { $('photo').hidden = true; G.paused = false; };
   }
@@ -147,11 +149,27 @@ export class UI {
   }
   // ----- celular
   openPhone(page) { const G = this.G; G.phoneOpen = true; G.paused = true; $('phone').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); page ? this.phonePage(page) : this.phoneHome(); }
+  // t214u: Solara Rota 5D (jogo de GPS 3D do app Lourdes) dentro do celular do jogo, numa janela de tela cheia; ✕ volta ao jogo.
+  openRota(recarregar) {
+    const G = this.G, box = $('rotaBox'), fr = $('rotaFrame');
+    G.rotaOpen = true; G.paused = true; $('phone').hidden = true; box.hidden = false; $('rotaMsg').hidden = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (recarregar || !fr.getAttribute('src')) { fr.onload = () => { $('rotaMsg').hidden = true; }; fr.src = ROTA_URL + '?embed=1'; }
+    else $('rotaMsg').hidden = true;
+    clearTimeout(this._rotaT); this._rotaT = setTimeout(() => { if (G.rotaOpen) $('rotaMsg').hidden = true; }, 20000);
+    try { $('rotaClose').focus(); } catch (e) { }
+  }
+  closeRota() {
+    const G = this.G; G.rotaOpen = false; clearTimeout(this._rotaT);
+    const fr = $('rotaFrame'); fr.onload = null; fr.removeAttribute('src'); fr.src = 'about:blank'; fr.removeAttribute('src'); // solta a memória, o som e o GPS do jogo de dentro
+    $('rotaBox').hidden = true; G.paused = false; G.persist && G.persist();
+    try { document.activeElement && document.activeElement.blur(); window.focus(); } catch (e) { }
+  }
   closePhone() { this.G.phoneOpen = false; this.G.paused = false; $('phone').hidden = true; this.G.persist(); }
   phoneHome() {
     const G = this.G; const h = Math.floor(G.env.hour), m = Math.floor((G.env.hour % 1) * 60); $('phClock').textContent = `${h}:${String(m).padStart(2, '0')}`;
     $('phBack').hidden = true;
-    const apps = [['avatar', G.hero && G.hero.id === 'ele' ? '🧑🏽' : G.hero && G.hero.id === 'marisol' ? '👩🏾‍🦱' : '👩🏾', 'Avatar', '#ff8a3c'], ['gravar', '🔴', G.recording ? 'Parar gravação' : 'Gravar vídeo', '#ff2d45'], ['aguia', '🦅', 'Águia Primordial English', '#f5b400'], ['oficina', '🔧', 'Oficina Neon', '#b45cff'], ['mega', '🏎️', 'Mega Garagem', '#ff6a00'], ['lojas', '👗', 'Lojas da Orla', '#ff7fa8'], ['pintura', '🎨', 'Pintura', '#29c7a8'], ['corrida', '🏁', 'Corrida', '#ff2bd6'], ['missoes', '🎯', 'Missões', '#ff4fb8'], ['mapa', '🗺️', 'Mapa', '#2ab3b8'], ['gps', '🧭', 'GPS Miami', '#1f8f5f'], ['radio', '📻', 'Rádio', '#7d6cf0'], ['clima', '🌤️', 'Clima e hora', '#ff8a3c'], ['vibez', '💬', 'Vibez', '#e0245e'], ['ajustes', '⚙️', 'Ajustes', '#555'], ['dirigir', '🎛️', 'Controles', '#7d4dff'], ['ajuda', '❓', 'Ajuda', '#3a8fd8'], ['stats', '🏆', 'Progresso', '#46c08c']];
+    const apps = [['avatar', G.hero && G.hero.id === 'ele' ? '🧑🏽' : G.hero && G.hero.id === 'marisol' ? '👩🏾‍🦱' : '👩🏾', 'Avatar', '#ff8a3c'], ['gravar', '🔴', G.recording ? 'Parar gravação' : 'Gravar vídeo', '#ff2d45'], ['aguia', '🦅', 'Águia Primordial English', '#f5b400'], ['rota', '🛰️', 'Solara Rota 5D', '#0a84ff'], ['oficina', '🔧', 'Oficina Neon', '#b45cff'], ['mega', '🏎️', 'Mega Garagem', '#ff6a00'], ['lojas', '👗', 'Lojas da Orla', '#ff7fa8'], ['pintura', '🎨', 'Pintura', '#29c7a8'], ['corrida', '🏁', 'Corrida', '#ff2bd6'], ['missoes', '🎯', 'Missões', '#ff4fb8'], ['mapa', '🗺️', 'Mapa', '#2ab3b8'], ['gps', '🧭', 'GPS Miami', '#1f8f5f'], ['radio', '📻', 'Rádio', '#7d6cf0'], ['clima', '🌤️', 'Clima e hora', '#ff8a3c'], ['vibez', '💬', 'Vibez', '#e0245e'], ['ajustes', '⚙️', 'Ajustes', '#555'], ['dirigir', '🎛️', 'Controles', '#7d4dff'], ['ajuda', '❓', 'Ajuda', '#3a8fd8'], ['stats', '🏆', 'Progresso', '#46c08c']];
     const saved = G.savedAt ? `✅ Salvo às ${G.savedAt}` : '💾 Salvar progresso';
     $('phBody').innerHTML = `<div class="saveRow"><button class="saveBtn${G.savedAt ? ' ok' : ''}" id="phSaveG">${saved}</button><button class="saveBtn inst" id="phInst">📲 Instalar</button></div><div class="apps">${apps.map(a => `<button class="app" data-p="${a[0]}"><i style="background:${a[3]}">${a[1]}</i>${a[2]}</button>`).join('')}</div>`;
     $('phBody').querySelectorAll('.app').forEach(b => b.onclick = () => {
@@ -161,6 +179,7 @@ export class UI {
       else if (p === 'gravar') { this.closePhone(); G.audio.init(); G.rec.toggle(); }
       else if (p === 'oficina') { const s = G.missions.starts.find(x => x.type === 'garagem'); this.waypoint = [s.x, s.z]; if (!G.missions.active) G.setRoute([s.x, s.z]); this.closePhone(); this.toast('🔧 GPS para a <b>Oficina Neon</b> — chegue de carro e aperte ' + (G.touch ? '▶' : 'Enter')); }
       else if (p === 'dirigir') { this.closePhone(); G.drive && G.drive.openSettings(); }
+      else if (p === 'rota') { this.openRota(); }
       else if (p === 'aguia') { window.open(AGUIA_ENGLISH_URL, '_blank', 'noopener,noreferrer'); }
       else this.phonePage(p);
     });
