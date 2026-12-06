@@ -111,7 +111,7 @@ export class Solara3D {
     const G = this.G, p = G.player; if (!p) return; const pv = p.vehicle, px = pv ? pv.x : p.x, pz = pv ? pv.z : p.z;
     const dc = Math.hypot(camera.position.x - this.x, camera.position.z - this.z), dp = Math.hypot(px - this.x, pz - this.z);
     if (this.state === 'idle' && G.ready && Math.min(dc, dp) < LOAD_D && (t - (this.readyT || (this.readyT = t))) > (this.level === 'low' ? 10 : 6)) { // espera a partida assentar
-      this.state = 'queued'; const go = () => { this.state = 'idle'; this.load(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 200); }
+      this.state = 'queued'; const go = () => { this.state = 'idle'; this.load(); }; setTimeout(go, 300); }
     const full = this.state === 'ready' && dc < (FULL_D[this.level] || 40);
     this.g.visible = dc < SPRITE_D; if (!this.g.visible) { this.card.hidden = true; return; }
     if (this.model) this.model.visible = full; this.sprite.visible = !full;
