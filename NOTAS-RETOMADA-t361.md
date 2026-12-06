@@ -358,3 +358,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - t483 passo 7 (23:40): t483 d: 21/23 ok; corrigidos nitro (memória do nível ao soltar) e píer (vão 430-480, água funda >440). Re-testar.
 - t483 passo 8 (23:58): píer em z -520 cruzava a Ponte do Mar (tabuleiro em x≈460-480) → movido para z 110 (ponte só em x≥552). Rampas DoubleSide; rastro de avião deitado.
 - 00:05 t483 d ALL PASS (23 itens). Próximo: SW, t432 orçamento, sweep.
+- 00:12 hub t483.js agora carrega rampas/jetpier/metro/avioes por import() depois de G.started (orçamento t432). Teste verifica.
