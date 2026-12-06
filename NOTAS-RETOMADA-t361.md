@@ -355,3 +355,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - t483 passo 5: src/metro.js (z 215, xA 42 ilha / xB -280 centro, viga topo y21, colunas água boatOnly a cada 34,5 m, quiosques [36,224]/[-274,224], ciclo calculado por G.t; drive/cam/act; G.nov.cam gancho em updateCamera). Não testado.
 - t483 passo 6: src/avioes.js (3 aviões, rotas retas sobre a câmera, 8 s após começar). TODOS os módulos escritos; falta testar no navegador (esperando ACDM-4).
 - 23:25 main (t480 publicado, fe245f5/9e6ba63) mesclado em wip-t483. Agora testar t483 (um teste por vez).
+- t483 passo 7 (23:40): t483 d: 21/23 ok; corrigidos nitro (memória do nível ao soltar) e píer (vão 430-480, água funda >440). Re-testar.
