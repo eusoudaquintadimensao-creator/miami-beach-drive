@@ -367,3 +367,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 00:01 site miami-drive-solara-2088 publicado (por_token.py, Solara 503738f / Neon 3c821c2); sitecheck d+i PASS (200, canvas+MBD, 0 erros). ADMIN_TOKEN, CONTADOR, cron 0 3 * * * mantidos.
 - 00:18 (6/12) sweeps duplicados (setsid antigos ainda vivos) encerrados; um único sweep em background → /workspace/t483/sweepS.out. Site t480 do ACDM-4 já publicado (5e7d2d1). Merge main (779326f setTimeout) em wip-t483 → 34b70b5.
 - 00:44 sweep progredindo (logs /workspace/t367/log-solara-*): t439 i/il/al PASS, d FAIL (rodou com 3 sweeps em paralelo, tempos de 160 s → carga; re-rodar isolado); t413 d/il PASS, i/al FAIL item 3 (extras somem ao dirigir) → re-rodar isolado + comparar com main.
+- 00:55 t426 x4 FAIL 'sobrevoo/Pular' (câmera parada, pronto lento = carga ~29, mesmo padrão das notas t476/t480). Sweep longo encerrado; passo a testes-chave isolados um por vez (t423 i do sweep terminando).
