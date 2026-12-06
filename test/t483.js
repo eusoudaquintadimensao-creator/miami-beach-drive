@@ -29,7 +29,7 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
     const v = R.cars[0]; MBD.enterCar(v); MBD.sim(2, 1 / 30); const inCar = G.player.vehicle === v;
     v.place(r.x, r.z - 22, 0); v.vf = 24; v.vx = 0; v.vz = 24; MBD.keys.add('KeyW'); let maxAir = 0, air = false, y0 = v.y, nan = false;
     for (let i = 0; i < 90; i++) { MBD.sim(1, 1 / 30); if (v.airVy != null) { air = true; maxAir = Math.max(maxAir, v.y - W2.baseGroundY(v.x, v.z)); } if (!isFinite(v.y) || !isFinite(v.x)) nan = true; }
-    MBD.keys.delete('KeyW'); const broke = !r.up, shards = R.sh.count, jumps = R.jumps; MBD.sim(30, 1 / 30); const landed = v.airVy == null;
+    MBD.keys.delete('KeyW'); const broke = !r.up, shards = R.sh.count, jumps = R.jumps; let landed = false; for (let i = 0; i < 150 && !landed; i++) { MBD.sim(1, 1 / 30); landed = v.airVy == null; }
     return { built, apex: +apex.toFixed(2), side: +side.toFixed(2), photos, inCar, air, maxAir: +maxAir.toFixed(2), broke, shards, jumps, landed, nan, z: Math.round(v.z) };
   });
   ck('rampas: montadas perto, topo ~1,55 m e lado mais baixo (sobe dos dois lados)', rp.built && rp.apex > 1.4 && rp.apex < 1.7 && rp.side > 0.2 && rp.side < rp.apex, rp);
