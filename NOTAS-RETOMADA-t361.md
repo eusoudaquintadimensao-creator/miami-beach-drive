@@ -346,3 +346,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - Plano: módulos novos src/rampas.js (rampas+vidro+tunados+pássaros), src/jetpier.js, src/metro.js, src/avioes.js, +4 lojas em estab.js (quarteirão z -150..0), nitro 3/4 em vehicles.js. Hub único src/t483.js, ganchos mínimos em main.js.
 - t483 passo 1: vehicles.js nitro nL 1-4 (NITRO_LEVELS/BOOST/USE), airY/airVy voo de carro, sandTires; main.js rótulo/big NITRO n. Commit feito.
 - t483 passo 2: src/rampas.js + src/t483.js (hub) + ganchos main.js (G.nov ctor/update/act/drive) + birds.js (bandos na água, raio pela velocidade) + world.js keep (355,320). Ainda NÃO testado em navegador (ACDM-4 com carga 27: esperar).
+- t483 passo 3: estab.js +4 lojas (z -129..-22, base cafe/surf/lanche, peças próprias: livros, baldes de flores, forno, pães); world.js estab2 (j=3) pula prédios; t476 aceita >=4 lojas.
