@@ -338,3 +338,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 21:58 fotos em /workspace/solara-3d/email/ (1 retrato+cartão, 2 corpo inteiro, 3 acenando) + .b64. Sweep Solara rodando: /workspace/solara-3d/runs/sweepS.out
 - 22:12 retomada: commits a6d864e..7162c9b são do Solara Bay (wip-t480); Neon tem d8b2411 (wip-t480). sweep480 em andamento (t439 i/il/al: timeout MBD_READY 120 s sob carga ~17; t439 d: frame desanexado). Rodando t413.
 - 22:25 t413 i/il/al falharam no fade automático (tempo real 3,9 s sob carga 15); mitigação: modelo carrega 6 s/10 s após a partida em idle. Re-rodar t413 i isolado depois do sweep.
+- 22:56 sweep (carga 14-21): PASS t413 d, t426 i/il/al, t423 i, t467 i/il/d, t436 i, t432 (kb 2526, ready 19 s), t476 i/il. Carga: t439 x4 timeout MBD_READY; t426 d ready 240 s; t467 al target closed; t470 i/il "Waiting failed"; t476 d/al sem saída. A conferir isolado: t413 i (fade), t470 i, t439 i.
