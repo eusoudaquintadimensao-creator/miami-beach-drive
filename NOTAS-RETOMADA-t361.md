@@ -344,3 +344,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - Worktree: /workspace/t483-wt (branch wip-t483, saiu de wip-t480 4c02da8). NÃO mexer em /workspace/miami-mundo-aberto enquanto ACDM-4 (t480) estiver publicando. Depois: rebase/merge em main quando origin/main tiver t480.
 - Servidor de teste: python http.server 8783 (nice 19) na worktree. Puppeteer: NODE_PATH=/workspace/miami-test/node_modules. Mapa: /workspace/t483/map.png (tools/map.js).
 - Plano: módulos novos src/rampas.js (rampas+vidro+tunados+pássaros), src/jetpier.js, src/metro.js, src/avioes.js, +4 lojas em estab.js (quarteirão z -150..0), nitro 3/4 em vehicles.js. Hub único src/t483.js, ganchos mínimos em main.js.
+- t483 passo 1: vehicles.js nitro nL 1-4 (NITRO_LEVELS/BOOST/USE), airY/airVy voo de carro, sandTires; main.js rótulo/big NITRO n. Commit feito.
