@@ -52,7 +52,7 @@ export class Rampas {
     const deckT = canvasTex(128, 256, (c, w, h) => { c.fillStyle = R.deck[0]; c.fillRect(0, 0, w, h); c.fillStyle = R.deck[1]; for (let i = 0; i < 16; i++) c.fillRect(0, i * h / 16, w, 2); c.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 400; i++) c.fillRect(Math.random() * w, Math.random() * h, 1, 1);
       c.fillStyle = R.stripe; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(i * w / 6, 0); c.lineTo(i * w / 6 + w / 12, 0); c.lineTo(i * w / 6 + w / 12 - 6, 10); c.lineTo(i * w / 6 - 6, 10); c.fill(); } });
     deckT.wrapS = deckT.wrapT = THREE.RepeatWrapping;
-    const deckM = new THREE.MeshStandardMaterial({ map: deckT, roughness: 0.78 }), sideM = new THREE.MeshStandardMaterial({ color: 0x8c949c, roughness: 0.45, metalness: 0.6 });
+    const deckM = new THREE.MeshStandardMaterial({ map: deckT, roughness: 0.78, side: THREE.DoubleSide }), sideM = new THREE.MeshStandardMaterial({ color: 0x8c949c, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide });
     const frameM = new THREE.MeshStandardMaterial({ color: R.frame, roughness: 0.3, metalness: 0.8 });
     // geometria da rampa (local: centro no chão, comprida em z)
     const W = R.W / 2, Lh = HALF, T = R.TOP / 2, H = R.H;
