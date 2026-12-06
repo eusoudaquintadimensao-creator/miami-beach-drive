@@ -8,7 +8,7 @@ import { canvasTex } from './util.js';
 
 // ---- tema (o Neon Distrito troca só este bloco)
 export const JETPIER = {
-  z: -520, w: 3.2, x0: 388, xa: 410, xb: 450, x1: 468, top: 4.6, y0: 0.35, dock: { x0: 468, x1: 500, z0: -538, z1: -502, y: 0.45 },
+  z: -520, w: 3.2, x0: 388, xa: 430, xb: 480, x1: 496, top: 4.6, y0: 0.35, dock: { x0: 496, x1: 528, z0: -538, z1: -502, y: 0.45 }, // vão alto 430-480 (água funda a partir de ~x 440)
   deck: 0xf3f1ec, rail: 0xe9edf2, cable: 0xc9ced4, wood: 0xb58a5a, glow: null,
   jets: [ // cores e adesivos (originais)
     { col: 0xff3b5c, acc: 0xffffff, txt: 'J1 · CORAL' }, { col: 0xff8a1f, acc: 0x111111, txt: 'J2 · SOL' }, { col: 0xffd23f, acc: 0x1d5f8a, txt: 'J3 · AREIA' },
@@ -65,7 +65,7 @@ export class JetPier {
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.3), new THREE.MeshBasicMaterial({ map: st })); sg.position.set(J.x0 + 1.5, J.y0 + 2.6, J.z - hz - 0.3); g.add(sg); const sg2 = sg.clone(); sg2.rotation.y = Math.PI; sg2.position.z = J.z + hz + 0.3; g.add(sg2);
   }
   update(dt, t, camera) {
-    const G = this.G, p = G.player; if (!p) return; const cx = camera.position.x, cz = camera.position.z; const d = Math.hypot(cx - 445, cz - J.z);
+    const G = this.G, p = G.player; if (!p) return; const cx = camera.position.x, cz = camera.position.z; const d = Math.hypot(cx - 470, cz - J.z);
     if (!this.built) { if (d < 330) this.build(); else return; } this.g.visible = d < 700;
     const pv = p.vehicle;
     // passou por baixo do vão alto de jet ski/lancha? (conta para o teste e dá um aviso)
