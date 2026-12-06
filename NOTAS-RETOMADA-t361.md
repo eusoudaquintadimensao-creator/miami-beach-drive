@@ -342,3 +342,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 23:03 sweep480 interrompido (t480 i/il PASS; d passou antes, al pendente); rodando t413 i, t470 i, t439 i isolados
 - 23:14 t413 i isolado FALHA IGUAL em main 1f7423f (porta 8769, worktree /workspace/t480-main) → pré-existente, não é regressão da Solara 3D.
 - 23:22 t470 i PASS (17 ok), t439 PASS (18 ok) isolados. Merge em main.
+- 23:24 push main fe245f5 Solara Bay
