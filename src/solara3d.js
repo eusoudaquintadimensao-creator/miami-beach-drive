@@ -68,6 +68,14 @@ export class Solara3D {
     const R = new THREE.Quaternion().setFromAxisAngle(axis, ang); const W = _q2.clone().multiply(R).multiply(_q2.clone().invert());
     const L = _q.clone().invert().multiply(W).multiply(_q); b.quaternion.premultiply(L);
   }
+  // aponta um osso (de b até o filho c) para uma direção do espaço do modelo, misturando por w (0..1)
+  aim(b, c, dir, w) {
+    const B = this.B; if (!B[b] || !B[c] || w <= 0) return; B[b].updateWorldMatrix(true, false); B[c].updateWorldMatrix(false, false);
+    const p0 = new THREE.Vector3().setFromMatrixPosition(B[b].matrixWorld), p1 = new THREE.Vector3().setFromMatrixPosition(B[c].matrixWorld);
+    const cur = p1.sub(p0).normalize(); this.model.getWorldQuaternion(_q2); const want = new THREE.Vector3(...dir).normalize().applyQuaternion(_q2);
+    const Rw = new THREE.Quaternion().setFromUnitVectors(cur, want); Rw.slerp(new THREE.Quaternion(), 1 - Math.min(1, w));
+    B[b].parent.getWorldQuaternion(_q); B[b].quaternion.premultiply(_q.clone().invert().multiply(Rw).multiply(_q));
+  }
   pose(t, dt, look) {
     const B = this.B; if (!B) return; for (const k in this.rest) B[k].quaternion.copy(this.rest[k]);
     this.model.updateMatrixWorld(true);
@@ -82,8 +90,8 @@ export class Solara3D {
     // aceno (saudação): ergue o antebraço direito e balança a mão
     if (this.wave > 0) {
       const w = Math.min(1, Math.min(this.wave, 2.6 - this.wave + 0.0001) / 0.35);
-      this.rotModel('RightArm', Z, -0.95 * w); this.rotModel('RightArm', X, 0.15 * w);
-      this.rotModel('RightForeArm', Z, (-1.35 + Math.sin(t * 8) * 0.22) * w);
+      this.aim('RightArm', 'RightForeArm', [-0.8, 0.28, 0.3], w);
+      this.aim('RightForeArm', 'RightHand', [-0.2 + Math.sin(t * 8) * 0.28, 1, 0.22], w);
     }
     // olhar: cabeça/pescoço viram para o jogador (limitado), suave
     const ly = THREE.MathUtils.clamp(look, -0.9, 0.9);
