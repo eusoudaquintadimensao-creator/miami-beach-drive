@@ -517,9 +517,9 @@ export class Vehicle {
     // mais forte, gasta mais e a chama fica vermelha e maior. Sem malha nova (só cor/tamanho das chamas que já existem).
     { const press = (!!inp.nitro && !this._nPrev) || !!inp.nitroTap; this._nPrev = !!inp.nitro;
       // t483: cada novo toque (até 2,5 s depois do anterior) sobe mais um nível: 2 (vermelho), 3 (azul) e 4 (violeta-plasma)
-      if (press && this.tune && this.nitro > 0.02 && (this._n1T > 0 || this._n1On)) { this.nL = Math.min(NITRO_LEVELS, Math.max(2, (this.nL || 1) + (this.n2 ? 1 : 0))); this.n2 = true; this._n1T = 2.5; }
-      if (this.boosting) { if (!this.n2) { this._n1On = true; this._n1T = 2.5; this.nL = 1; } }
-      else { this._n1On = false; if (this.n2 && !inp.nitro) { this.n2 = false; this.nL = 1; this._n1T = 0; } else if (this._n1T > 0) this._n1T -= dt; } }
+      if (press && this.tune && this.nitro > 0.02 && (this._n1T > 0 || this._n1On)) { this.nL = Math.min(NITRO_LEVELS, this.n2 ? (this.nL || 2) + 1 : Math.max(2, (this._nMem || 1) + 1)); this.n2 = true; this._n1T = 2.5; }
+      if (this.boosting) { if (!this.n2) { this._n1On = true; this._n1T = 2.5; this.nL = 1; this._nMem = 1; } }
+      else { this._n1On = false; if (this.n2 && !inp.nitro) { this._nMem = this.nL || 2; this.n2 = false; this._n1T = 2.5; } else if (this._n1T > 0) { this._n1T -= dt; if (this._n1T <= 0) this._nMem = 1; } } }
     if (this.tune) { const fill = sp.race ? (this.drifting || this.driftAng > 0.2 ? 1 / 4 : 1 / 14) : (this.drift > 3.5 ? 1 / 5 : 1 / 16); const nl = this.npc ? 0 : NITRO.lvl; if (this.boosting) this.nitro = Math.max(0, this.nitro - dt * (this.n2 ? NITRO_LVL_USE[this.nL || 2] : 1) / ((sp.race ? 4.4 : 3.8) * (1 + nl * 0.15))); else this.nitro = Math.min(1, this.nitro + dt * fill * (1 + nl * 0.25)); }
     // nitro de oito camadas: segurando, sobe de estágio a cada 0,45 s (1 a 8), cada um mais forte
     if (this.boosting) { this.nStageT = (this.nStageT || 0) + dt; this.nStage = Math.min(NITRO_STAGES, 1 + Math.floor(this.nStageT / 0.45)); } else { this.nStageT = 0; this.nStage = 0; }
