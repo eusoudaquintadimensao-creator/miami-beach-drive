@@ -120,7 +120,7 @@ export function baseGroundY(x, z) {
   if (landBase(x, z)) { if (x > 330 && x >= ISL.x0) return -(x - 330) * 0.011; return 0; }
   return -6;
 }
-export function isWaterDeep(x, z) { return groundY(x, z) < -1.2 && !onPier(x, z); }
+export function isWaterDeep(x, z) { const p = onPier(x, z); if (p && p.over) return true; return groundY(x, z) < -1.2 && !p; } // t483: píer alto (over) deixa barcos e jet skis passarem por baixo
 // t420: carro entra no mar raso pela praia (água até ~metade do carro); mais fundo que isso o carro para com suavidade
 export const CAR_WADE = 0.72, WADE_FLOOR = WATER_Y - CAR_WADE;
 export function wadeable(x, z) { if (!(x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1)) return false; const g = groundY(x, z); return g <= -0.3 && g >= WADE_FLOOR && !onPier(x, z) && !onBridge(x, z); }
