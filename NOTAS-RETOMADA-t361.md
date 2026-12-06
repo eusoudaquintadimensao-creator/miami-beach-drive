@@ -333,3 +333,5 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 21:23 commit WIP Solara (wip-t480)
 - 21:30 t480 d ALL PASS (9.098 tri lite, 52 ossos)
 - 21:41 aceno reescrito com aim() (aponta braço/antebraço por direção no espaço do modelo); carga 18, RAM cheia
+- 21:48 t480 d ALL PASS com aim(). Neon portado em wip-t480 (d8b2411).
+- 21:52 segurança t480: sem fetch/eval/storage novos; innerHTML só com constantes escapadas (textContent); GLB sem URIs externas nem caminhos do box; tudo mesma origem.
