@@ -341,3 +341,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 22:56 sweep (carga 14-21): PASS t413 d, t426 i/il/al, t423 i, t467 i/il/d, t436 i, t432 (kb 2526, ready 19 s), t476 i/il. Carga: t439 x4 timeout MBD_READY; t426 d ready 240 s; t467 al target closed; t470 i/il "Waiting failed"; t476 d/al sem saída. A conferir isolado: t413 i (fade), t470 i, t439 i.
 - 23:03 sweep480 interrompido (t480 i/il PASS; d passou antes, al pendente); rodando t413 i, t470 i, t439 i isolados
 - 23:14 t413 i isolado FALHA IGUAL em main 1f7423f (porta 8769, worktree /workspace/t480-main) → pré-existente, não é regressão da Solara 3D.
+- 23:22 t470 i PASS (17 ok), t439 PASS (18 ok) isolados. Merge em main.
