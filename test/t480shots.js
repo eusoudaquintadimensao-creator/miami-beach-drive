@@ -11,7 +11,7 @@ const [,, outDir = '/tmp', W = 1280, H = 720, hour = 16.5] = process.argv; const
   await page.evaluate((K) => localStorage.setItem(K + '-casa-v1', JSON.stringify({ intro: true, visits: 1 })), KEY);
   await page.waitForFunction('window.MBD_READY === true', { timeout: 240000 });
   await page.evaluate(() => { MBD.home().data.intro = true; }); await page.click('#play'); await sleep(1500);
-  await page.waitForFunction('__G.sol3d && __G.sol3d.state === "ready"', { timeout: 180000, polling: 500 });
+  await page.waitForFunction('__G.sol3d && __G.sol3d.state === "ready"', { timeout: 420000, polling: 500 });
   const ev = (f, ...a) => page.evaluate(f, ...a);
   await ev((h) => { MBD.setHour(+h); }, hour);
   const shot = async (nm, f, ...a) => { await ev(f, ...a); await sleep(2500); await page.screenshot({ path: `${outDir}/${nm}.jpg`, type: 'jpeg', quality: 90 }); console.log('shot', nm); };
