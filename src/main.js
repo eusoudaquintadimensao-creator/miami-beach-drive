@@ -803,6 +803,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 G.snapCam = () => { camInit = false; if (G.player.vehicle) G.camYaw = G.player.vehicle.h; };
 function updateCamera(dt, snap) {
   if (G.boutique && G.boutique.cam(camera, dt)) return; // espelho das lojas da orla
+  if (G.nov && G.nov.cam(camera, dt)) return; // t483: câmera dentro do metrô
   if (G.paint && G.paint.cam(camera, dt)) return; // t418: cabine de pintura
   const p = G.player, v = p.vehicle; lookT -= dt;
   const mult = [1, 1.45, 0.7][G.camMode];
