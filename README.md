@@ -46,7 +46,7 @@ Abra o link do GitHub Pages no navegador (celular ou computador) e toque em **Jo
   pinturas novas e níveis de nitro. Ranking com 8 rivais e o chefão @rei.da.orla.
 - **Missões:** entregas com tempo, táxi, corridas (com medalhas e recorde), regata de lancha, pedidos de foto
   pelo app Vibez e 24 conchas neon escondidas. Dinheiro e seguidores como recompensa.
-- **Celular do jogo:** missões, mapa, rádio, clima/horário, feed Vibez, progresso, ajustes, ajuda e o app Águia Primordial English (abre numa nova aba).
+- **Celular do jogo:** missões, mapa, rádio, clima/horário, feed Vibez, progresso, ajustes, ajuda e o app Águia Primordial English (abre numa nova aba) e o app 🛰️ Solara Rota 5D (jogo de GPS 3D do Lourdes, em tela cheia dentro do jogo; ✕ ou Esc volta).
 - **Rádio original** feito com WebAudio: Neon 88 FM (synthwave), Onda Tropical 101 e Brisa Lo-Fi 93.
 - Minimapa giratório, mapa completo com GPS, qualidade gráfica baixa/média/alta com detecção automática,
   progresso salvo no aparelho e instalação como app (PWA).

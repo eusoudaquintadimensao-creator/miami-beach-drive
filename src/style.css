@@ -1043,3 +1043,14 @@ body.eyeRow #solaraHi,body.eyeRow .solNote{top:var(--eyeB,60px)!important}
 #solCard .stAsk{display:flex;gap:8px;justify-content:center;margin-top:6px}
 #solCard button{min-height:40px;min-width:118px;border-radius:12px;border:1.5px solid rgba(255,255,255,.92);font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.14);text-shadow:0 1px 3px rgba(0,0,0,.85)}
 #solCard button.hot{background:linear-gradient(90deg,rgba(255,127,168,.75),rgba(255,209,102,.7))}
+
+/* t214u: Solara Rota 5D dentro do celular do jogo */
+#rotaBox{position:fixed;inset:0;z-index:9;background:#050a14;display:flex;flex-direction:column}
+#rotaBox[hidden]{display:none}
+.rotaBar{display:flex;align-items:center;gap:8px;padding:max(6px,env(safe-area-inset-top)) 10px 6px;background:#0b1424;color:#fff;font-size:14px;border-bottom:1px solid rgba(255,255,255,.15)}
+.rotaBar b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rotaBar a,.rotaBar button{border:0;border-radius:12px;padding:9px 12px;font-weight:800;font-size:13px;color:#fff;background:rgba(255,255,255,.16);text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+.rotaBar button{background:#e0245e}
+#rotaFrame{flex:1;width:100%;border:0;background:#050a14}
+#rotaMsg{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#cfe3ff;font-weight:700;pointer-events:none;z-index:1}
+#rotaMsg[hidden]{display:none}
