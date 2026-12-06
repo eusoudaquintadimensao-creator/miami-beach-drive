@@ -337,3 +337,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 21:52 segurança t480: sem fetch/eval/storage novos; innerHTML só com constantes escapadas (textContent); GLB sem URIs externas nem caminhos do box; tudo mesma origem.
 - 21:58 fotos em /workspace/solara-3d/email/ (1 retrato+cartão, 2 corpo inteiro, 3 acenando) + .b64. Sweep Solara rodando: /workspace/solara-3d/runs/sweepS.out
 - 22:12 retomada: commits a6d864e..7162c9b são do Solara Bay (wip-t480); Neon tem d8b2411 (wip-t480). sweep480 em andamento (t439 i/il/al: timeout MBD_READY 120 s sob carga ~17; t439 d: frame desanexado). Rodando t413.
+- 22:25 t413 i/il/al falharam no fade automático (tempo real 3,9 s sob carga 15); mitigação: modelo carrega 6 s/10 s após a partida em idle. Re-rodar t413 i isolado depois do sweep.
