@@ -94,6 +94,7 @@ export const TUNE_OPTS = {
   styles: ['Faixas', 'Raio', 'Ondas'],
 };
 export const NITRO = { lvl: 0 }; export const MOTOR = { lvl: 0 }; // motor preparado (oficina): velocidade final e aceleração do carro do jogador
+export const NITRO_LEVELS = 4; export const NITRO_LVL_BOOST = [0, 0, 0.55, 0.95, 1.35], NITRO_LVL_USE = [1, 1, 1.5, 2.0, 2.6]; // t483: níveis do nitro (toques)
 export const NITRO_STAGES = 8, DRIFT_WIN = 2.6, DRIFT_MAX = 3.4; // nitro de 8 estágios; janela do drift longo (s) // nível de nitro ganho na Liga da Madrugada (só o carro do jogador)
 export const TUNE_NAMES = ['SOLARA RUSH', 'NEON KINGS', 'BRISA TURBO', 'ONDA 88', 'LUAR GT', 'FAROL RACING', 'PULSO NOTURNO', 'TUCANO TURBO', 'MARÉ ALTA', 'VENTO SUL'];
 export const TUNABLE = ['sport', 'sedan', 'classic', 'suv', 'taxi', 'pickup'];
@@ -508,20 +509,21 @@ export class Vehicle {
       if (ts) { surf = ts; offroad = ts < 1; } else
       if (this.x > 324 && this.x < 400) surf = 0.55; else if (inSwamp(this.x, this.z)) surf = 0.6; else if (offroad) surf = 0.85;
       if (gy < -6) surf = 0.3;
-      if (sp.offroad && surf < 1) surf = Math.max(surf, 0.92); // t476: pneus de lama e tração 4x4 seguram na areia
+      if (sp.offroad && surf < 1) surf = Math.max(surf, 0.92); if (this.sandTires && surf < 1) surf = Math.max(surf, 0.84); // t483: tunados da praia (pneus de areia) // t476: pneus de lama e tração 4x4 seguram na areia
     }
     // nitro (só carros tunados)
     this.boosting = !!(this.tune && inp.nitro && this.nitro > 0.02 && thr > 0.05 && vf > 1);
     // t440: NITRO NÍVEL 2 — depois que o 1º jato acaba (ou durante ele), apertar o nitro de novo (até 2,5 s) dispara o 2º estágio:
     // mais forte, gasta mais e a chama fica vermelha e maior. Sem malha nova (só cor/tamanho das chamas que já existem).
     { const press = (!!inp.nitro && !this._nPrev) || !!inp.nitroTap; this._nPrev = !!inp.nitro;
-      if (press && this.tune && this.nitro > 0.02 && (this._n1T > 0 || this._n1On)) this.n2 = true;
-      if (this.boosting) { if (!this.n2) { this._n1On = true; this._n1T = 2.5; } }
-      else { this._n1On = false; if (this.n2 && !inp.nitro) { this.n2 = false; this._n1T = 0; } else if (this._n1T > 0) this._n1T -= dt; } }
-    if (this.tune) { const fill = sp.race ? (this.drifting || this.driftAng > 0.2 ? 1 / 4 : 1 / 14) : (this.drift > 3.5 ? 1 / 5 : 1 / 16); const nl = this.npc ? 0 : NITRO.lvl; if (this.boosting) this.nitro = Math.max(0, this.nitro - dt * (this.n2 ? 1.5 : 1) / ((sp.race ? 4.4 : 3.8) * (1 + nl * 0.15))); else this.nitro = Math.min(1, this.nitro + dt * fill * (1 + nl * 0.25)); }
+      // t483: cada novo toque (até 2,5 s depois do anterior) sobe mais um nível: 2 (vermelho), 3 (azul) e 4 (violeta-plasma)
+      if (press && this.tune && this.nitro > 0.02 && (this._n1T > 0 || this._n1On)) { this.nL = Math.min(NITRO_LEVELS, Math.max(2, (this.nL || 1) + (this.n2 ? 1 : 0))); this.n2 = true; this._n1T = 2.5; }
+      if (this.boosting) { if (!this.n2) { this._n1On = true; this._n1T = 2.5; this.nL = 1; } }
+      else { this._n1On = false; if (this.n2 && !inp.nitro) { this.n2 = false; this.nL = 1; this._n1T = 0; } else if (this._n1T > 0) this._n1T -= dt; } }
+    if (this.tune) { const fill = sp.race ? (this.drifting || this.driftAng > 0.2 ? 1 / 4 : 1 / 14) : (this.drift > 3.5 ? 1 / 5 : 1 / 16); const nl = this.npc ? 0 : NITRO.lvl; if (this.boosting) this.nitro = Math.max(0, this.nitro - dt * (this.n2 ? NITRO_LVL_USE[this.nL || 2] : 1) / ((sp.race ? 4.4 : 3.8) * (1 + nl * 0.15))); else this.nitro = Math.min(1, this.nitro + dt * fill * (1 + nl * 0.25)); }
     // nitro de oito camadas: segurando, sobe de estágio a cada 0,45 s (1 a 8), cada um mais forte
     if (this.boosting) { this.nStageT = (this.nStageT || 0) + dt; this.nStage = Math.min(NITRO_STAGES, 1 + Math.floor(this.nStageT / 0.45)); } else { this.nStageT = 0; this.nStage = 0; }
-    const boost = this.boosting ? 0.6 + this.nStage * 0.1 + (this.npc ? 0 : NITRO.lvl * 0.05) + (this.n2 ? 0.55 : 0) : 0; const limit = inp.limit != null ? clamp(inp.limit, 0.15, 1) : 1; const mk = this.npc ? 0 : MOTOR.lvl; const max = sp.max * (1 + mk * 0.09) * surf * (1 + boost * 0.32) * limit; const acc = sp.acc * (1 + mk * 0.08) * (1 + boost * 1.4);
+    const boost = this.boosting ? 0.6 + this.nStage * 0.1 + (this.npc ? 0 : NITRO.lvl * 0.05) + (this.n2 ? NITRO_LVL_BOOST[this.nL || 2] : 0) : 0; const limit = inp.limit != null ? clamp(inp.limit, 0.15, 1) : 1; const mk = this.npc ? 0 : MOTOR.lvl; const max = sp.max * (1 + mk * 0.09) * surf * (1 + boost * 0.32) * limit; const acc = sp.acc * (1 + mk * 0.08) * (1 + boost * 1.4);
     if (thr > 0.05) { if (vf < -0.5) vf = Math.min(0, vf + sp.brake * dt); else vf += acc * thr * Math.max(0, 1 - (vf / max) ** 2) * dt + boost * 4 * dt; }
     else if (thr < -0.05) { if (vf > 0.5) vf = Math.max(0, vf - sp.brake * -thr * dt); else vf = Math.max(-max * 0.3, vf - sp.acc * 0.6 * -thr * dt); }
     else { const c = (sp.boat ? 2.5 : 2.2) * dt; vf = Math.abs(vf) < c ? 0 : vf - Math.sign(vf) * c; }
@@ -652,7 +654,10 @@ export class Vehicle {
       if (this.jvy || this.jy > 0) { this.jvy = (this.jvy || 0) - 17 * dt; this.jy = Math.max(0, (this.jy || 0) + this.jvy * dt); if (this.jy <= 0 && this.jvy < 0) { this.jvy = 0; this._landed = true; } this.y += this.jy; this.pitch -= clamp(this.jvy * 0.03, -0.25, 0.25); } // t434: salto na rampa de onda this.roll = lerp(this.roll, (yS - y0) / 1.1 + this.steer * Math.min(Math.abs(vf), 15) * 0.012, dt * 4);
     } else {
       const yc = surfaceY(this.x, this.z), yf = surfaceY(this.x + ffx * sp2.wb / 2, this.z + ffz * sp2.wb / 2), yr = surfaceY(this.x - ffx * sp2.wb / 2, this.z - ffz * sp2.wb / 2);
-      const yMin = yc < -0.3 && wadeable(this.x, this.z) ? WADE_FLOOR : -0.4; this.y = lerp(this.y, Math.max(yc, yMin), Math.min(1, dt * 12));
+      const yMin = yc < -0.3 && wadeable(this.x, this.z) ? WADE_FLOOR : -0.4; if (this.airVy != null) { // t483: voo depois da rampa (altura absoluta, gravidade de arcade), pousa quando encosta no chão
+        this.airVy -= 17 * dt; this.airY += this.airVy * dt; const gnd = Math.max(yc, yMin);
+        if (this.airY <= gnd && this.airVy < 0) { this.landV = -this.airVy; this.airVy = null; this.y = gnd; this._landed = true; this.pv = (this.pv || 0) - Math.min(3, this.landV * 0.25); this.bv = (this.bv || 0) - Math.min(2, this.landV * 0.2); } else this.y = this.airY;
+      } else this.y = lerp(this.y, Math.max(yc, yMin), Math.min(1, dt * 12));
       const acc = (vf - (this._pvf ?? vf)) / Math.max(dt, 1e-3); this._pvf = vf;
       this.wt = lerp(this.wt || 0, clamp(-acc / sp.brake, -1, 1), Math.min(1, dt * 5));
       // suspensão com mola e amortecedor: mergulha na freada, agacha na arrancada, inclina nas curvas e balança nas guias
@@ -660,7 +665,7 @@ export class Vehicle {
       const pitchT = clamp(Math.atan2(yrS - yfS, sp2.wb) + clamp(acc, -24, 20) * sp2.susp * 0.024, -0.32, 0.32);
       const latA = yaw * vf; const rollT = this.type === 'moto' ? 0 : clamp(latA, -25, 25) * sp2.susp * 0.014;
       const yN = Math.max(yc, yMin); if (this._py !== undefined && Math.abs(yN - this._py) > 0.08 && Math.abs(yN - this._py) < 0.6 && Math.abs(vf) > 3) { const dy = clamp(yN - this._py, -0.3, 0.3); this.pv = (this.pv || 0) + dy * Math.sign(vf) * -4; this.bv = (this.bv || 0) + Math.abs(dy) * 1.5; } this._py = yN;
-      const Kp = 140, Cp = 13; this.pv = (this.pv || 0) + ((pitchT - this.pitch) * Kp - (this.pv || 0) * Cp) * dt; this.pitch += this.pv * dt;
+      const Kp = 140, Cp = 13; const pitchA = this.airVy != null ? clamp(-this.airVy * 0.022, -0.3, 0.3) : pitchT; this.pv = (this.pv || 0) + ((pitchA - this.pitch) * Kp - (this.pv || 0) * Cp) * dt; this.pitch += this.pv * dt;
       if (this.type !== 'moto') { this.rv = (this.rv || 0) + ((rollT - this.roll) * Kp - (this.rv || 0) * Cp) * dt; this.roll += this.rv * dt; }
       if (this.type === 'moto') this.roll = lerp(this.roll, clamp(-yaw * Math.abs(vf) * 0.03, -0.6, 0.6), Math.min(1, dt * 5));
       // nunca de pé/capotado: limita e, se algo empurrar além (ex.: teleporte), endireita em 1 s
@@ -826,8 +831,8 @@ export class Vehicle {
     for (const w of this.wheels) w.rotation.x = this.spin;
     for (const f of this.front) f.rotation.y = -this.steer * this.spec.steer * 0.9;
     if (this.tailMesh) this.tailMesh.scale.setScalar(this.brakeOn ? 1.25 : 1);
-    if (this.flames && (this.boosting && this.n2) !== !!this._redF) { this._redF = this.boosting && this.n2; for (const f of this.flames) for (const [k, m] of f.children.entries()) { const mt = m.material; if (!mt || !mt.color) continue; if (mt.userData.c0 == null) mt.userData.c0 = mt.color.getHex(); mt.color.setHex(this._redF ? (k ? 0xffb070 : 0xff1e0a) : mt.userData.c0); } }
-    if (this.flames) { const on = this.boosting; const L = (this.spec.race ? 1.5 : 1) * (0.7 + (this.nStage || 1) * 0.15) * (this._redF ? 1.75 : 1); for (const f of this.flames) { f.visible = on; if (on) { const k = (0.75 + Math.random() * 0.6) * L; const wq = this._redF ? 1.45 : 1; f.scale.set((1 + Math.random() * 0.3) * wq, (1 + Math.random() * 0.3) * wq, k); } } }
+    { const fl = this.boosting && this.n2 ? (this.nL || 2) : 0; if (this.flames && fl !== (this._flL || 0)) { this._flL = fl; this._redF = fl > 0; for (const f of this.flames) for (const [k, m] of f.children.entries()) { const mt = m.material; if (!mt || !mt.color) continue; if (mt.userData.c0 == null) mt.userData.c0 = mt.color.getHex(); mt.color.setHex(fl === 4 ? (k ? 0xf2e6ff : 0xb04dff) : fl === 3 ? (k ? 0xd8f4ff : 0x1e7bff) : fl ? (k ? 0xffb070 : 0xff1e0a) : mt.userData.c0); } } }
+    if (this.flames) { const on = this.boosting; const L = (this.spec.race ? 1.5 : 1) * (0.7 + (this.nStage || 1) * 0.15) * (this._redF ? 1.5 + (this._flL || 2) * 0.13 : 1); for (const f of this.flames) { f.visible = on; if (on) { const k = (0.75 + Math.random() * 0.6) * L; const wq = this._redF ? 1.45 : 1; f.scale.set((1 + Math.random() * 0.3) * wq, (1 + Math.random() * 0.3) * wq, k); } } }
   }
   dispose(scene) {
     scene.remove(this.root);
