@@ -723,7 +723,7 @@ function updatePlayer(dt) {
     if (G.breaks) G.breaks.check(v, dt); // t418/t419: postes, sinaleiras, guarda-sóis e passarelas de madeira quebram
     while (v._acc >= F && n < 3) { impact = Math.max(impact, v.drive(F, { x: steer, y: thr, hb, nitro, nitroTap: nTap && n === 0, hardBrake, limit, kick: kick && n === 0, neutral: !!input.neutral }, others, G.t)); v._acc -= F; n++; }
     if (n >= 3) v._acc = 0;
-    if (v.boosting && !G._wasBoost) { G.audio.nitro(); } G._wasBoost = v.boosting; { const n2 = !!(v.boosting && v.n2); if (n2 && !G._wasN2) { G.audio.nitro(); G.ui.big && G.ui.big('NITRO 2!'); G.shake && G.shake(0.15); } G._wasN2 = n2; }
+    if (v.boosting && !G._wasBoost) { G.audio.nitro(); } G._wasBoost = v.boosting; { const nl = v.boosting && v.n2 ? (v.nL || 2) : 0; if (nl > (G._wasN2 || 0)) { G.audio.nitro(); G.ui.big && G.ui.big('NITRO ' + nl + '!'); G.shake && G.shake(0.1 + nl * 0.03); } G._wasN2 = nl; } /* t483: níveis 2-4 */
     if (impact > 2.5) { G.audio.thud(impact); G.shake(Math.min(0.7, impact * 0.05)); }
     p.x = v.x; p.z = v.z; p.y = v.y; p.h = v.h;
     hero.pose(v.spec.boat ? 'idle' : 'drive', 0, dt);
@@ -853,7 +853,7 @@ function updatePrompts() {
   if (hasN) { // nitro de cinco camadas
     if (!G._nsegs) G._nsegs = [...nw.querySelectorAll('.nSegs i')]; const n5 = v.nitro * NITRO_STAGES, st = v.boosting ? v.nStage || 1 : 0;
     G._nsegs.forEach((el, i) => { const f = clamp(n5 - i, 0, 1); const b = el.firstChild; const t = `scaleX(${f.toFixed(2)})`; if (b._t !== t) { b.style.transform = t; b._t = t; } const hot = st > i; if (el._h !== hot) { el.classList.toggle('hot', hot); el._h = hot; } });
-    const lb = st ? (v.n2 ? `NITRO 2 🔥×${st}` : `NITRO ×${st}`) : touch ? 'NITRO 🔥' : 'NITRO · Shift'; if (G._nl !== lb) { $('nitroL').textContent = lb; G._nl = lb; } nw.classList.toggle('on', v.boosting); }
+    const lb = st ? (v.n2 ? `NITRO ${v.nL || 2} ${(v.nL || 2) > 3 ? '💜' : (v.nL || 2) > 2 ? '💙' : '🔥'}×${st}` : `NITRO ×${st}`) : touch ? 'NITRO 🔥' : 'NITRO · Shift'; if (G._nl !== lb) { $('nitroL').textContent = lb; G._nl = lb; } nw.classList.toggle('on', v.boosting); }
   { // drift longo: janela de extensão (barra) + tempo + pêndulos encadeados
     const dw = $('driftW'); const dOn = !!(v && v.swD && v.drifting); if (dw.hidden === dOn) dw.hidden = !dOn;
     if (dOn) { const f = clamp(v.dExt / DRIFT_MAX, 0, 1); const b = $('driftB'); const t = `scaleX(${f.toFixed(2)})`; if (b._t !== t) { b.style.transform = t; b._t = t; }
