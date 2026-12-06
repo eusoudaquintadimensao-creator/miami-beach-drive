@@ -365,3 +365,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 23:31 Neon t480 i PASS (rIC trocado por setTimeout após falha 'queued'); aplicado também em Solara main
 - 23:39 live Solara t480 i PASS (miami-beach-drive pages)
 - 00:01 site miami-drive-solara-2088 publicado (por_token.py, Solara 503738f / Neon 3c821c2); sitecheck d+i PASS (200, canvas+MBD, 0 erros). ADMIN_TOKEN, CONTADOR, cron 0 3 * * * mantidos.
+- 00:18 (6/12) sweeps duplicados (setsid antigos ainda vivos) encerrados; um único sweep em background → /workspace/t483/sweepS.out. Site t480 do ACDM-4 já publicado (5e7d2d1). Merge main (779326f setTimeout) em wip-t483 → 34b70b5.
