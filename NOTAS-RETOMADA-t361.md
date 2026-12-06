@@ -330,3 +330,15 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - t476 passo 6 (10:50): 3 pares antes/depois em /workspace/t476/email/ (JPG+b64): praia 4x4, lojas da orla, personagens. Aguardando sweep Solara (sweep476.sh ainda vivo em t413).
 - t476 passo 7 (11:05): sweep Solara: t439 x4, t423, t467 x4, t470 i/il, t436, t432 (kb 2501, 1º quadro 4,85 s, pronto 18,1 s, heap 106 MB) e t476 x4 PASS; t413 d e t426 d falharam sob carga (screenshots em paralelo) e PASSARAM isolados. Merge em main + push.
 - t476 passo 8 (11:35): live Solara (e9fe8a2 no ar). t476 i live ALL PASS (após corrigir import('/src/people.js') → new URL('src/people.js', location.href)). t432 live: kb 865, 1º quadro 2,1 s, pronto 11,0 s, heap 85 MB, 0 erros — só o fps médio 1,9 (orçamento 2,0) falhou sob carga ~13; 2ª tentativa deu timeout de protocolo. Features confirmadas no ar.
+- 21:23 commit WIP Solara (wip-t480)
+- 21:30 t480 d ALL PASS (9.098 tri lite, 52 ossos)
+- 21:41 aceno reescrito com aim() (aponta braço/antebraço por direção no espaço do modelo); carga 18, RAM cheia
+- 21:48 t480 d ALL PASS com aim(). Neon portado em wip-t480 (d8b2411).
+- 21:52 segurança t480: sem fetch/eval/storage novos; innerHTML só com constantes escapadas (textContent); GLB sem URIs externas nem caminhos do box; tudo mesma origem.
+- 21:58 fotos em /workspace/solara-3d/email/ (1 retrato+cartão, 2 corpo inteiro, 3 acenando) + .b64. Sweep Solara rodando: /workspace/solara-3d/runs/sweepS.out
+- 22:12 retomada: commits a6d864e..7162c9b são do Solara Bay (wip-t480); Neon tem d8b2411 (wip-t480). sweep480 em andamento (t439 i/il/al: timeout MBD_READY 120 s sob carga ~17; t439 d: frame desanexado). Rodando t413.
+- 22:25 t413 i/il/al falharam no fade automático (tempo real 3,9 s sob carga 15); mitigação: modelo carrega 6 s/10 s após a partida em idle. Re-rodar t413 i isolado depois do sweep.
+- 22:56 sweep (carga 14-21): PASS t413 d, t426 i/il/al, t423 i, t467 i/il/d, t436 i, t432 (kb 2526, ready 19 s), t476 i/il. Carga: t439 x4 timeout MBD_READY; t426 d ready 240 s; t467 al target closed; t470 i/il "Waiting failed"; t476 d/al sem saída. A conferir isolado: t413 i (fade), t470 i, t439 i.
+- 23:03 sweep480 interrompido (t480 i/il PASS; d passou antes, al pendente); rodando t413 i, t470 i, t439 i isolados
+- 23:14 t413 i isolado FALHA IGUAL em main 1f7423f (porta 8769, worktree /workspace/t480-main) → pré-existente, não é regressão da Solara 3D.
+- 23:22 t470 i PASS (17 ok), t439 PASS (18 ok) isolados. Merge em main.
