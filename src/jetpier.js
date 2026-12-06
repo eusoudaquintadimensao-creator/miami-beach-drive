@@ -2,7 +2,7 @@
 // tunados (um de cada cor, adesivos e número próprios). O vão central é ALTO (≈4,6 m sobre a água): jet skis e
 // lanchas pequenas passam por baixo. Geometria pequena (passarela + deque + guarda-corpos numa malha por material).
 import * as THREE from 'three';
-import { PIERS, WATER_Y, addCircle, HOOKS } from './world.js';
+import { PIERS, WATER_Y, addBox, HOOKS } from './world.js';
 import { Vehicle } from './vehicles.js';
 import { canvasTex } from './util.js';
 
@@ -33,7 +33,7 @@ export class JetPier {
       const tx = jetDecal(j.txt, j.col, j.acc); const m = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }); const pg = new THREE.PlaneGeometry(1.6, 0.4);
       for (const s of [-1, 1]) { const d = new THREE.Mesh(pg, m); d.position.set(s * 0.64, 0.42, -0.1); d.rotation.y = s * Math.PI / 2; v.body.add(d); } // adesivos dos dois lados do casco
       G.vehicles.push(v); this.jets.push(v); });
-    for (let x = J.xa + 2; x <= J.xb - 2; x += 18) for (const s of [-1, 1]) addCircle(x, J.z + s * (hz + 0.4), 0.45); // colunas finas (o resto do vão fica livre)
+    for (let x = J.xa + 2; x <= J.xb - 2; x += 18) for (const s of [-1, 1]) addBox(x - 0.3, J.z + s * (hz + 0.4) - 0.3, x + 0.3, J.z + s * (hz + 0.4) + 0.3, 100, true); // colunas finas (barram só barcos) (o resto do vão fica livre)
     HOOKS.map.push((g, X, Z) => { const k = X(1) - X(0); g.fillStyle = '#f3f1ec'; g.fillRect(X(J.x0), Z(J.z - hz), (J.x1 - J.x0) * k, Math.max(2, J.w * k)); g.fillRect(X(D.x0), Z(D.z0), (D.x1 - D.x0) * k, (D.z1 - D.z0) * k); g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillText('🚤', X(D.x1 + 6), Z(J.z) + 5); });
     this.card = document.createElement('div'); this.card.id = 'jetPierCard'; this.card.hidden = true; (document.getElementById('hud') || document.body).appendChild(this.card);
   }
