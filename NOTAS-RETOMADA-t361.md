@@ -344,3 +344,5 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 23:22 t470 i PASS (17 ok), t439 PASS (18 ok) isolados. Merge em main.
 - 23:24 push main fe245f5 Solara Bay
 - 23:31 Neon t480 i PASS (rIC trocado por setTimeout após falha 'queued'); aplicado também em Solara main
+- 23:39 live Solara t480 i PASS (miami-beach-drive pages)
+- 00:01 site miami-drive-solara-2088 publicado (por_token.py, Solara 503738f / Neon 3c821c2); sitecheck d+i PASS (200, canvas+MBD, 0 erros). ADMIN_TOKEN, CONTADOR, cron 0 3 * * * mantidos.
