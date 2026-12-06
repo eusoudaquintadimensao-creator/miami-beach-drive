@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rng, clamp, lerp } from './util.js';
 import { surfaceY } from './world.js';
 
-const FLOCKS = [[362, -470], [358, -210], [366, 40], [360, 300], [364, 530], [-262, 64]];
+const FLOCKS = [[362, -470], [358, -210], [366, 40], [368, 150], [364, 530], [-262, 64], [386, -400], [387, -130], [386, 230], [387, 430]]; // t483: + bandos na beira d'água (fogem quando o carro vem)
 const PER = 8;
 const _m = new THREE.Matrix4(), _w = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _z = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -29,8 +29,8 @@ export class Birds {
       const camD = Math.hypot(cam.position.x - f.x, cam.position.z - f.z);
       if (camD > 320) { for (let k = 0; k < PER; k++, i++) { this.body.setMatrixAt(i, _z); this.wl.setMatrixAt(i, _z); this.wr.setMatrixAt(i, _z); } continue; }
       // estados do bando: voando em círculo → pousa na areia → espalha quando alguém chega perto
-      f.t -= dt; const pd = Math.hypot(p.x - f.x, p.z - f.z);
-      if (f.state === 'ground' && (pd < 14 || f.t <= 0)) { f.state = 'scatter'; f.t = 6; if (pd < 14) { this.scatters++; if (pd < 40 && G.audio.gull) G.audio.gull(); } for (const b of f.birds) { b.vy = 5 + r() * 3; b.dx = (b.x - p.x) || 1; b.dz = (b.z - p.z) || 1; const l = Math.hypot(b.dx, b.dz); b.dx /= l; b.dz /= l; } }
+      f.t -= dt; const pd = Math.hypot(p.x - f.x, p.z - f.z); const pv = p.vehicle, scR = pv ? 14 + Math.min(32, Math.abs(pv.vf || 0) * 1.4) : 14; // t483: carro rápido assusta de mais longe
+      if (f.state === 'ground' && (pd < scR || f.t <= 0)) { f.state = 'scatter'; f.t = 6; if (pd < scR) { this.scatters++; if (pd < 40 && G.audio.gull) G.audio.gull(); } for (const b of f.birds) { b.vy = 5 + r() * 3; b.dx = (b.x - p.x) || 1; b.dz = (b.z - p.z) || 1; const l = Math.hypot(b.dx, b.dz); b.dx /= l; b.dz /= l; } }
       else if (f.state === 'scatter' && f.t <= 0) { f.state = 'fly'; f.t = 25 + r() * 35; }
       else if (f.state === 'fly' && f.t <= 0) { if (pd > 30) { f.state = 'land'; f.t = 8; } else f.t = 10; }
       else if (f.state === 'land' && f.t <= 0) { f.state = 'ground'; f.t = 35 + r() * 40; }
