@@ -349,3 +349,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - t483 passo 3: estab.js +4 lojas (z -129..-22, base cafe/surf/lanche, peças próprias: livros, baldes de flores, forno, pães); world.js estab2 (j=3) pula prédios; t476 aceita >=4 lojas.
 - t483 passo 4: src/jetpier.js (z -520, x 388-500; vão alto 410-450 = PIER over:true → isWaterDeep true embaixo), CSS #jetPierCard/#metroCard. Não testado ainda.
 - t483 passo 5: src/metro.js (z 215, xA 42 ilha / xB -280 centro, viga topo y21, colunas água boatOnly a cada 34,5 m, quiosques [36,224]/[-274,224], ciclo calculado por G.t; drive/cam/act; G.nov.cam gancho em updateCamera). Não testado.
+- t483 passo 6: src/avioes.js (3 aviões, rotas retas sobre a câmera, 8 s após começar). TODOS os módulos escritos; falta testar no navegador (esperando ACDM-4).
