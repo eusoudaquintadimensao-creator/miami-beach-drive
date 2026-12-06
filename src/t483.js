@@ -1,18 +1,21 @@
 // t483: central das novidades (rampas de vidro + tunados da praia, píer de jet skis, metrô branco, aviões modernos).
-// Um gancho só em main.js: cada parte é criada aqui, com proteção — se uma falhar, o resto do jogo segue normal.
-import { Rampas } from './rampas.js';
-import { JetPier } from './jetpier.js';
-import { Metro } from './metro.js';
-import { Avioes } from './avioes.js';
+// Um gancho só em main.js. Os módulos são baixados SÓ DEPOIS que o jogo começa (import dinâmico): não pesam no
+// carregamento inicial dos celulares fracos. Cada parte é criada com proteção — se uma falhar, o resto segue normal.
+const MODS = [['rampas', './rampas.js', 'Rampas'], ['jetpier', './jetpier.js', 'JetPier'], ['metro', './metro.js', 'Metro'], ['avioes', './avioes.js', 'Avioes']];
 
 export class Novidades {
-  constructor(G, parts = {}) {
-    this.G = G; this.parts = {}; this.errs = [];
-    const mk = (k, C) => { if (!C) return; try { this.parts[k] = new C(G); } catch (e) { this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } };
-    mk('rampas', Rampas); mk('jetpier', JetPier); mk('metro', Metro); mk('avioes', Avioes); for (const [k, C] of Object.entries(parts)) mk(k, C);
+  constructor(G) { this.G = G; this.parts = {}; this.errs = []; this.loaded = false; this.loading = null; }
+  load() {
+    if (this.loading) return this.loading; const G = this.G;
+    this.loading = Promise.all(MODS.map(([k, f, c]) => import(new URL(f, import.meta.url).href).then(m => [k, m[c]]).catch(e => { this.errs.push(k + ': ' + e.message); return [k, null]; })))
+      .then(list => { for (const [k, C] of list) { if (!C) continue; try { this.parts[k] = new C(G); } catch (e) { this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } } this.loaded = true; });
+    return this.loading;
   }
   get(k) { return this.parts[k]; }
-  update(dt, t, camera) { for (const k in this.parts) { const p = this.parts[k]; if (!p.update || p.dead) continue; try { p.update(dt, t, camera); } catch (e) { p.dead = true; this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } } }
+  update(dt, t, camera) {
+    if (!this.loading) { if (this.G.started) this.load(); return; }
+    for (const k in this.parts) { const p = this.parts[k]; if (!p.update || p.dead) continue; try { p.update(dt, t, camera); } catch (e) { p.dead = true; this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } }
+  }
   act() { for (const k in this.parts) { const p = this.parts[k]; if (p.act && !p.dead && p.act()) return true; } return false; }
   cam(camera, dt) { for (const k in this.parts) { const p = this.parts[k]; if (p.cam && !p.dead && p.cam(camera, dt)) return true; } return false; }
   drive(dt, mx, my, input) { for (const k in this.parts) { const p = this.parts[k]; if (p.drive && !p.dead && p.drive(dt, mx, my, input)) return true; } return false; }
