@@ -19,6 +19,15 @@ export const ESTAB = {
       menu: [['Parafina', 6], ['Leash', 18], ['Camiseta de surf', 25]], hi: ['E aí! O mar está com ondas boas hoje.', 'Precisa de parafina? Tem de coco.', 'As pranchas novas chegaram ontem.'] },
     { id: 'sorvete', kind: 'sorvete', name: 'Sorveteria Coco Gelado', short: 'COCO GELADO', sub: 'SORVETE · PICOLÉ · AÇAÍ', icon: '🍦', z0: 102, z1: 128, wall: 0xfff6fa, facade: 0xffc4dc, trim: 0xe0568f, neon: '#ff8fc0', floor: ['#fff0f5', '#ffd1e3'], light: 0xfff4f8,
       menu: [['Picolé de fruta', 4], ['Casquinha', 6], ['Taça de sorvete', 10]], hi: ['Oi! Quer provar um sabor antes?', 'O de coco é o mais pedido!', 'Casquinha ou copinho?'] },
+    // t483: mais 4 no quarteirão vizinho (z -150..0), mesma fachada leve e interior sob demanda; base = planta reaproveitada
+    { id: 'padaria', kind: 'padaria', base: 'cafe', name: 'Padaria Pão do Sol', short: 'PÃO DO SOL', sub: 'PÃO FRANCÊS · BOLO · CAFÉ', icon: '🥖', z0: -129, z1: -103, wall: 0xfbf3e4, facade: 0xf2d39b, trim: 0xa0522d, neon: '#ffc66b', floor: ['#e9d8bd', '#d9c3a0'], light: 0xffe6c0,
+      menu: [['Pão na chapa', 5], ['Sonho de creme', 6], ['Café com leite', 5]], hi: ['Bom dia! Pão quentinho saindo agora.', 'O sonho de creme acabou de sair do forno!', 'Senta aí, o café já vem.'] },
+    { id: 'livros', kind: 'livros', base: 'surf', name: 'Livraria Maresia', short: 'LIVRARIA MARESIA', sub: 'LIVROS · MAPAS · CARTÕES-POSTAIS', icon: '📚', z0: -102, z1: -76, wall: 0xf4efe6, facade: 0x6d8b74, trim: 0x2f4f3a, neon: '#9fe3b0', floor: ['#a9825a', '#946f4a'], light: 0xfff1d6,
+      menu: [['Cartão-postal', 3], ['Mapa da cidade', 8], ['Livro de histórias', 20]], hi: ['Olá! Fique à vontade para folhear.', 'Os livros de viagem estão na estante da esquerda.', 'Temos cartões-postais da orla!'] },
+    { id: 'flores', kind: 'flores', base: 'surf', name: 'Floricultura Brisa', short: 'FLORICULTURA BRISA', sub: 'FLORES · PLANTAS · VASOS', icon: '🌺', z0: -75, z1: -49, wall: 0xfdf7f2, facade: 0xf7b2c4, trim: 0x3f8f4a, neon: '#ffb3c8', floor: ['#e6e0d6', '#d8d0c2'], light: 0xfff4ea,
+      menu: [['Girassol', 6], ['Buquê de hibisco', 15], ['Vaso de suculenta', 9]], hi: ['Oi! Chegaram girassóis fresquinhos.', 'Quer montar um buquê?', 'As suculentas aguentam bem o sol da praia.'] },
+    { id: 'pizza', kind: 'pizza', base: 'lanche', name: 'Pizzaria Forno da Orla', short: 'FORNO DA ORLA', sub: 'PIZZA · CALZONE · SUCO', icon: '🍕', z0: -48, z1: -22, wall: 0xfff8ee, facade: 0xe76f51, trim: 0x264653, neon: '#ff9f6b', floor: ['#f1e6d2', '#2a9d8f'], light: 0xffe0b8,
+      menu: [['Fatia de muçarela', 7], ['Pizza de margherita', 22], ['Suco de laranja', 5]], hi: ['Boa noite! O forno está quentinho.', 'A margherita é a especialidade da casa.', 'Mesa para quantos?'] },
   ],
   thanks: ['Obrigado! Volte sempre 😊', 'Aqui está, bom proveito!', 'Prontinho! Tenha um ótimo dia na praia 🌴'],
   open: [7, 23],
@@ -65,7 +74,7 @@ function kit() {
 export class Estab {
   constructor(G) {
     this.G = G; const E = ESTAB; this.here = null; this.near = null; this.cool = 0;
-    this.shops = E.shops.map(s => Object.assign({ cx: (E.x0 + E.x1) / 2, cz: (s.z0 + s.z1) / 2, door: (s.z0 + s.z1) / 2, inside: false, visits: 0, built: false, orders: 0 }, s));
+    this.shops = E.shops.map(s => Object.assign({ cx: (E.x0 + E.x1) / 2, cz: (s.z0 + s.z1) / 2, door: (s.z0 + s.z1) / 2, inside: false, visits: 0, built: false, orders: 0, k: s.base || s.kind }, s)); // t483: k = planta base (café/lanchonete/loja)
     for (const s of this.shops) { this.shell(s); this.layout(s); this.collide(s); }
     this.ui();
     HOOKS.map.push((g, X, Z) => { const k = X(1) - X(0); for (const s of this.shops) { g.fillStyle = '#' + s.facade.toString(16).padStart(6, '0'); g.fillRect(X(E.x0), Z(s.z0), (E.x1 - E.x0) * k, (s.z1 - s.z0) * k); g.strokeStyle = s.neon; g.lineWidth = 1.5; g.strokeRect(X(E.x0), Z(s.z0), (E.x1 - E.x0) * k, (s.z1 - s.z0) * k); g.font = '12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(s.icon, X(s.cx), Z(s.cz)); } });
@@ -86,7 +95,7 @@ export class Estab {
     // vitrines grandes dos dois lados da porta (você vê o interior de fora)
     add(boxes([[X1 - 0.12, 0.9, Z0 + 1, X1 - 0.06, 3.6, dz0 - 0.5], [X1 - 0.12, 0.9, dz1 + 0.5, X1 - 0.06, 3.6, Z1 - 1]]), kit().mat.glass);
     // piso (lajota em xadrez/tábuas por loja) e teto (some quando você está dentro)
-    const fl = canvasTex(256, 256, (c, w, h) => { c.fillStyle = s.floor[0]; c.fillRect(0, 0, w, h); c.fillStyle = s.floor[1]; const n = s.kind === 'lanche' || s.kind === 'sorvete' ? 8 : 0;
+    const fl = canvasTex(256, 256, (c, w, h) => { c.fillStyle = s.floor[0]; c.fillRect(0, 0, w, h); c.fillStyle = s.floor[1]; const n = s.k === 'lanche' || s.k === 'sorvete' ? 8 : 0;
       if (n) { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if ((i + j) % 2) c.fillRect(i * w / n, j * h / n, w / n, h / n); } else for (let i = 0; i < 8; i++) c.fillRect(0, i * h / 8, w, 2); });
     fl.wrapS = fl.wrapT = THREE.RepeatWrapping; fl.repeat.set((X1 - X0) / 4, (Z1 - Z0) / 4);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0 - 2 * t, Z1 - Z0 - 2 * t).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: fl, roughness: 0.5 })); floor.position.set(s.cx, y0 + 0.03, s.cz); floor.receiveShadow = true; g.add(floor);
@@ -111,10 +120,10 @@ export class Estab {
     // balcão ao longo do fundo (oeste), com passagem num canto; atendentes atrás dele
     L.counter = [X0 + 2.4, Z0 + 3, X0 + 3.2, Z1 - 5]; L.staff = [[X0 + 1.4, s.cz - 2.5], [X0 + 1.4, s.cz + 3]];
     L.shelves = [[X0, Z0 + 2, X0 + 0.5, Z1 - 2]];
-    if (s.kind === 'surf') { L.racks = [[Z0 + 0.6, X0 + 5, X1 - 4], [Z1 - 0.6, X0 + 5, X1 - 4]]; L.tables = [[X0 + 11, s.cz - 4], [X0 + 11, s.cz + 4]]; L.line = [[X0 + 4.5, s.cz - 1]]; }
+    if (s.k === 'surf') { L.racks = [[Z0 + 0.6, X0 + 5, X1 - 4], [Z1 - 0.6, X0 + 5, X1 - 4]]; L.tables = [[X0 + 11, s.cz - 4], [X0 + 11, s.cz + 4]]; L.line = [[X0 + 4.5, s.cz - 1]]; }
     else {
       for (const tx of [X0 + 9, X0 + 13.5, X0 + 18]) for (const tz of [Z0 + 3.5, Z0 + 8, Z1 - 8, Z1 - 3.5]) L.tables.push([tx, tz]);
-      if (s.kind === 'lanche' || s.kind === 'cafe') for (let z = Z0 + 4; z < Z1 - 6; z += 1.6) L.stools.push([X0 + 3.9, z]);
+      if (s.k === 'lanche' || s.k === 'cafe') for (let z = Z0 + 4; z < Z1 - 6; z += 1.6) L.stools.push([X0 + 3.9, z]);
       L.line = [[X0 + 4.6, s.cz + 0.5], [X0 + 5.6, s.cz + 1.2]];
     }
   }
@@ -133,7 +142,7 @@ export class Estab {
     const put = (im, i, x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, c) => { Q.setFromAxisAngle(up, ry); P.set(x, y0 + y, z); S.set(sx, sy, sz); M.compose(P, Q, S); im.setMatrixAt(i, M); if (c != null) im.setColorAt(i, col.set(c)); };
     // balcão + tampo + prateleiras de fundo (uma geometria só por material)
     const c = L.counter, sh = L.shelves[0];
-    const wood = K.mat.wood.clone(); wood.color.set(s.kind === 'lanche' ? 0xf2f2f2 : s.kind === 'sorvete' ? 0xffffff : 0xa77a52); own.push(wood);
+    const wood = K.mat.wood.clone(); wood.color.set(s.k === 'lanche' ? 0xf2f2f2 : s.k === 'sorvete' ? 0xffffff : 0xa77a52); own.push(wood);
     const cm = new THREE.Mesh(boxes([[c[0], 0, c[1], c[2], 1.05, c[3]], [sh[0], 0, sh[1], sh[2], 0.05, sh[3]], [sh[0], 0.9, sh[1], sh[2] + 0.1, 0.95, sh[3]], [sh[0], 1.5, sh[1], sh[2] + 0.1, 1.55, sh[3]], [sh[0], 2.1, sh[1], sh[2] + 0.1, 2.15, sh[3]]]), wood); cm.position.y = y0; inner.add(cm); own.push(cm.geometry);
     const topM = new THREE.MeshStandardMaterial({ color: s.trim, roughness: 0.35, metalness: 0.1 }); own.push(topM); const tp = new THREE.Mesh(boxes([[c[0] - 0.12, 1.05, c[1] - 0.1, c[2] + 0.18, 1.12, c[3] + 0.1]]), topM); tp.position.y = y0; inner.add(tp); own.push(tp.geometry);
     // luminárias embutidas no teto (emissivas) + 1 luz de verdade (só acesa com você dentro)
@@ -143,19 +152,28 @@ export class Estab {
     s.light3 = new THREE.PointLight(s.light, 18, 26, 1.6); s.light3.position.set(s.cx, y0 + E.H - 0.8, s.cz); s.light3.visible = false; inner.add(s.light3);
     // mesas e cadeiras (instanciadas)
     const chairs = []; for (const [x, z] of L.tables) { chairs.push([x - 0.75, z, Math.PI / 2], [x + 0.75, z, -Math.PI / 2]); }
-    const tm = mk(K.table, K.mat.paint, L.tables.length, true); L.tables.forEach(([x, z], i) => put(tm, i, x, 0, z, 0, 1, 1, 1, s.kind === 'lanche' ? 0xe8e8e8 : s.kind === 'cafe' ? 0x6b4a32 : 0xffffff));
-    const ch = mk(K.chair, K.mat.paint, chairs.length, true); chairs.forEach(([x, z, r], i) => put(ch, i, x, 0, z, r, 1, 1, 1, s.kind === 'sorvete' ? (i % 2 ? 0xff8fc0 : 0x8fd8ff) : s.kind === 'lanche' ? 0xd24a4a : s.kind === 'surf' ? 0x1d5f8a : 0x3a2a1e));
+    const tm = mk(K.table, K.mat.paint, L.tables.length, true); L.tables.forEach(([x, z], i) => put(tm, i, x, 0, z, 0, 1, 1, 1, s.k === 'lanche' ? 0xe8e8e8 : s.k === 'cafe' ? 0x6b4a32 : 0xffffff));
+    const ch = mk(K.chair, K.mat.paint, chairs.length, true); chairs.forEach(([x, z, r], i) => put(ch, i, x, 0, z, r, 1, 1, 1, s.k === 'sorvete' ? (i % 2 ? 0xff8fc0 : 0x8fd8ff) : s.k === 'lanche' ? 0xd24a4a : s.k === 'surf' ? 0x1d5f8a : 0x3a2a1e));
     s.chairs = chairs;
     if (L.stools.length) { const st = mk(K.stool, K.mat.metal, L.stools.length); L.stools.forEach(([x, z], i) => put(st, i, x, 0, z)); }
     // produtos nas prateleiras / sobre o balcão (instanciados, cores variadas)
-    const items = []; const pal = s.kind === 'sorvete' ? [0xffe0a0, 0xff9fb8, 0x9b5a3a, 0xbff0c0, 0xffffff, 0xb07cff] : s.kind === 'surf' ? [0x1d5f8a, 0xffd166, 0xff7f6e, 0x0e6b5c, 0xffffff] : [0xf3e2c8, 0x7a4a2a, 0xffffff, 0xd2b48c, 0xc0392b, 0x2e86c1];
+    const items = []; const pal = s.k === 'sorvete' ? [0xffe0a0, 0xff9fb8, 0x9b5a3a, 0xbff0c0, 0xffffff, 0xb07cff] : s.k === 'surf' ? [0x1d5f8a, 0xffd166, 0xff7f6e, 0x0e6b5c, 0xffffff] : [0xf3e2c8, 0x7a4a2a, 0xffffff, 0xd2b48c, 0xc0392b, 0x2e86c1];
     for (const yy of [0.95, 1.55, 2.15]) for (let z = sh[1] + 0.3; z < sh[3] - 0.2; z += 0.38) items.push([sh[0] + 0.25, yy + 0.12, z, 0.22, 0.24, 0.18, pal[items.length % pal.length]]);
     const it = mk(K.item, K.mat.cloth, items.length); items.forEach(([x, y, z, a, b, d, cc], i) => put(it, i, x, y, z, 0, a, b, d, cc));
     const cups = []; for (const [x, z] of L.tables) cups.push([x + 0.12, 0.76, z + 0.05]); for (let z = c[1] + 0.5; z < c[3]; z += 1.3) cups.push([c[0] + 0.4, 1.12, z]);
-    const cu = mk(K.cup, K.mat.paint, cups.length); cups.forEach(([x, y, z], i) => put(cu, i, x, y, z, 0, 1, 1, 1, s.kind === 'cafe' ? 0xffffff : s.kind === 'sorvete' ? 0xff8fc0 : 0x3fe0c5));
+    const cu = mk(K.cup, K.mat.paint, cups.length); cups.forEach(([x, y, z], i) => put(cu, i, x, y, z, 0, 1, 1, 1, s.k === 'cafe' ? 0xffffff : s.k === 'sorvete' ? 0xff8fc0 : 0x3fe0c5));
     // peça especial de cada loja
-    if (s.kind === 'cafe') { const mm = new THREE.Mesh(boxes([[c[0] + 0.1, 1.12, s.cz - 0.6, c[0] + 0.6, 1.6, s.cz + 0.6], [c[0] + 0.15, 1.6, s.cz - 0.4, c[0] + 0.5, 1.7, s.cz + 0.4]]), K.mat.metal); mm.position.y = y0; inner.add(mm); own.push(mm.geometry); }
+    if (s.k === 'cafe') { const mm = new THREE.Mesh(boxes([[c[0] + 0.1, 1.12, s.cz - 0.6, c[0] + 0.6, 1.6, s.cz + 0.6], [c[0] + 0.15, 1.6, s.cz - 0.4, c[0] + 0.5, 1.7, s.cz + 0.4]]), K.mat.metal); mm.position.y = y0; inner.add(mm); own.push(mm.geometry); }
     if (s.kind === 'sorvete') { const tubs = []; for (let z = c[1] + 0.6; z < c[3] - 0.3; z += 0.42) for (const dx of [0.25, 0.55]) tubs.push([c[0] + dx, 0.98, z]); const tb = mk(K.tub, K.mat.cloth, tubs.length); tubs.forEach(([x, y, z], i) => put(tb, i, x, y, z, 0, 1, 1, 1, pal[i % pal.length])); const gl = new THREE.Mesh(boxes([[c[0] - 0.05, 1.12, c[1], c[2] + 0.1, 1.5, c[3]]]), K.mat.glass); gl.position.y = y0; inner.add(gl); own.push(gl.geometry); }
+    if (s.kind === 'livros') { const bk = []; for (const [z, xa, xb] of L.racks) { for (let x = xa; x < xb; x += 0.09) for (const yy of [0.35, 0.95, 1.55]) if (Math.sin(x * 91 + yy * 7) > -0.8) bk.push([x, yy, z, 0.06 + (Math.sin(x * 37) + 1) * 0.015, 0.26 + (Math.sin(x * 53 + yy) + 1) * 0.06]); }
+      const sh2 = new THREE.Mesh(boxes(L.racks.flatMap(([z, xa, xb]) => [[xa - 0.1, 0, z - 0.2, xb + 0.1, 2.1, z - 0.17], [xa - 0.1, 0.3, z - 0.2, xb + 0.1, 0.33, z + 0.2], [xa - 0.1, 0.9, z - 0.2, xb + 0.1, 0.93, z + 0.2], [xa - 0.1, 1.5, z - 0.2, xb + 0.1, 1.53, z + 0.2], [xa - 0.1, 2.08, z - 0.2, xb + 0.1, 2.12, z + 0.2]])), wood); sh2.position.y = y0; inner.add(sh2); own.push(sh2.geometry);
+      const bpal = [0x8e2c2c, 0x2c4f8e, 0x2f6b3a, 0xd9a441, 0x5a3d7a, 0xe8e0d0, 0x1f1f1f, 0xc0603a]; const bm = mk(K.item, K.mat.cloth, bk.length); bk.forEach(([x, y, z, w2, h2], i) => put(bm, i, x, y + h2 / 2, z, 0, w2, h2, 0.22, bpal[i % bpal.length])); }
+    if (s.kind === 'flores') { const fl2 = []; for (const [z, xa, xb] of L.racks) for (let x = xa; x < xb; x += 0.55) for (const dz of [-0.15, 0.2]) fl2.push([x, z + dz]); for (const [x, z] of L.tables) for (let k = 0; k < 6; k++) fl2.push([x + Math.cos(k) * 0.3, z + Math.sin(k) * 0.3, 0.78]);
+      const bucket = mk(K.tub, K.mat.metal, fl2.length); const bgeo = new THREE.IcosahedronGeometry(0.17, 0), lgeo = new THREE.ConeGeometry(0.16, 0.5, 5); own.push(bgeo, lgeo); const bloom = mk(bgeo, K.mat.cloth, fl2.length); const leaf = mk(lgeo, K.mat.cloth, fl2.length);
+      const fpal = [0xffd23f, 0xff4f6d, 0xff8fc0, 0xffffff, 0xff7f2a, 0xb07cff]; fl2.forEach(([x, z, yy = 0], i) => { put(bucket, i, x, yy, z, 0, 1.2, 2.2, 1.2, 0x9aa3ab); put(leaf, i, x, yy + 0.5, z, i, 1, 1, 1, 0x3f8f4a); put(bloom, i, x, yy + 0.78, z, i, 1, 0.8, 1, fpal[i % fpal.length]); }); }
+    if (s.kind === 'pizza') { const ov = new THREE.Mesh(boxes([[E.x0 + 0.4, 0, s.cz - 1.4, E.x0 + 1.6, 1.0, s.cz + 1.4], [E.x0 + 0.5, 1.0, s.cz - 1.2, E.x0 + 1.5, 2.0, s.cz + 1.2], [E.x0 + 0.8, 2.0, s.cz - 0.3, E.x0 + 1.2, 3.6, s.cz + 0.3]]), new THREE.MeshStandardMaterial({ color: 0xb5651d, roughness: 0.9 })); ov.position.y = y0; inner.add(ov); own.push(ov.geometry, ov.material);
+      const fire = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.5), new THREE.MeshBasicMaterial({ color: 0xff8a2a, toneMapped: false })); fire.position.set(E.x0 + 1.52, y0 + 1.35, s.cz); fire.rotation.y = Math.PI / 2; inner.add(fire); own.push(fire.geometry, fire.material); }
+    if (s.kind === 'padaria') { const br = []; for (let z = c[1] + 0.4; z < c[3] - 0.3; z += 0.32) for (const dx of [0.22, 0.5]) br.push([c[0] + dx, 1.16, z]); const bg = new THREE.CapsuleGeometry(0.07, 0.18, 2, 6).rotateX(Math.PI / 2); own.push(bg); const bb = mk(bg, K.mat.cloth, br.length); br.forEach(([x, y, z], i) => put(bb, i, x, y, z, i * 0.7, 1, 1, 1, i % 3 ? 0xd9a05b : 0xc68642)); }
     if (s.kind === 'surf') { const bs = []; for (const [z, xa, xb] of L.racks) for (let x = xa; x < xb; x += 0.7) bs.push([x, 1.15, z]); const bd = mk(K.board, K.mat.paint, bs.length, true); bs.forEach(([x, y, z], i) => { Q.setFromEuler(new THREE.Euler(0, 0, 0.12)); P.set(x, y0 + y, z); S.set(1, 1, 1); M.compose(P, Q, S); bd.setMatrixAt(i, M); bd.setColorAt(i, col.set(pal[i % pal.length])); }); }
     // cardápio na parede do fundo
     const menuT = canvasTex(512, 256, (cx, w, h) => { cx.fillStyle = '#1d1d1f'; cx.fillRect(0, 0, w, h); cx.fillStyle = s.neon; cx.font = '800 34px sans-serif'; cx.textAlign = 'center'; cx.fillText(s.icon + ' ' + s.name, w / 2, 44); cx.textAlign = 'left'; cx.font = '600 28px sans-serif'; cx.fillStyle = '#fff'; s.menu.forEach(([n, p], i) => { cx.fillText(n, 30, 100 + i * 50); cx.textAlign = 'right'; cx.fillText(ESTAB.money + p, w - 30, 100 + i * 50); cx.textAlign = 'left'; }); });

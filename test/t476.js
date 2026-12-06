@@ -37,7 +37,7 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
 
   // 2) estabelecimentos da orla
   const es = await ev(() => { const G = window.__G, E = G.estabs; if (!E) return { has: false }; return { has: true, n: E.shops.length, names: E.shops.map(s => s.name), kinds: E.shops.map(s => s.kind) }; });
-  ck('orla: 4 estabelecimentos (café, lanchonete, surf shop, sorveteria) com nomes originais', es.has && es.n === 4 && ['cafe', 'lanche', 'surf', 'sorvete'].every(k => es.kinds.includes(k)), es);
+  ck('orla: 4 estabelecimentos (café, lanchonete, surf shop, sorveteria) com nomes originais', es.has && es.n >= 4 && ['cafe', 'lanche', 'surf', 'sorvete'].every(k => es.kinds.includes(k)), es);
   const far = await ev(() => { const G = window.__G; MBD.teleport(0, -500, 0); MBD.sim(10, 1 / 30); return G.estabs.shops.map(s => !!s.built); });
   ck('orla: longe, interiores não montados (memória)', far.every(b => !b), far);
   const en = await ev(async () => {
