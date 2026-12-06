@@ -4,6 +4,7 @@ import { STATIONS } from './audio.js';
 import { RACES } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
+const AGUIA_ENGLISH_URL = 'https://eusoudaquintadimensao-creator.github.io/aguia-primordial-english/#topo';
 const FEED = [
   ['@sol.da.manha', 'O pôr do sol do Píer da Praia hoje 🌅🔥', '2 min'], ['@neon.lover', 'Ocean Drive de noite é outro planeta 💜💙', '8 min'],
   ['@praia_e_paz', 'Alguém viu o golfinho perto da marina?? 🐬', '15 min'], ['@lucas.surf', 'Mar com ondinhas boas pra iniciante hoje 🏄', '21 min'],
@@ -150,7 +151,7 @@ export class UI {
   phoneHome() {
     const G = this.G; const h = Math.floor(G.env.hour), m = Math.floor((G.env.hour % 1) * 60); $('phClock').textContent = `${h}:${String(m).padStart(2, '0')}`;
     $('phBack').hidden = true;
-    const apps = [['avatar', G.hero && G.hero.id === 'ele' ? '🧑🏽' : G.hero && G.hero.id === 'marisol' ? '👩🏾‍🦱' : '👩🏾', 'Avatar', '#ff8a3c'], ['gravar', '🔴', G.recording ? 'Parar gravação' : 'Gravar vídeo', '#ff2d45'], ['oficina', '🔧', 'Oficina Neon', '#b45cff'], ['mega', '🏎️', 'Mega Garagem', '#ff6a00'], ['lojas', '👗', 'Lojas da Orla', '#ff7fa8'], ['pintura', '🎨', 'Pintura', '#29c7a8'], ['corrida', '🏁', 'Corrida', '#ff2bd6'], ['missoes', '🎯', 'Missões', '#ff4fb8'], ['mapa', '🗺️', 'Mapa', '#2ab3b8'], ['gps', '🧭', 'GPS Miami', '#1f8f5f'], ['radio', '📻', 'Rádio', '#7d6cf0'], ['clima', '🌤️', 'Clima e hora', '#ff8a3c'], ['vibez', '💬', 'Vibez', '#e0245e'], ['ajustes', '⚙️', 'Ajustes', '#555'], ['dirigir', '🎛️', 'Controles', '#7d4dff'], ['ajuda', '❓', 'Ajuda', '#3a8fd8'], ['stats', '🏆', 'Progresso', '#46c08c']];
+    const apps = [['avatar', G.hero && G.hero.id === 'ele' ? '🧑🏽' : G.hero && G.hero.id === 'marisol' ? '👩🏾‍🦱' : '👩🏾', 'Avatar', '#ff8a3c'], ['gravar', '🔴', G.recording ? 'Parar gravação' : 'Gravar vídeo', '#ff2d45'], ['aguia', '🦅', 'Águia Primordial English', '#f5b400'], ['oficina', '🔧', 'Oficina Neon', '#b45cff'], ['mega', '🏎️', 'Mega Garagem', '#ff6a00'], ['lojas', '👗', 'Lojas da Orla', '#ff7fa8'], ['pintura', '🎨', 'Pintura', '#29c7a8'], ['corrida', '🏁', 'Corrida', '#ff2bd6'], ['missoes', '🎯', 'Missões', '#ff4fb8'], ['mapa', '🗺️', 'Mapa', '#2ab3b8'], ['gps', '🧭', 'GPS Miami', '#1f8f5f'], ['radio', '📻', 'Rádio', '#7d6cf0'], ['clima', '🌤️', 'Clima e hora', '#ff8a3c'], ['vibez', '💬', 'Vibez', '#e0245e'], ['ajustes', '⚙️', 'Ajustes', '#555'], ['dirigir', '🎛️', 'Controles', '#7d4dff'], ['ajuda', '❓', 'Ajuda', '#3a8fd8'], ['stats', '🏆', 'Progresso', '#46c08c']];
     const saved = G.savedAt ? `✅ Salvo às ${G.savedAt}` : '💾 Salvar progresso';
     $('phBody').innerHTML = `<div class="saveRow"><button class="saveBtn${G.savedAt ? ' ok' : ''}" id="phSaveG">${saved}</button><button class="saveBtn inst" id="phInst">📲 Instalar</button></div><div class="apps">${apps.map(a => `<button class="app" data-p="${a[0]}"><i style="background:${a[3]}">${a[1]}</i>${a[2]}</button>`).join('')}</div>`;
     $('phBody').querySelectorAll('.app').forEach(b => b.onclick = () => {
@@ -160,6 +161,7 @@ export class UI {
       else if (p === 'gravar') { this.closePhone(); G.audio.init(); G.rec.toggle(); }
       else if (p === 'oficina') { const s = G.missions.starts.find(x => x.type === 'garagem'); this.waypoint = [s.x, s.z]; if (!G.missions.active) G.setRoute([s.x, s.z]); this.closePhone(); this.toast('🔧 GPS para a <b>Oficina Neon</b> — chegue de carro e aperte ' + (G.touch ? '▶' : 'Enter')); }
       else if (p === 'dirigir') { this.closePhone(); G.drive && G.drive.openSettings(); }
+      else if (p === 'aguia') { window.open(AGUIA_ENGLISH_URL, '_blank', 'noopener,noreferrer'); }
       else this.phonePage(p);
     });
     $('phSaveG').onclick = () => { const ok = G.saveNow(); const b = $('phSaveG'); b.classList.add('ok'); b.textContent = ok ? `✅ Progresso salvo às ${G.savedAt}` : '⚠️ Não deu para salvar (modo privado?)'; G.audio.chime(ok ? 'coin' : 'fail'); this.toast(ok ? '💾 Progresso salvo neste aparelho!' : 'O navegador bloqueou o salvamento', 2200); };
