@@ -335,3 +335,5 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 21:41 aceno reescrito com aim() (aponta braço/antebraço por direção no espaço do modelo); carga 18, RAM cheia
 - 21:48 t480 d ALL PASS com aim(). Neon portado em wip-t480 (d8b2411).
 - 21:52 segurança t480: sem fetch/eval/storage novos; innerHTML só com constantes escapadas (textContent); GLB sem URIs externas nem caminhos do box; tudo mesma origem.
+- 21:58 fotos em /workspace/solara-3d/email/ (1 retrato+cartão, 2 corpo inteiro, 3 acenando) + .b64. Sweep Solara rodando: /workspace/solara-3d/runs/sweepS.out
+- 22:12 retomada: commits a6d864e..7162c9b são do Solara Bay (wip-t480); Neon tem d8b2411 (wip-t480). sweep480 em andamento (t439 i/il/al: timeout MBD_READY 120 s sob carga ~17; t439 d: frame desanexado). Rodando t413.
