@@ -56,13 +56,13 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
   await shot(out + '-loja', () => { const E = window.__G.estabs; const s = E.shops.find(q => q.id === 'livros'); E.enter(s); MBD.sim(10, 1 / 30); });
 
   // 5) Píer dos Jets: andar na passarela alta, 6 jets, passar por baixo
-  const jp = await ev(async () => { const G = window.__G, J = MBD.nov().get('jetpier'); const W2 = await import(new URL('src/world.js', location.href)); G.estabs.here && G.estabs.exit(G.estabs.here); MBD.teleport(512, -520, Math.PI / 2); MBD.sim(20, 1 / 30); const card = !document.getElementById('jetPierCard').hidden;
-    const top = W2.surfaceY(430, -520), under = W2.boatable(462, -526) && W2.boatable(462, -514) && W2.boatable(462, -520), cols = new Set(J.jets.map(v => v.color)).size;
-    const v = J.jets[1]; MBD.enterCar(v); MBD.sim(2, 1 / 30); const inJet = G.player.vehicle === v; v.place(462, -545, 0); MBD.keys.add('KeyW'); let minZ = v.z; MBD.sim(150, 1 / 30); MBD.keys.delete('KeyW'); return { card, top: +top.toFixed(2), under, cols, inJet, z: Math.round(v.z), pass: J.passUnder, built: J.built }; });
+  const jp = await ev(async () => { const G = window.__G, J = MBD.nov().get('jetpier'); const W2 = await import(new URL('src/world.js', location.href)); G.estabs.here && G.estabs.exit(G.estabs.here); MBD.teleport(512, 110, Math.PI / 2); MBD.sim(20, 1 / 30); const card = !document.getElementById('jetPierCard').hidden;
+    const top = W2.surfaceY(455, 110), ub = [W2.boatable(462, 103), W2.boatable(462, 117), W2.boatable(462, 110)], under = ub.every(Boolean), cols = new Set(J.jets.map(v => v.color)).size;
+    const v = J.jets[1]; MBD.enterCar(v); MBD.sim(2, 1 / 30); const inJet = G.player.vehicle === v; v.place(462, 85, 0); MBD.keys.add('KeyW'); let minZ = v.z; MBD.sim(150, 1 / 30); MBD.keys.delete('KeyW'); return { card, top: +top.toFixed(2), under, ub, cols, inJet, z: Math.round(v.z), pass: J.passUnder, built: J.built }; });
   ck('píer dos jets: passarela alta andável (~4,6 m) e card de escolha no deque', jp.built && jp.top > 4.3 && jp.top < 4.9 && jp.card, jp);
   ck('píer dos jets: 6 jet skis de cores diferentes, dá para subir num', jp.cols === 6 && jp.inJet, jp);
-  ck('píer dos jets: jet ski passa POR BAIXO da passarela', jp.under && jp.z > -505 && jp.pass >= 1, jp);
-  await shot(out + '-pier', () => { const G = window.__G; const v = G.player.vehicle; v.place(462, -548, 0); MBD.sim(4, 1 / 30); });
+  ck('píer dos jets: jet ski passa POR BAIXO da passarela', jp.under && jp.z > 125 && jp.pass >= 1, jp);
+  await shot(out + '-pier', () => { const G = window.__G; const v = G.player.vehicle; v.place(462, 88, 0); MBD.sim(4, 1 / 30); });
 
   // 6) metrô
   const mt = await ev(async () => { const G = window.__G, Mo = MBD.nov().get('metro'); const m = await import(new URL('src/metro.js', location.href)); const W2 = await import(new URL('src/world.js', location.href));
