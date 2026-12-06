@@ -362,3 +362,6 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - 00:20 t483 d ALL PASS com import dinâmico. Sweep Solara rodando: /workspace/t483/sweepS.out (script /workspace/t483/sweep483.sh).
 - (relógio real 23:56) sweep anterior foi interrompido sem saída; reiniciado (setsid) → /workspace/t483/sweepS.out. Obs.: horários 00:xx acima estavam errados (eram ~23:3x-23:5x).
 - 00:05 Neon: worktree /workspace/t483-neon (wip-t483 de origin/main 3c821c2), patch aplicado + tema neon (nomes), commit. Servidor 8784. Falta testar (depois do sweep Solara). KEYP=nd.
+- 23:31 Neon t480 i PASS (rIC trocado por setTimeout após falha 'queued'); aplicado também em Solara main
+- 23:39 live Solara t480 i PASS (miami-beach-drive pages)
+- 00:01 site miami-drive-solara-2088 publicado (por_token.py, Solara 503738f / Neon 3c821c2); sitecheck d+i PASS (200, canvas+MBD, 0 erros). ADMIN_TOKEN, CONTADOR, cron 0 3 * * * mantidos.
