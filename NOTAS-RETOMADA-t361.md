@@ -330,3 +330,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - t476 passo 6 (10:50): 3 pares antes/depois em /workspace/t476/email/ (JPG+b64): praia 4x4, lojas da orla, personagens. Aguardando sweep Solara (sweep476.sh ainda vivo em t413).
 - t476 passo 7 (11:05): sweep Solara: t439 x4, t423, t467 x4, t470 i/il, t436, t432 (kb 2501, 1º quadro 4,85 s, pronto 18,1 s, heap 106 MB) e t476 x4 PASS; t413 d e t426 d falharam sob carga (screenshots em paralelo) e PASSARAM isolados. Merge em main + push.
 - t476 passo 8 (11:35): live Solara (e9fe8a2 no ar). t476 i live ALL PASS (após corrigir import('/src/people.js') → new URL('src/people.js', location.href)). t432 live: kb 865, 1º quadro 2,1 s, pronto 11,0 s, heap 85 MB, 0 erros — só o fps médio 1,9 (orçamento 2,0) falhou sob carga ~13; 2ª tentativa deu timeout de protocolo. Features confirmadas no ar.
+- 21:23 commit WIP Solara (wip-t480)
