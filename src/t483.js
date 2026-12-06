@@ -3,12 +3,13 @@
 import { Rampas } from './rampas.js';
 import { JetPier } from './jetpier.js';
 import { Metro } from './metro.js';
+import { Avioes } from './avioes.js';
 
 export class Novidades {
   constructor(G, parts = {}) {
     this.G = G; this.parts = {}; this.errs = [];
     const mk = (k, C) => { if (!C) return; try { this.parts[k] = new C(G); } catch (e) { this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } };
-    mk('rampas', Rampas); mk('jetpier', JetPier); mk('metro', Metro); for (const [k, C] of Object.entries(parts)) mk(k, C);
+    mk('rampas', Rampas); mk('jetpier', JetPier); mk('metro', Metro); mk('avioes', Avioes); for (const [k, C] of Object.entries(parts)) mk(k, C);
   }
   get(k) { return this.parts[k]; }
   update(dt, t, camera) { for (const k in this.parts) { const p = this.parts[k]; if (!p.update || p.dead) continue; try { p.update(dt, t, camera); } catch (e) { p.dead = true; this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } } }
