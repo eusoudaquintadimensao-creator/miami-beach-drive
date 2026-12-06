@@ -347,3 +347,4 @@ t441 passo 3: node_modules recriado; t439 i/il/al PASS; d falha por box lento (S
 - t483 passo 1: vehicles.js nitro nL 1-4 (NITRO_LEVELS/BOOST/USE), airY/airVy voo de carro, sandTires; main.js rótulo/big NITRO n. Commit feito.
 - t483 passo 2: src/rampas.js + src/t483.js (hub) + ganchos main.js (G.nov ctor/update/act/drive) + birds.js (bandos na água, raio pela velocidade) + world.js keep (355,320). Ainda NÃO testado em navegador (ACDM-4 com carga 27: esperar).
 - t483 passo 3: estab.js +4 lojas (z -129..-22, base cafe/surf/lanche, peças próprias: livros, baldes de flores, forno, pães); world.js estab2 (j=3) pula prédios; t476 aceita >=4 lojas.
+- t483 passo 4: src/jetpier.js (z -520, x 388-500; vão alto 410-450 = PIER over:true → isWaterDeep true embaixo), CSS #jetPierCard/#metroCard. Não testado ainda.
