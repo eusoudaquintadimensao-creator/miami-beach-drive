@@ -1054,3 +1054,26 @@ body.eyeRow #solaraHi,body.eyeRow .solNote{top:var(--eyeB,60px)!important}
 #rotaFrame{flex:1;width:100%;border:0;background:#050a14}
 #rotaMsg{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#cfe3ff;font-weight:700;pointer-events:none;z-index:1}
 #rotaMsg[hidden]{display:none}
+
+/* t215u: encontros de carros — balões, aviso de descoberta (estilo festival) e faixas de cinema */
+.meetBub{position:fixed;left:0;top:0;z-index:4;max-width:min(240px,60vw);padding:7px 11px;border-radius:14px;background:rgba(255,255,255,.96);color:#1b1b22;font:700 13px/1.25 system-ui,sans-serif;box-shadow:0 4px 14px #0006;pointer-events:none;transition:opacity .15s;white-space:normal}
+.meetBub::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:rgba(255,255,255,.96);border-bottom:0}
+.meetBub[hidden]{display:none}
+#discBanner{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);z-index:7;min-width:min(340px,92vw);max-width:94vw;padding:12px 16px 12px;border-radius:16px;background:linear-gradient(100deg,rgba(18,8,34,.94),rgba(48,14,60,.94));color:#fff;border-left:6px solid var(--mc,#ffcf6b);box-shadow:0 10px 30px #000a;display:flex;flex-direction:column;gap:2px;animation:discIn .45s cubic-bezier(.2,1.4,.4,1);font-family:system-ui,sans-serif}
+#discBanner small{font:800 11px/1.2 system-ui;letter-spacing:.12em;color:var(--mc,#ffcf6b)}
+#discBanner b{font:900 21px/1.15 system-ui}
+#discBanner span{font:600 13px/1.3 system-ui;opacity:.85}
+#discBanner div{display:flex;gap:8px;margin-top:8px}
+#discBanner button{border:0;border-radius:12px;padding:9px 14px;font:800 14px system-ui;background:var(--mc,#ffcf6b);color:#1a1022;min-height:40px}
+#discBanner button[data-a=ok]{background:rgba(255,255,255,.18);color:#fff}
+#discBanner.out{animation:discOut .38s ease-in forwards}
+#discBanner[hidden]{display:none}
+@keyframes discIn{from{transform:translate(-50%,-30px) scale(.9);opacity:0}to{transform:translateX(-50%);opacity:1}}
+@keyframes discOut{to{transform:translate(-50%,-30px);opacity:0}}
+#cineBars{position:fixed;inset:0;z-index:7;pointer-events:none}
+#cineBars[hidden]{display:none}
+#cineBars i{position:absolute;left:0;right:0;height:11vh;background:#000;animation:barIn .5s ease-out}
+#cineBars i:first-child{top:0}#cineBars i:nth-child(2){bottom:0}
+#cineBars b{position:absolute;left:0;right:0;bottom:calc(11vh + 14px);text-align:center;color:#fff;font:900 24px system-ui;text-shadow:0 2px 10px #000}
+#cineBars button{position:absolute;right:12px;bottom:calc(11vh - 52px);pointer-events:auto;border:0;border-radius:12px;padding:9px 14px;font:800 14px system-ui;background:rgba(255,255,255,.2);color:#fff}
+@keyframes barIn{from{transform:scaleY(0)}to{transform:scaleY(1)}}
