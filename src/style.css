@@ -1087,3 +1087,16 @@ body.eyeRow #solaraHi,body.eyeRow .solNote{top:var(--eyeB,60px)!important}
 #panoCard button{flex:1;border:0;border-radius:14px;padding:10px;font:800 14px system-ui;background:rgba(255,255,255,.16);color:#fff;min-height:44px}
 #panoCard button.big{flex:2;background:linear-gradient(90deg,#ffb547,#ff8a3c);color:#2a1605;font-size:16px;min-height:52px}
 @media (orientation:landscape) and (max-height:500px){#panoCard{top:auto;bottom:calc(env(safe-area-inset-bottom) + 10px);width:min(340px,46vw)}#discBanner{top:8px}}
+/* t216u: Linha Panorâmica — painel de lições, quiz e loja de armaduras dentro do trem */
+#panoPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(380px,92vw);max-height:min(560px,78vh);overflow:auto;padding:12px 14px;border-radius:20px;background:linear-gradient(160deg,rgba(18,22,34,.96),rgba(10,12,20,.96));color:#fff;border:1px solid rgba(255,210,122,.55);box-shadow:0 12px 40px rgba(0,0,0,.5);font:600 14px/1.35 system-ui}
+#panoPanel[hidden]{display:none}
+#panoPanel .ppH{display:flex;align-items:center;gap:8px;font-size:16px}#panoPanel .ppH b{flex:1}#panoPanel .ppH small{color:#ffd27a}
+#panoPanel .ppH button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:12px;width:40px;height:40px;font-size:18px}
+#panoPanel .ppQ{margin:12px 0 8px;font-size:16px}#panoPanel .ppF{margin:8px 0;color:#ffe2a8}#panoPanel .ppS{margin:6px 0;color:#cfd8e6;font-size:12px}
+#panoPanel .ppO{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+#panoPanel button{border:0;border-radius:14px;padding:11px 12px;font:800 14px system-ui;background:rgba(255,255,255,.14);color:#fff;min-height:44px}
+#panoPanel button.ok{background:#2f9e44}#panoPanel button.no{background:#c92a2a}#panoPanel button.go,#panoPanel button.buy{background:linear-gradient(90deg,#ffb547,#ff8a3c);color:#2a1605}#panoPanel button.off{opacity:.55}#panoPanel button.on{background:#2f9e44}
+#panoPanel .ppL{display:flex;flex-direction:column;gap:8px;margin-top:8px}#panoPanel .ppI{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px;background:rgba(255,255,255,.06)}#panoPanel .ppI.on{outline:2px solid #2f9e44}
+#panoPanel .ppI i{width:38px;height:38px;border-radius:10px;flex:none}#panoPanel .ppI div{flex:1;min-width:0}#panoPanel .ppI small{display:block;color:#cfd8e6;font-weight:500;font-size:11px}#panoPanel .ppI button{flex:none;min-width:92px}
+#panoCard button.big2{flex:1.6;background:linear-gradient(90deg,#ff5a7a,#ff8a3c);color:#fff}
+#panoCard .pcB{flex-wrap:wrap}
