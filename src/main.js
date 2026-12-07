@@ -561,6 +561,7 @@ function nearestVehicle() {
 G.nearestVehicleObj = nearestVehicle; G.doorDist = doorDist;
 function onActTap(n) {
   if (!G.started || G.paused) return; G.audio.init();
+  if (G.onMetro && G.nov && G.nov.act()) return; // t216u: dentro da Linha Panorâmica o botão de ação é do metrô (não abre lojas/rachas lá embaixo)
   if (G.race.active && n === 1) { G.race.askQuit(); return; }
   const p = G.player;
   if (G.talk.cur) { G.talk.next(); return; }
@@ -611,6 +612,7 @@ function enterVehicle(v) {
 }
 function action() {
   if (!G.started || G.paused) return; G.audio.init();
+  if (G.onMetro && G.nov && G.nov.act()) return; // t216u: dentro da Linha Panorâmica o botão de ação é do metrô (não abre lojas/rachas lá embaixo)
   const p = G.player;
   if (G.race.active) { G.race.askQuit(); return; }
   if (p.vehicle && G.ponte && G.ponte.canAccept()) { G.ponte.accept(); return; } // E perto do pórtico = aceitar a sessão da ponte

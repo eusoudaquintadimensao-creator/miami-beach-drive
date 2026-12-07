@@ -16,7 +16,7 @@ import { BOAT_RACE } from './boatrace.js';
 
 const AGUIA = 'https://eusoudaquintadimensao-creator.github.io/aguia-primordial-english/#topo';
 export const PANO = {
-  key: 'mbd-pano-v2', line: 'Linha Panorâmica', icon: '🚞', YB: 30, loopT: 1800, acc: 0.45, dwell: 12, trains: 2, callT: 3,
+  key: 'mbd-pano-v2', line: 'Linha Panorâmica', icon: '🚞', YB: 30, loopT: 1800, acc: 0.45, dwell: 12, trains: 2, callT: 2.6,
   body: 0xfdfdfb, accent: 0xffb547, glass: 0x0e1c26, led: 0xffd27a,
   // [x, z, raio da curva] em volta da cidade (sentido do trem)
   way: [[-215, -800, 120], [313, -800, 110], [313, 150, 70], [282, 230, 70], [282, 470, 70], [313, 545, 70], [313, 780, 110], [700, 870, 140], [1214, 641, 140], [1361, 327, 140], [1150, 20, 140], [1059, -325, 140], [1296, -757, 140], [1050, -960, 120], [675, -772, 120], [420, -940, 120], [-900, -940, 130], [-900, 830, 130], [-215, 830, 130]],
@@ -282,7 +282,7 @@ export class Panoramico {
       add([bx(0.45, 0.95, 2.2, W / 2 - 0.5, 0.48, 6.6), bx(0.5, 0.06, 2.3, W / 2 - 0.5, 0.98, 6.6)], std(0x7ac74f, { roughness: 0.6 }));
       const ped = []; for (const z of [-4.6, -1.6, 1.4, 4.2]) ped.push(new THREE.CylinderGeometry(0.4, 0.45, 0.25, 16).translate(-(W / 2 - 0.55), 0.12, z)); add(ped, std(0xe9e4da, { metalness: 0.3, roughness: 0.3 }));
       const sign = canvasTex(512, 128, (cx, w, h) => { cx.fillStyle = '#1a0f16'; cx.fillRect(0, 0, w, h); cx.fillStyle = '#ff5a7a'; cx.fillRect(0, h - 10, w, 10); cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.font = '800 44px sans-serif'; cx.fillText('🛡️ Arsenal Sobre Trilhos', w / 2, 62); cx.font = '600 24px sans-serif'; cx.fillStyle = '#ffd1dc'; cx.fillText('armaduras e trajes · 🥥 água de coco', w / 2, 102); });
-      const sgm = new THREE.MeshBasicMaterial({ map: sign, toneMapped: false, side: THREE.DoubleSide }); own.push(sign, sgm); const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), sgm); sg.position.set(0, 3.3, -0.4); g.add(sg); own.push(sg.geometry);
+      const sgm = new THREE.MeshBasicMaterial({ map: sign, toneMapped: false, side: THREE.DoubleSide }); own.push(sign, sgm); const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), sgm); sg.position.set(0, 4.5, -0.4); g.add(sg); own.push(sg.geometry);
       // vitrine: manequins com as ligas das armaduras
       const GGm = partGeos(), mmat = new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.85, vertexColors: true }); own.push(mmat); const cols = [ALLOYS.nano.c, ALLOYS.aurilio.c, ALLOYS.lunar.c, ALLOYS.cobalto.c];
       const mk = (geo, cnt) => { const im = new THREE.InstancedMesh(geo, mmat, cnt); g.add(im); own.push(im, geo); return im; }; const mq = { torso: mk(GGm.torso, 4), head: mk(GGm.head, 4), legs: mk(GGm.leg, 8), arms: mk(GGm.arm, 8) }; GGm.hair.dispose();
@@ -444,7 +444,7 @@ export class Panoramico {
     // chegando perto do elevador o trem já é chamado (chega em até 3 s); com o botão, embarca sozinho quando encosta
     const ns = this.ride ? null : this.nearStation(); if (ns !== this._near) { this._near = ns; if (ns != null) this.call(ns); }
     if (this.wait != null && !this.ride) { if (ns !== this.wait) this.wait = null; else { const k = this.trainAtStation(this.wait, 0.3); if (k >= 0) this.board(this.wait, k); } }
-    if (this.ride) this.announce();
+    G.onMetro = !!this.ride; if (this.ride) this.announce();
     this.renderCard(ns);
   }
   announce() {

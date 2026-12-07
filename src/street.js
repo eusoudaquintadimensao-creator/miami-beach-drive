@@ -83,7 +83,7 @@ export class Street {
   flash() {
     const G = this.G, p = G.player; this.flashT = 0.5; if (this.race) { this._flashWhy = 'already'; return false; } const v = p.vehicle;
     G.audio.chime && G.audio.chime('ok');
-    const n = this.nearRival(50);
+    const n = G.onMetro ? null : this.nearRival(50);
     if (!n) { this._flashWhy = 'none:' + G.env.hour; { const k = this.rank(); G.ui.toast(`💡 Nenhum rival por perto · Liga: <b>${k.pos}º</b> lugar · reputação <b>${this.save.rep}</b> · procure 🏎️ no mapa`, 2800); } return false; }
     const r = n.r; if (this.save.rep < r.need) { this._flashWhy = 'rep'; this.say(r, pick(STREET.locked)); G.ui.toast(`🔒 ${r.name} pede reputação ${r.need} (você tem ${this.save.rep})`, 2600); return false; }
     if (!v || v.spec.boat || v.spec.air) { this._flashWhy = 'car:' + (v ? v.type : 'null'); this.say(r, pick(STREET.idle)); G.ui.toast('🚗 Entre num carro e pisque o farol (L / 💡) para correr', 2400); return false; }
@@ -158,7 +158,7 @@ export class Street {
     // dica quando está perto de um rival
     this.promptT -= dt; if (this.race) { const el = document.getElementById('stTip'); if (el && !el.hidden) el.hidden = true; } else if (this.promptT <= 0) { this.promptT = 0.4;
       const p = G.player; for (const i in this.declined) { const R = ROUTES[i]; if (Math.hypot(R.start[0] - p.x, R.start[1] - p.z) > 90) delete this.declined[i]; }
-      const n0 = this.nearRival(50); const n = n0 && !this.declined[n0.ri] ? n0 : null; const el = document.getElementById('stTip');
+      const n0 = G.onMetro ? null : this.nearRival(50); /* t216u: sem convite de racha dentro do metrô */ const n = n0 && !this.declined[n0.ri] ? n0 : null; const el = document.getElementById('stTip');
       if (el) { if (n) { const h = `${n.r.boss ? '👑' : '🏎️'} <b>${n.r.name}</b> te chamou pro racha · ${ROUTES[n.ri].name}<br><small>5 corredores · GPS e setas até a chegada${this.save.rep < n.r.need ? ` · 🔒 rep ${n.r.need}` : ''} · ${G.touch ? '' : 'L = aceitar · '}dica: largue em ⚙️ Neutro</small><div class="stAsk"><button data-k="ok">🏁 Aceitar</button><button data-k="no">✖ Recusar</button></div>`; if (el._h !== h) { el.innerHTML = h; el._h = h; } el.hidden = false; this.asked = (this.asked || 0) + 1; } else { el.hidden = true; el._h = ''; } } }
     for (const g of [this.gate, this.gate2]) if (g.visible) { g.userData.ar.position.y = 10.5 + Math.sin(t * 4) * 0.5; g.userData.ar.rotation.y = t * 2; }
     const S = this.race; if (!S) return;
