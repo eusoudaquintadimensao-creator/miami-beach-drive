@@ -1,7 +1,7 @@
 // t483: central das novidades (rampas de vidro + tunados da praia, píer de jet skis, metrô branco, aviões modernos).
 // Um gancho só em main.js. Os módulos são baixados SÓ DEPOIS que o jogo começa (import dinâmico): não pesam no
 // carregamento inicial dos celulares fracos. Cada parte é criada com proteção — se uma falhar, o resto segue normal.
-const MODS = [['rampas', './rampas.js', 'Rampas'], ['jetpier', './jetpier.js', 'JetPier'], ['metro', './metro.js', 'Metro'], ['avioes', './avioes.js', 'Avioes'], ['encontros', './encontros.js', 'Encontros']]; // t215u: encontros de carros
+const MODS = [['rampas', './rampas.js', 'Rampas'], ['jetpier', './jetpier.js', 'JetPier'], ['metro', './metro.js', 'Metro'], ['avioes', './avioes.js', 'Avioes'], ['encontros', './encontros.js', 'Encontros'], ['panoramico', './panoramico.js', 'Panoramico']]; // t215u: encontros de carros + Linha Panorâmica
 
 export class Novidades {
   constructor(G) { this.G = G; this.parts = {}; this.errs = []; this.loaded = false; this.loading = null; }
