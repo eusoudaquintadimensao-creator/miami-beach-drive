@@ -199,7 +199,19 @@ export class UI {
       for (const s of G.missions.starts) if (!s.passive) h += `<button data-a="go" data-x="${s.x}" data-z="${s.z}">${s.icon} ${s.name}<span>GPS ›</span></button>`;
       h += `<button data-a="go" data-x="${SPAWNS.taxiStands[0].x}" data-z="${SPAWNS.taxiStands[0].z}">🚕 Ponto de táxi (entre no táxi e aperte Iniciar)<span>GPS ›</span></button></div>`;
     } else if (p === 'radio') {
-      h = `<h3>📻 Rádio</h3><div class="list">${STATIONS.map((s, i) => `<button data-a="st" data-i="${i}" class="${i === G.audio.station ? 'sel' : ''}">${s.name}<span>${s.tag}</span></button>`).join('')}</div><p class="small">Músicas originais geradas ao vivo pelo seu navegador. Tocam dentro dos veículos.</p>`;
+      h = `<h3>📻 Rádio</h3><div class="list">${STATIONS.map((s, i) => `<button data-a="st" data-i="${i}" class="${i === G.audio.station ? 'sel' : ''}">${s.name}<span>${s.kind === 'suno' ? 'músicas do Suno' : s.tag}</span></button>`).join('')}</div>`;
+      const st = STATIONS[G.audio.station];
+      if (st && st.kind === 'suno') {
+        const tracks = G.audio.sunoTracks || [];
+        const i = ((G.audio.sunoIndex || 0) + tracks.length) % (tracks.length || 1);
+        const tr = tracks[i];
+        h += `<div class="sunoBar"><p class="sunoNow">${tr ? tr.title : 'Águia Solar Som'}${tracks.length ? ' · ' + (i + 1) + '/' + tracks.length : ''}</p>
+          <div class="sunoNav"><button data-a="trkP" type="button">⏮ Anterior</button><button data-a="trkN" type="button">Próxima ⏭</button></div>
+          <div class="list">${tracks.map((t, k) => `<button data-a="trk" data-i="${k}" class="${k === i ? 'sel' : ''}">${t.title}<span>${t.artist || 'Suno'}</span></button>`).join('')}</div>
+          <p class="small">Músicas do Suno do app Águia Solar Som. Toque ▶ no player se o som não começar sozinho. Quando o catálogo do app ganhar faixas novas, elas entram aqui.</p></div>`;
+      } else {
+        h += `<p class="small">Músicas originais geradas ao vivo pelo seu navegador. Tocam dentro dos veículos. A estação Águia Solar Som toca as músicas do Suno do app.</p>`;
+      }
     } else if (p === 'clima') {
       h = `<h3>🌤️ Clima e hora</h3><div class="list">${[['Amanhecer', 6.4], ['Manhã', 9], ['Meio-dia', 12], ['Pôr do sol', 18.3], ['Noite neon', 21.5], ['Madrugada', 2]].map(([n, v]) => `<button data-a="hr" data-v="${v}">${n}<span>${String(Math.floor(v)).padStart(2, '0')}:${v % 1 ? String(Math.round(v % 1 * 60)).padStart(2, '0') : '00'}</span></button>`).join('')}
         ${[['limpo', '☀️ Céu limpo'], ['nublado', '⛅ Nublado'], ['chuva', '🌧️ Chuva']].map(([k, n]) => `<button data-a="wx" data-v="${k}" class="${G.env.weather === k ? 'sel' : ''}">${n}<span></span></button>`).join('')}
@@ -233,6 +245,9 @@ export class UI {
     else if (d.a === 'foto') { if (G.missions.active) G.missions.cancel(); G.missions.startPhoto(); this.closePhone(); }
     else if (d.a === 'go') { const x = +d.x, z = +d.z; this.waypoint = [x, z]; if (!G.missions.active) G.setRoute([x, z]); this.closePhone(); this.toast('📍 GPS marcado — siga a linha roxa no mapa'); }
     else if (d.a === 'st') { G.audio.init(); G.radioSet(+d.i); this.phonePage(page); }
+    else if (d.a === 'trk') { G.audio.init(); const st = G.audio.playSunoAt(+d.i); this.radio(st); this.phonePage(page); }
+    else if (d.a === 'trkN') { G.audio.init(); const st = G.audio.nextSuno(); this.radio(st); this.phonePage(page); }
+    else if (d.a === 'trkP') { G.audio.init(); const st = G.audio.prevSuno(); this.radio(st); this.phonePage(page); }
     else if (d.a === 'hr') { G.env.setTime(+d.v); G.persist(); this.toast('Hora ajustada'); this.phonePage(page); }
     else if (d.a === 'wx') { G.env.setWeather(d.v); G.save.weather = d.v; G.persist(); this.phonePage(page); }
     else if (d.a === 'spd') { G.env.speed = G.env.speed === 0.025 ? 0.08 : G.env.speed === 0.08 ? 0 : 0.025; this.phonePage(page); }

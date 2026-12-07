@@ -5,14 +5,114 @@ export const STATIONS = [
   { id: 'neon', name: 'Neon 88 FM', tag: 'synthwave', bpm: 100 },
   { id: 'tropical', name: 'Onda Tropical 101', tag: 'tropical house', bpm: 114 },
   { id: 'lofi', name: 'Brisa Lo-Fi 93', tag: 'chill', bpm: 78 },
+  { id: 'aguia-som', name: 'Águia Solar Som', tag: 'músicas do Suno', bpm: 0, kind: 'suno' },
   { id: 'off', name: 'Rádio desligado', tag: '', bpm: 0 },
+];
+
+// Catálogo público do app Águia Solar Som (https://aguia-solar-som.mestresolar.workers.dev/suno/).
+// O app toca via iframe do Suno: o arquivo CDN não é um MP3/M4A padrão.
+export const SUNO_CATALOG = 'https://aguia-solar-som.mestresolar.workers.dev/api/catalogo';
+export const SUNO_SEED = [
+  { id: 's1', title: 'Miami Beach Solara', uuid: 'cdbf33fa-b403-4424-8cbf-e2e8b5e71f55', url: 'https://suno.com/s/JlJHieS5JW5EEnlC', embed: 'https://suno.com/embed/cdbf33fa-b403-4424-8cbf-e2e8b5e71f55', duration: 124, artist: 'despertarvibracionaldaconscien' },
 ];
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
 export class AudioSys {
-  constructor() { this.ok = false; this.station = 0; this.radioOn = false; this.vol = 0.8; this.muted = false; }
+  constructor() {
+    this.ok = false; this.station = 0; this.radioOn = false; this.vol = 0.8; this.muted = false;
+    this.sunoTracks = SUNO_SEED.slice(); this.sunoIndex = 0; this.loadSunoCatalog();
+  }
   // t423: pausa = silêncio total (suspende o AudioContext inteiro: motor, rádio, vozes, ambiente, música, loops e bipes)
-  setHold(on) { this.hold = !!on; if (!this.ok || !this.ctx) return; if (on && this.ctx.state === 'running') this.ctx.suspend(); else if (!on && this.ctx.state === 'suspended') this.ctx.resume(); }
+  setHold(on) {
+    this.hold = !!on;
+    if (this.ok && this.ctx) {
+      if (on && this.ctx.state === 'running') this.ctx.suspend();
+      else if (!on && this.ctx.state === 'suspended') this.ctx.resume();
+    }
+    const st = STATIONS[this.station];
+    if (st && st.kind === 'suno') { if (on) this.stopSuno(true); else if (!this.muted) this.playSuno(); }
+  }
+  loadSunoCatalog() {
+    const map = (items) => (items || []).map((i) => ({
+      id: i.id, title: i.title, uuid: i.uuid, url: i.url,
+      embed: i.embed || (i.uuid ? 'https://suno.com/embed/' + i.uuid : ''),
+      duration: i.duration || 0, artist: i.artist || '', audio: i.audio || i.mp3 || '',
+    })).filter((i) => i.uuid || i.audio);
+    return fetch(SUNO_CATALOG, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => {
+      const items = map(j.items);
+      if (items.length) {
+        this.sunoTracks = items;
+        if (this.sunoIndex >= items.length) this.sunoIndex = 0;
+        if (STATIONS[this.station] && STATIONS[this.station].kind === 'suno') this.onChange && this.onChange(this.stationInfo());
+      }
+    }).catch(() => {});
+  }
+  stationInfo() {
+    const st = STATIONS[this.station];
+    if (st && st.kind === 'suno') {
+      const list = this.sunoTracks, i = ((this.sunoIndex || 0) + list.length) % (list.length || 1);
+      const tr = list[i];
+      const tag = tr ? (tr.title + (list.length ? ' · ' + (i + 1) + '/' + list.length : '')) : st.tag;
+      return { ...st, tag, track: tr, sunoIndex: i };
+    }
+    return st;
+  }
+  stopSuno(keepIndex) {
+    clearTimeout(this._sunoTimer); this._sunoTimer = 0;
+    if (this._sunoAudio) { try { this._sunoAudio.pause(); this._sunoAudio.removeAttribute('src'); this._sunoAudio.load(); } catch (e) {} }
+    const box = document.getElementById('sunoRadio');
+    if (box) {
+      const f = box.querySelector('iframe');
+      if (f) f.src = 'about:blank';
+      box.hidden = true;
+    }
+    if (!keepIndex) this._sunoPlaying = false;
+  }
+  playSunoAt(i) {
+    const n = this.sunoTracks.length; if (!n) return this.stationInfo();
+    this.sunoIndex = ((i % n) + n) % n;
+    return this.playSuno();
+  }
+  nextSuno() { return this.playSunoAt((this.sunoIndex || 0) + 1); }
+  prevSuno() { return this.playSunoAt((this.sunoIndex || 0) - 1); }
+  playSuno() {
+    const list = this.sunoTracks, n = list.length;
+    if (!n || this.hold || this.muted) { this.stopSuno(true); return this.stationInfo(); }
+    this.sunoIndex = ((this.sunoIndex || 0) + n) % n;
+    const tr = list[this.sunoIndex];
+    this.stopSuno(true);
+    this._sunoPlaying = true;
+    const startEmbed = () => this._playSunoEmbed(tr);
+    if (tr.audio) {
+      const a = this._sunoAudio || (this._sunoAudio = new Audio());
+      a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.loop = false;
+      a.muted = !!this.muted; a.volume = this.muted ? 0 : this.vol;
+      a.onended = () => { if (this._sunoPlaying) this.nextSuno(); };
+      a.onerror = startEmbed;
+      a.src = tr.audio;
+      const p = a.play();
+      if (p && p.catch) p.catch(startEmbed);
+    } else startEmbed();
+    const info = this.stationInfo();
+    this.onChange && this.onChange(info);
+    return info;
+  }
+  _playSunoEmbed(tr) {
+    if (!tr || !tr.uuid) return;
+    let box = document.getElementById('sunoRadio');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'sunoRadio';
+      box.innerHTML = '<iframe title="Águia Solar Som" allow="autoplay; encrypted-media; clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+      document.body.appendChild(box);
+    }
+    box.hidden = false;
+    const f = box.querySelector('iframe');
+    f.src = tr.embed || ('https://suno.com/embed/' + tr.uuid);
+    clearTimeout(this._sunoTimer);
+    // O iframe do Suno não avisa o fim da faixa; avançamos pela duração conhecida, como no app Águia Solar Som.
+    if (tr.duration && this.sunoTracks.length) this._sunoTimer = setTimeout(() => { if (this._sunoPlaying) this.nextSuno(); }, (tr.duration + 1.2) * 1000);
+  }
   init() {
     if (this.ok) { if (this.ctx.state === 'suspended' && !this.hold) this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -48,12 +148,22 @@ export class AudioSys {
   }
   stopRecordStream() { if (this.recDest) { try { this.master.disconnect(this.recDest); } catch (e) { } } }
   duck(d) { if (this.ok) this.duckUntil = this.ctx.currentTime + d; } // abaixa o rádio enquanto alguém fala
-  setMuted(m) { this.muted = m; if (this.ok) this.master.gain.setTargetAtTime(m ? 0 : this.vol, this.ctx.currentTime, 0.05); }
+  setMuted(m) {
+    this.muted = m;
+    if (this.ok) this.master.gain.setTargetAtTime(m ? 0 : this.vol, this.ctx.currentTime, 0.05);
+    if (this._sunoAudio) this._sunoAudio.muted = !!m;
+    const st = STATIONS[this.station];
+    if (st && st.kind === 'suno') { if (m) this.stopSuno(true); else if (!this.hold) this.playSuno(); }
+  }
   setStation(i, silent) {
+    const prev = STATIONS[this.station];
     this.station = (i + STATIONS.length) % STATIONS.length; this.step = 0; this.bar = 0; this.seed = Math.floor(Math.random() * 1e6);
     if (this.ok) this.nextT = this.ctx.currentTime + 0.1;
     this.makeSong();
-    return STATIONS[this.station];
+    const st = STATIONS[this.station];
+    if (prev && prev.kind === 'suno' && (!st || st.kind !== 'suno')) this.stopSuno();
+    if (st && st.kind === 'suno') this.playSuno();
+    return this.stationInfo();
   }
   makeSong() {
     const r = rng(this.seed); const st = STATIONS[this.station];

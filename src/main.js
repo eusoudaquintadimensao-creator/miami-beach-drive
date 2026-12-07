@@ -221,7 +221,7 @@ async function boot() {
   G.heli = new Heli(scene, Q, { color: 0xff2d55, stripe: 0xffffff }); G.heli.place(HELIPAD.x, HELIPAD.z, -Math.PI / 2); G.vehicles.push(G.heli);
   G.seabase = buildSeaplaneBase(scene, Q); G.plane = new Plane(scene, Q); G.plane.place(SEAPLANE_BASE.x, SEAPLANE_BASE.z, SEAPLANE_BASE.h); G.vehicles.push(G.plane);
   G.helis = new HeliFleet(G, Q.helis); mark('fleet/heli/plane');
-  G.audio = new AudioSys(); { const vv = parseFloat(localStorage.getItem('vol-v1')); if (vv >= 0 && vv <= 1) { G.audio.vol = vv || 0.8; if (vv === 0) save.muted = true; } } G.audio.muted = !!save.muted; G.audio.station = save.station || 0;
+  G.audio = new AudioSys(); { const vv = parseFloat(localStorage.getItem('vol-v1')); if (vv >= 0 && vv <= 1) { G.audio.vol = vv || 0.8; if (vv === 0) save.muted = true; } } G.audio.muted = !!save.muted; G.audio.station = save.station || 0; G.audio.onChange = (st) => G.ui && st && G.ui.radio(st);
   G.ui = new UI(G); mark('audio/ui');
   G.rivals = new Rivals(G);
   G.missions = new Missions(G);
