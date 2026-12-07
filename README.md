@@ -92,6 +92,20 @@ Para rodar localmente: `python3 -m http.server 8765` nesta pasta e abra http://l
 
 https://eusoudaquintadimensao-creator.github.io/miami-beach-drive/
 
+## Novidades t216u (06/12/2026)
+
+- **Linha Panorâmica 2.0 🚞 — volta completa na cidade:** ~10,7 km e ~30 min por volta (horário calculado). O trem passa pela praia inteira ao lado da Ocean Drive, por cima dos prédios baixos da orla, pelo mar por cima da Ponte do Mar, pelas ilhas (Atol Turquesa, Ilha Estrela, Ilha do Morro, Ilha Comprida, Ilha Meia-Lua), pelo mar do norte (por cima da Copa Jet Maré), pelos Glades e pela Baía por cima das pontes. No caminho o trem anuncia os pontos bonitos (à direita, à esquerda, logo abaixo).
+- **Viaduto branco alto:** 30 m de altura e 28,8 m de vão livre sobre a água. As colunas brancas são instanciadas e ficam a pelo menos 16 m das rotas dos barcos da IA, então lanchas e jet skis passam por baixo. A viga é fundida em blocos de ~400 m, e cada bloco some longe da câmera.
+- **5 estações:** Praia Norte, Orla, Praia Sul, Glades e Centro. Quando você chega perto do elevador, o trem encosta em até 3 s. O botão grande "🚞 Entrar no metrô" embarca na hora.
+- **Trem de ~100 m:** 5 vagões ligados por portas de passagem, com teto de 6,5 m (≈3 m mais alto). Dá para andar o trem inteiro com a câmera de corpo inteiro, e o botão 👀 mostra a paisagem. Os vagões têm temas diferentes:
+  - 🏙️ **Mirante da Cidade:** frente toda de vidro e painel com a rota mostrando onde o trem está.
+  - 🏝️ **Ilhas:** palmeiras e aquário.
+  - 🪐 **Espaço:** teto de estrelas, planetas e telescópio com curiosidades.
+  - 📚 **Lições:** lição de inglês, quiz da cidade (acertos rendem $) e atalho para o Águia English.
+  - 🛡️ **Lojas:** Arsenal Sobre Trilhos, com armaduras do guarda-roupa do jogo que você compra com o dinheiro do jogo. A compra fica salva. Também tem água de coco.
+- **Desempenho:** só o vagão em que o jogador está e os dois vizinhos têm interior detalhado. O módulo continua sendo carregado só depois que o jogo começa.
+- **Correções:** dentro do metrô o botão de ação (E) é do trem, então não abre mais lojas nem rachas lá embaixo, e não aparece convite de racha a bordo.
+
 ## Novidades t215u (06/12/2026)
 
 - **Encontros de carros:** clássicos de colecionador (anos 50–70, saia-e-blusa, cromados, rabo de peixe) na areia norte da Praia de Solara. Caminhonetes tunadas na Ponta Sul (perto do farol) e nos Glades. Cada encontro tem 20 carros e 20 figurantes que admiram, apontam e conversam em balões. Aparecem no mapa como 🚘 e 🛻.
