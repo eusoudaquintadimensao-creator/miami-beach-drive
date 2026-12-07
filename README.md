@@ -91,3 +91,9 @@ Para rodar localmente: `python3 -m http.server 8765` nesta pasta e abra http://l
 ## Link
 
 https://eusoudaquintadimensao-creator.github.io/miami-beach-drive/
+
+## Novidades t215u (06/12/2026)
+
+- **Encontros de carros:** clássicos de colecionador (anos 50–70, saia-e-blusa, cromados, rabo de peixe) na areia norte da Praia de Solara. Caminhonetes tunadas na Ponta Sul (perto do farol) e nos Glades. Cada encontro tem 20 carros e 20 figurantes que admiram, apontam e conversam em balões. Aparecem no mapa como 🚘 e 🛻.
+- **Linha Panorâmica 🚞:** metrô de passeio que dá a volta na cidade (mar e Píer da Praia, Farol, baía com o skyline e a roda-gigante, ponta norte). Tem 4 estações e 3 trens. Perto do elevador aparece o botão grande "Entrar no metrô" (embarca sozinho quando o trem chega) e "Embarcar já". O vagão tem teto alto com faixa de vidro. Dá para andar com o trem em movimento, com a câmera de frente para o avatar, e 👀 Paisagem serve para olhar para os lados.
+- **Imersão estilo festival:** aviso "Novo local descoberto" com contador, câmera de cinema no encontro e arco com bandeirolas. O estudo completo está em `docs/ESTUDO-IMERSAO-FORZA.md`.
