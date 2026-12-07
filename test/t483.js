@@ -17,7 +17,7 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
   const shot = async (name, pre) => { if (!SHOTS) return; await ev(pre || (() => 0)); await sleep(400); await page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: 'jpeg', quality: 82 }); };
 
   await page.waitForFunction('MBD.nov() && MBD.nov().loaded', { timeout: 120000 }); const { lazy, readyMs } = await ev(() => ({ lazy: performance.getEntriesByType('resource').filter(r => /src\/(rampas|metro|jetpier|avioes)\.js/.test(r.name)).map(r => Math.round(r.startTime)), readyMs: window.__G.loadMs }));
-  ck('módulos novos baixados só depois do JOGAR (import dinâmico)', lazy.length === 4 && lazy.every(t => t > readyMs), { lazy, readyMs });
+  ck('módulos novos baixados só depois do JOGAR (import dinâmico)', lazy.length === 6 && lazy.every(t => t > readyMs), { lazy, readyMs });
   const nov = await ev(() => { const N = MBD.nov(); return N ? { parts: Object.keys(N.parts), errs: N.errs } : null; });
   ck('hub t483 com 5 partes e sem erros', nov && ['rampas', 'jetpier', 'metro', 'avioes'].every(k => nov.parts.includes(k)) && !nov.errs.length, nov);
 

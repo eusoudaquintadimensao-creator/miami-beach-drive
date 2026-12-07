@@ -70,11 +70,24 @@ export class Encontros {
       else { type = r < 0.5 ? 'pickup' : r < 0.8 ? 'trilha' : 'jipe'; tune = randomTune(rng(k * 31 + Math.abs(m.cz | 0) + 7)); }
       const v = new Vehicle(type, G.scene, G.Q, color, tune); v.place(s.x, s.z, s.h); v.parked = true; v.meet = m.id;
       if (m.kind === 'classic') this.retro(v, k, lo);
-      v.root.traverse(o => { if (o.isMesh) o.castShadow = !lo && (G.Q.level === 'high'); });
       m.cars.push(v);
       const L = v.spec.len / 2 + 0.1, W2 = v.spec.w / 2 + 0.1; const alongX = Math.abs(Math.sin(s.h)) > 0.7; m.boxes.push(alongX ? addBox(s.x - L, s.z - W2, s.x + L, s.z + W2, 1.6) : addBox(s.x - W2, s.z - L, s.x + W2, s.z + L, 1.6));
     });
-    this.buildFestival(m, lo); this.buildNpcs(m);
+    this.bake(m, lo); this.buildFestival(m, lo); this.buildNpcs(m);
+  }
+  // os 20 carros viram poucas malhas (uma por material): de ~400 chamadas de desenho para ~15 (celular agradece)
+  bake(m, lo) {
+    const groups = new Map(); m.drawBefore = 0;
+    for (const v of m.cars) { v.root.updateMatrixWorld(true); v.root.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; for (let q = o; q; q = q.parent) if (!q.visible) return; const mat = o.material; if (!mat || Array.isArray(mat)) return; m.drawBefore++; let a = groups.get(mat); if (!a) groups.set(mat, a = []); a.push(o); }); }
+    m.baked = [];
+    for (const [mat, list] of groups) {
+      const wantC = !!mat.vertexColors, wantUV = !!(mat.map || mat.alphaMap); let n = 0; const geos = list.map(o => { let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (!g.attributes.normal) g.computeVertexNormals(); n += g.attributes.position.count; return g; });
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = wantC ? new Float32Array(n * 3).fill(1) : null, uv = wantUV ? new Float32Array(n * 2) : null; let k = 0;
+      for (const g of geos) { const c = g.attributes.position.count; pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3); if (col && g.attributes.color && g.attributes.color.itemSize === 3) col.set(g.attributes.color.array, k * 3); if (uv && g.attributes.uv) uv.set(g.attributes.uv.array, k * 2); k += c; g.dispose(); }
+      const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (col) bg.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (uv) bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const mesh = new THREE.Mesh(bg, mat); mesh.castShadow = !lo && this.G.Q.level === 'high'; mesh.receiveShadow = !lo; mesh.renderOrder = list[0].renderOrder || 0; m.g.add(mesh); m.baked.push(mesh); m.own.push(bg);
+    }
+    for (const v of m.cars) this.G.scene.remove(v.root);
   }
   // detalhes de época nos clássicos: teto saia-e-blusa (duas cores), friso cromado, rabo de peixe nos sedãs, para-choque cromado
   retro(v, k, lo) {
@@ -89,7 +102,7 @@ export class Encontros {
     const g = m.g; const ax = m.axis === 'z'; const a0 = m.from - 6, a1 = m.from + 9 * m.step + 6; const mid = (m.rowA + m.rowB) / 2;
     const P = (a, r) => ax ? [r, a] : [a, r];
     // arco de entrada com o nome do encontro (placa iluminada) + bandeirolas coloridas ao longo do corredor
-    const tex = canvasTex(1024, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#1a0f2e'); gr.addColorStop(1, '#2e1238'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = m.col; c.lineWidth = 10; c.strokeRect(8, 8, w - 16, h - 16); c.fillStyle = '#fff'; c.font = '800 84px sans-serif'; c.textAlign = 'center'; c.fillText(m.icon + ' ' + m.name.toUpperCase(), w / 2, 118); c.fillStyle = m.col; c.font = '600 46px sans-serif'; c.fillText(m.sub, w / 2, 196); });
+    const tex = canvasTex(1024, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#1a0f2e'); gr.addColorStop(1, '#2e1238'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = m.col; c.lineWidth = 10; c.strokeRect(8, 8, w - 16, h - 16); c.fillStyle = '#fff'; c.textAlign = 'center'; const t1 = m.name.toUpperCase(); let f1 = 84; c.font = `800 ${f1}px sans-serif`; while (c.measureText(t1).width > w - 60 && f1 > 30) { f1 -= 2; c.font = `800 ${f1}px sans-serif`; } c.fillText(t1, w / 2, 118); c.fillStyle = m.col; let f2 = 46; c.font = `600 ${f2}px sans-serif`; while (c.measureText(m.sub).width > w - 60 && f2 > 20) { f2 -= 2; c.font = `600 ${f2}px sans-serif`; } c.fillText(m.sub, w / 2, 196); });
     const sm = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }); m.own.push(tex, sm);
     const span = Math.abs(m.rowB - m.rowA) - 6; const [ex, ez] = P(a0 - 2, mid); const gy = surfaceY(ex, ez);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(span * 0.8, span * 0.2), sm); sign.position.set(ex, gy + 6.2, ez); sign.rotation.y = ax ? 0 : Math.PI / 2; g.add(sign); m.own.push(sign.geometry);
@@ -206,12 +219,12 @@ export class Encontros {
     for (const m of this.meets) {
       const d = Math.hypot(cx - m.cx, cz - m.cz), dp = Math.hypot(pl.x - m.cx, pl.z - m.cz);
       if (!m.built) { if (d < 360) this.build(m); else continue; } else if (d > 520 && !(this.cine && this.cine.m === m)) { this.drop(m); continue; }
-      m.g.visible = d < 480; for (const v of m.cars) v.root.visible = d < 420;
+      m.g.visible = d < 480; if (m.baked) { const on = d < 300; if (m._bon !== on) { m._bon = on; for (const b of m.baked) b.visible = on; } }
       if (dp < 70) this.discover(m);
       if (d < 130) { this.step(m, dt, t); this.pose(m, t); }
       if (dp < 40) any = m;
     }
     if (any) this.talk(any, dt, camera); else if (this.bub.some(b => !b.hidden)) for (const b of this.bub) b.hidden = true;
   }
-  info() { return this.meets.map(m => ({ id: m.id, built: m.built, cars: m.cars ? m.cars.length : 0, npcs: m.npcs ? m.npcs.length : 0 })); }
+  info() { return this.meets.map(m => ({ id: m.id, built: m.built, cars: m.cars ? m.cars.length : 0, npcs: m.npcs ? m.npcs.length : 0, draws: m.baked ? m.baked.length : 0, drawsBefore: m.drawBefore || 0 })); }
 }
