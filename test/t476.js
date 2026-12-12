@@ -48,14 +48,14 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
     const rect = card && !card.hidden ? card.getBoundingClientRect() : null; const cardTxt = card && !card.hidden ? card.innerText : null;
     // não pode cobrir os botões do topo nem o minimapa
     const bad = []; if (rect) for (const sel of ['#topbar', '.topbar', '#minimap', '#mm']) { const el = document.querySelector(sel); if (!el || el.offsetParent === null) continue; const r = el.getBoundingClientRect(); if (r.width && rect.left < r.right - 2 && rect.right > r.left + 2 && rect.top < r.bottom - 2 && rect.bottom > r.top + 2) bad.push(sel); }
-    const m0 = MBD.state.money; G.addMoney(50); const m1 = MBD.state.money; E.order(s); MBD.sim(3, 1 / 30); const m2 = MBD.state.money; const price = s.menu[0][1];
+    const W = G.moedas; /* t490: cardápio em moedas */ const m0 = W ? W.count : MBD.state.money; if (W) W.st.c = Math.max(W.st.c, 60); else G.addMoney(50); const m1 = W ? W.count : MBD.state.money; E.order(s); MBD.sim(3, 1 / 30); const m2 = W ? W.count : MBD.state.money; const price = s.menu[0][1];
     E.exit(s); MBD.sim(10, 1 / 30); const outside = p.x > 289; const here2 = E.here;
     MBD.teleport(0, -500, 0); MBD.sim(20, 1 / 30); const dropped = !s.built;
     return { built, near, cardIn, here, inside, npcs, staff, sit, cardTxt, rect: rect && [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height), innerWidth, innerHeight], bad, paid: m1 - m2, price, outside, here2: !!here2, dropped, m0 };
   });
   ck('orla: chegando perto, interior é montado', en.built, en);
   ck('orla: na porta aparece o card com “Entrar”', !!en.near && /Entrar/.test(en.cardIn || ''), { near: en.near, card: en.cardIn });
-  ck('orla: entrar põe o jogador dentro e mostra Pedir/Sair', en.here === 'lanche' && en.inside && /Sair/.test(en.cardTxt || '') && /\$/.test(en.cardTxt || ''), { here: en.here, card: en.cardTxt });
+  ck('orla: entrar põe o jogador dentro e mostra Pedir/Sair', en.here === 'lanche' && en.inside && /Sair/.test(en.cardTxt || '') && /[\$🪙]/u.test(en.cardTxt || ''), { here: en.here, card: en.cardTxt });
   ck('orla: NPCs — 2 atendentes atrás do balcão, clientes sentados', en.staff === 2 && en.sit >= 3 && en.npcs >= 6, { npcs: en.npcs, staff: en.staff, sit: en.sit });
   ck('orla: pedir cobra o preço do cardápio', en.paid === en.price, { paid: en.paid, price: en.price });
   ck('orla: card no alto, sem cobrir topo/minimapa e dentro da tela', en.rect && en.rect[1] < en.rect[5] * 0.35 && en.rect[0] >= 0 && en.rect[0] + en.rect[2] <= en.rect[4] && en.bad.length === 0, { rect: en.rect, bad: en.bad });
