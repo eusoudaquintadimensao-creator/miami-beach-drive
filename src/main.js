@@ -739,7 +739,7 @@ function updatePlayer(dt) {
   G.engine = null; G.skid = 0;
   // física a pé: aceleração e inércia, giro suave, degraus, rampas, pulo com gravidade e sem atravessar paredes
   if (G.talk.cur || G.mirrorLock) { mx = my = 0; mag = 0; }
-  const run = fromStick ? mag > 0.85 : keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const run = (fromStick ? mag > 0.85 : keys.has('ShiftLeft') || keys.has('ShiftRight')) && !G.tired; // t489: sem energia não corre
   const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw), rx = -fz, rz = fx;
   let dx = fx * my + rx * mx, dz = fz * my + rz * mx; const dl = Math.hypot(dx, dz);
   // t412: entrar no mar andando — água rasa freia (até a cintura), funda = nadar (cabeça para fora)

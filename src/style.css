@@ -1109,3 +1109,15 @@ body.eyeRow #solaraHi,body.eyeRow .solNote{top:var(--eyeB,60px)!important}
 #panoPanel .ppI i{width:38px;height:38px;border-radius:10px;flex:none}#panoPanel .ppI div{flex:1;min-width:0}#panoPanel .ppI small{display:block;color:#cfd8e6;font-weight:500;font-size:11px}#panoPanel .ppI button{flex:none;min-width:92px}
 #panoCard button.big2{flex:1.6;background:linear-gradient(90deg,#ff5a7a,#ff8a3c);color:#fff}
 #panoCard .pcB{flex-wrap:wrap}
+
+/* t489: moedas + energia + cartão da barbearia/quiz */
+#vida489Hud{position:absolute;right:calc(var(--sar,0px) + 10px);top:calc(var(--sat,0px) + 112px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;z-index:5}
+#vida489Hud .vc{background:rgba(0,0,0,.45);color:#ffd84d;font-weight:800;font-size:14px;padding:3px 9px;border-radius:12px;text-shadow:0 1px 2px #000}
+#vida489Hud .ve{width:92px;height:8px;background:rgba(0,0,0,.45);border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.6)}
+#vida489Hud .ve i{display:block;height:100%;width:100%;background:#4dffa0}
+#vida489Card{position:absolute;left:50%;top:calc(var(--sat,0px) + 64px);transform:translateX(-50%);pointer-events:auto;background:rgba(20,24,28,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.92);border-radius:14px;padding:8px 12px;color:#fff;text-align:center;font-size:14px;z-index:7;max-width:min(94vw,520px)}
+#vida489Card[hidden]{display:none}
+#vida489Card .stAsk{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+#vida489Card button{border:2px solid rgba(255,255,255,.7);background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:6px 10px;font-size:13px}
+#vida489Card button.hot{background:#ffd84d;color:#222}
+#vida489Card .vsub{opacity:.9;font-size:13px;margin-top:3px}

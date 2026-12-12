@@ -17,7 +17,7 @@ export const METRO = {
   kioskA: [36, 224], kioskB: [-274, 224], legsA: [-14, 4], legsB: [-4, 14], dwell: 14, vmax: 16, acc: 1.0,
   boats: [{ col: 0xffffff, acc: 0x1d5f8a, ph: 0 }, { col: 0xffe8c2, acc: 0xd8442b, ph: 0.5 }], boatC: [-130, 215], boatR: [62, 110],
 };
-const M = METRO, LEN = 35, HL = LEN / 2, NOSE = 4.6, W = 3.2, FLOOR = M.yB + 0.5, DOORS = [-11, 0, 11];
+const M = METRO, LEN = 44, HL = LEN / 2, NOSE = 4.6, W = 3.2, FLOOR = M.yB + 0.5, DOORS = [-14.5, 0, 14.5]; // t489: trem mais comprido (44 m + narizes)
 const D = Math.abs(M.xA - M.xB);
 // perfil de viagem (acelera, cruza, freia): distância percorrida em função do tempo
 const TA = M.vmax / M.acc, DA = 0.5 * M.acc * TA * TA, TC = Math.max(0, (D - 2 * DA) / M.vmax), TRIP = 2 * TA + TC, CYCLE = 2 * (M.dwell + TRIP);
@@ -38,7 +38,7 @@ const bx = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(
 
 export class Metro {
   constructor(G) {
-    this.G = G; this.built = false; this.ride = null; this.wait = null; this.trips = 0; this.boards = 0; this.passUnder = 0;
+    this.G = G; this.LEN = LEN; this.built = false; this.ride = null; this.wait = null; this.trips = 0; this.boards = 0; this.passUnder = 0;
     // colunas: em terra barram todo mundo; na água só os barcos (o vão entre elas fica livre)
     this.cols = []; for (let x = 20; x > -256; x -= 34.5) this.cols.push(x);
     for (const x of this.cols) { const land = surfaceY(x, M.z) > -0.45; addBox(x - 0.9, M.z - 0.9, x + 0.9, M.z + 0.9, M.yB, !land); }
@@ -60,7 +60,7 @@ export class Metro {
     const bm = new THREE.Mesh(merged(beam), beamM); bm.castShadow = !lo; bm.receiveShadow = true; g.add(bm); g.add(new THREE.Mesh(merged(led), ledM));
     // estações: plataformas dos dois lados, cobertura curva branca, vidro, faixas de LED, torre do elevador e quiosque no chão
     for (const [sx, k, nm, legs] of [[M.xA, M.kioskA, M.nameA, M.legsA], [M.xB, M.kioskB, M.nameB, M.legsB]]) {
-      const SL = 46, list = [], gl = [], lg = []; for (const s of [-1, 1]) { list.push(bx(SL, 0.4, 3.2, sx, FLOOR - 0.2, M.z + s * 3.35)); gl.push(bx(SL, 2.4, 0.04, sx, FLOOR + 1.2, M.z + s * 4.95)); lg.push(bx(SL, 0.05, 0.05, sx, FLOOR + 0.02, M.z + s * 1.78)); }
+      const SL = LEN + 16, list = [], gl = [], lg = []; for (const s of [-1, 1]) { list.push(bx(SL, 0.4, 3.2, sx, FLOOR - 0.2, M.z + s * 3.35)); gl.push(bx(SL, 2.4, 0.04, sx, FLOOR + 1.2, M.z + s * 4.95)); lg.push(bx(SL, 0.05, 0.05, sx, FLOOR + 0.02, M.z + s * 1.78)); }
       const roof = new THREE.CylinderGeometry(5.6, 5.6, SL + 2, 28, 1, true, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.55, 1).translate(sx, FLOOR + 4.2, M.z); list.push(roof);
       lg.push(bx(SL + 2, 0.08, 0.08, sx, FLOOR + 4.2, M.z + 5.55), bx(SL + 2, 0.08, 0.08, sx, FLOOR + 4.2, M.z - 5.55));
       for (const px of legs.map(o => sx + o)) { const gy = Math.max(WATER_Y - 3, surfaceY(px, M.z + 3.4)); for (const s of [-1, 1]) list.push(new THREE.CylinderGeometry(0.35, 0.5, FLOOR - gy, 10).translate(px, (FLOOR + gy) / 2, M.z + s * 3.4)); }
@@ -69,6 +69,10 @@ export class Metro {
       gl.push(bx(2.6, FLOOR + 3 - ky, 2.6, k[0], (FLOOR + 3 + ky) / 2, k[1] + 3)); lg.push(bx(0.06, FLOOR + 3.3 - ky, 0.06, k[0] - 1.42, (FLOOR + 3.3 + ky) / 2, k[1] + 1.58));
       const st = new THREE.Mesh(merged(list), white); st.castShadow = !lo; st.receiveShadow = true; g.add(st); g.add(new THREE.Mesh(merged(gl), glassM), new THREE.Mesh(merged(lg), ledM));
       addBox(k[0] - 1.4, k[1] + 1.6, k[0] + 1.4, k[1] + 4.4, FLOOR); // torre do elevador é sólida
+      { // t489: marcador bem visível do embarque (anel no chão + facho de luz); ficar dentro dele já chama o metrô
+        const mm = new THREE.MeshBasicMaterial({ color: M.led, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.7, 40).rotateX(-Math.PI / 2), mm); ring.position.set(k[0], ky + 0.06, k[1] - 1.2); g.add(ring);
+        const beamG = new THREE.CylinderGeometry(0.35, 0.35, 14, 12, 1, true); const bm2 = new THREE.MeshBasicMaterial({ color: M.led, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }); const be = new THREE.Mesh(beamG, bm2); be.position.set(k[0], ky + 7, k[1] - 1.2); g.add(be); (this.marks || (this.marks = [])).push(ring); }
       const sign = canvasTex(512, 128, (c, w, h) => { c.fillStyle = '#0d1b24'; c.fillRect(0, 0, w, h); c.fillStyle = '#7fe9ff'; c.fillRect(0, h - 8, w, 8); c.fillStyle = '#fff'; c.font = '800 44px sans-serif'; c.textAlign = 'center'; c.fillText(M.icon + ' ' + nm, w / 2, 56); c.font = '500 26px sans-serif'; c.fillStyle = '#bfefff'; c.fillText(M.line, w / 2, 100); });
       const sm = new THREE.MeshBasicMaterial({ map: sign, toneMapped: false }); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), sm); p.position.set(k[0], ky + 3.1, k[1] + 3 + s * 1.5); if (s < 0) p.rotation.y = Math.PI; g.add(p); }
       const big = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sm); big.position.set(sx, FLOOR + 3.6, M.z + 5.0); g.add(big); const big2 = big.clone(); big2.rotation.y = Math.PI; big2.position.z = M.z - 5.0; g.add(big2);
@@ -167,8 +171,8 @@ export class Metro {
   cam(camera, dt) { // câmera dentro do vagão: atrás do jogador, sem sair pelas paredes
     const r = this.ride; if (!r) return false; const G = this.G, p = G.player, tr = trainAt(G.t);
     const yaw = G.camYaw; let lx = r.sit != null ? this.seats[r.sit].x : r.lx, lz = r.sit != null ? this.seats[r.sit].z * 0.2 : r.lz;
-    let cx = lx - Math.sin(yaw) * 3.2, cz = lz - Math.cos(yaw) * 3.2; cx = Math.max(-HL + 0.8, Math.min(HL - 0.8, cx)); cz = Math.max(-1.3, Math.min(1.3, cz));
-    camera.position.set(tr.x + cx, FLOOR + 2.05, M.z + cz); camera.lookAt(p.x, FLOOR + 1.3, p.z); return true;
+    let cx = lx - Math.sin(yaw) * 3.7, cz = lz - Math.cos(yaw) * 3.7; // t489: câmera mais alta e um pouco mais longe = avatar inteiro à vista cx = Math.max(-HL + 0.8, Math.min(HL - 0.8, cx)); cz = Math.max(-1.3, Math.min(1.3, cz));
+    camera.position.set(tr.x + cx, FLOOR + 2.42, M.z + cz); camera.lookAt(p.x, FLOOR + 1.05, p.z); return true;
   }
   act() {
     const G = this.G, p = G.player; if (!p) return false; const r = this.ride;
@@ -193,6 +197,8 @@ export class Metro {
     const dir = Math.sign(tr.v || (tr.to === 'A' ? 1 : -1)); for (const l of this.lamps) l.material = (l.userData.s === dir) ? this.headM : this.tailM;
     if (this.boats) for (const b of this.boats) { const q = this.boatPos(b, t); b.g.position.set(q.x, WATER_Y + 0.1 + Math.sin(t * 1.3 + b.ph * 9) * 0.06, q.z); b.g.rotation.y = q.h - Math.PI / 2; b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.03; }
     // embarque automático de quem está esperando no elevador
+    if (!this.ride && !this.wait && G.started) { const k0 = this.nearKiosk(); if (k0 && !this._autoK) { this.wait = k0; this._autoK = k0; } if (!k0) this._autoK = null; } // t489: chegou no marcador = já fica esperando o metrô
+    if (this.marks) for (const m of this.marks) m.material.opacity = 0.4 + Math.sin(t * 3) * 0.2;
     if (this.wait && !this.ride) { const k = this.nearKiosk(); if (k !== this.wait) this.wait = null; else if (tr.at === k) this.board(k); }
     // passou por baixo do viaduto de barco / jet ski?
     const pv = p.vehicle; if (pv && pv.spec.boat) { const s = Math.sign(pv.z - M.z); if (this._ps && s !== this._ps && pv.x < M.xA - 20 && pv.x > M.xB + 20) { this.passUnder++; G.ui && G.ui.toast('🌉 Passou por baixo do viaduto do metrô!', 1400); } this._ps = s; } else this._ps = 0;
