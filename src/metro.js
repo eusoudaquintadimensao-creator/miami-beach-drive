@@ -55,6 +55,7 @@ const legT = (d) => d <= 2 * DA ? 2 * Math.sqrt(d / M.acc) : 2 * TA + (d - 2 * D
 function legS(d, u) { if (d <= 2 * DA) { const th = Math.sqrt(d / M.acc); return u < th ? 0.5 * M.acc * u * u : d - 0.5 * M.acc * (2 * th - u) ** 2; } const TC = (d - 2 * DA) / M.vmax; if (u < TA) return 0.5 * M.acc * u * u; if (u < TA + TC) return DA + M.vmax * (u - TA); const w = Math.min(TA, u - TA - TC); return DA + M.vmax * TC + M.vmax * w - 0.5 * M.acc * w * w; }
 const LEGS = ST.map((s, i) => ({ from: i, to: (i + 1) % ST.length, d: LEGD[i], T: legT(LEGD[i]) }));
 const CYCLE = LEGS.reduce((a, l) => a + M.dwell + l.T, 0);
+const NSETS = Math.max(3, Math.ceil(CYCLE / 170)), SPACE = CYCLE / NSETS; // t497: vários trens na linha, igualmente espaçados (≤ ~3 min)
 let T_OFF = 0;
 // estado do trem no tempo t: s no trilho, posição/rumo, velocidade, parado em qual estação (id 'A'..'D'), próxima e tempo
 export function trainAt(t) {
@@ -64,7 +65,7 @@ export function trainAt(t) {
   if (!o) o = { s: ST[0].s, v: 0, at: ST[0].id, ai: 0, left: 0, to: ST[1].id, ni: 1 };
   const q = poseAt(o.s); o.x = q.x; o.z = q.z; o.h = q.h; return o;
 }
-export const METRO_TIMES = { CYCLE, LEN: PATH.len, STATIONS: ST.map(s => s.id) };
+export const METRO_TIMES = { CYCLE, NSETS, SPACE, LEN: PATH.len, STATIONS: ST.map(s => s.id) };
 export const METRO_GEOM = { PATH, ST, FLOOR, W, LEN };
 const stById = (id) => ST.find(s => s.id === id);
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0x6b3e26], HAIR = [0x1a1110, 0x3b2314, 0x6a4e2a, 0xd8b26e, 0x111111], CLOTH = [0xf8f6f0, 0x23395b, 0x0e6b5c, 0xe9dcc0, 0x3a3f46, 0x8ecae6, 0xff7f6e, 0xf7a8c4, 0xffd166];
@@ -205,7 +206,8 @@ export class Metro {
   // ---------------------------------------------------------------- embarque / viagem
   nearKiosk() { const p = this.G.player; if (!p || p.vehicle) return null; let best = null, bd = 8; for (const st of ST) { const d = Math.min(Math.hypot(p.x - st.kiosk[0], p.z - st.kiosk[1]), st.ring ? Math.hypot(p.x - st.ring[0], p.z - st.ring[1]) + 1 : 1e9); if (d < bd) { bd = d; best = st.id; } } return best; } // área de embarque grande: torre ou anel
   // chama o trem: se ele ainda vai demorar, o relógio da linha é adiantado para ele encostar em ~3 s (ninguém está a bordo)
-  call(id) { if (this.ride) return 0; const tr = trainAt(this.G.t); if (tr.at === id && tr.left > 2) return 0; let e = 0; while (e < CYCLE && trainAt(this.G.t + e).at !== id) e += 0.5; if (e > M.callT) T_OFF += e - M.callT; this.calls++; return Math.min(e, M.callT); }
+  call(id) { if (this.ride) return 0; const tr = trainAt(this.G.t); if (tr.at === id && tr.left > 2) return 0; let e = 0, bk = 0; found: for (; e < SPACE + M.dwell + 1; e += 0.5) for (let k = 0; k < NSETS; k++) if (trainAt(this.G.t + e + k * SPACE).at === id) { bk = k; break found; } // t497: o trem mais perto vem (troca de papel com o principal)
+    if (bk) T_OFF += bk * SPACE; if (e > M.callT) T_OFF += e - M.callT; this.calls++; this.lastCall = { id, eta: Math.min(e, M.callT), k: bk }; return Math.min(e, M.callT); }
   board(at) { const G = this.G; if (!this.built) this.build(); this.buildInner(); const tr = trainAt(G.t); const d = DOORS[1]; this.ride = { lx: d, lz: 0, sit: null, from: at, h0: tr.h }; this.wait = null; this.boards++; G.camYaw = tr.h; /* olhando ao longo do vagão: câmera atrás da personagem, longe do rosto */ this.ride.h0 = tr.h; if (G.ui) G.ui.toast(M.icon + ' Bem-vindo(a) ao ' + M.line + '! A linha dá a volta na cidade. Ande pelo trem, sente perto da janela e desça em qualquer estação.', 3400); if (G.audio && G.audio.chime) G.audio.chime('coin'); this.syncPlayer(0); }
   leave() { const G = this.G, tr = trainAt(G.t); const st = stById(tr.at) || ST[0]; this.ride = null; if (G.hero) G.hero.g.rotation.x = 0; const k = st.ring || st.kiosk; G.teleport ? G.teleport(k[0], k[1], Math.PI) : Object.assign(G.player, { x: k[0], z: k[1] }); this.trips++; if (G.ui) G.ui.toast(M.icon + ' ' + st.name + ' · desceu pelo elevador. Boa visita!', 2400); }
   syncPlayer(dt) { const G = this.G, p = G.player, r = this.ride, tr = trainAt(G.t); const [x, z] = this.toWorld(tr, r.lx, r.lz); p.x = x; p.z = z; p.y = FLOOR; p.vx = p.vz = p.vy = 0; this._exp = [p.x, p.z]; }
@@ -263,6 +265,8 @@ export class Metro {
     if (!this.built) { if (G.started && cx > -900 && cx < 500 && cz > -300 && cz < 1100) this.build(); else return; }
     this.g.visible = cx > -1500 && cx < 1100 && cz > -900 && cz < 1700; const tr = trainAt(G.t);
     this.train.position.set(tr.x, FLOOR, tr.z); this.train.rotation.y = tr.h - Math.PI / 2;
+    if (!this.ghosts) { this.ghosts = []; const inn = this.inner && this.inner.parent === this.train ? this.inner : null; if (inn) this.train.remove(inn); for (let k = 1; k < NSETS; k++) { const gh = this.train.clone(true); gh.traverse(o => { if (o.isLight) o.visible = false; }); gh.name = 'metroGhost' + k; this.g.add(gh); this.ghosts.push(gh); } if (inn) this.train.add(inn); }
+    for (let k = 1; k < NSETS; k++) { const gh = this.ghosts[k - 1], q = trainAt(G.t + k * SPACE), d = Math.hypot(cx - q.x, cz - q.z); gh.visible = d < 1300; if (gh.visible) { gh.position.set(q.x, FLOOR, q.z); gh.rotation.y = q.h - Math.PI / 2; } } // t497: outros trens circulando (geometria compartilhada; longe = escondido)
     const dT = Math.hypot(cx - tr.x, cz - tr.z); const near = this.ride || dT < 140; if (near) this.buildInner(); else if (this.innerBuilt && dT > 220) this.dropInner();
     const at = stById(tr.at), nx = stById(tr.to);
     if (this.innerBuilt) { this.inner.visible = !!this.ride || dT < 160; if (this.inner.visible && dT < 60) this.poseNpcs(t); this.drawDest(at ? at.name + ' · portas abertas' : '→ ' + nx.name); }
@@ -278,7 +282,7 @@ export class Metro {
     // cartão (perto do elevador ou dentro do trem) — só texto do próprio jogo (nomes fixos do tema), sem dados de fora
     const k = this.nearKiosk(); let html = null; const sfx = G.touch ? '' : ' (E)';
     if (this.ride) { const r = this.ride; const head = at ? at.name + ' · portas abertas' : 'Próxima: ' + nx.name + ' · ' + Math.ceil(tr.eta) + ' s'; html = M.icon + ' <b>' + head + '</b><div class="stAsk"><button>' + (r.sit != null ? '🧍 Levantar' : at ? '🚪 Descer' : '🪑 Sentar / porta') + sfx + '</button></div>'; }
-    else if (k) { const st = stById(k); html = M.icon + ' <b>' + st.name + '</b> · ' + (tr.at === k ? 'metrô na plataforma' : this.wait ? 'o metrô está chegando…' : 'elevador para a plataforma') + '<div class="stAsk"><button>⬆️ ' + (tr.at === k ? 'Embarcar' : 'Chamar / esperar') + sfx + '</button></div>'; }
+    else if (k) { const st = stById(k); html = M.icon + ' <b>' + st.name + '</b> · ' + (tr.at === k ? 'metrô na plataforma' : this.wait ? 'o metrô está chegando…' : 'elevador para a plataforma') + '<div class="stAsk"><button>⬆️ ' + (tr.at === k ? 'Embarcar' : '🚆 Chamar trem (chega em ~' + M.callT + ' s)') + sfx + '</button></div>'; }
     if (!!html === this.card.hidden) this.card.hidden = !html; if (html && this.card._h !== html) { this.card._h = html; this.card.innerHTML = html; }
   }
 }
