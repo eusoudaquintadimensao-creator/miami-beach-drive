@@ -82,11 +82,12 @@ export class Solara3D {
     const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
     const br = Math.sin(t * 1.6) * 0.5 + 0.5, sway = Math.sin(t * 0.37);
     // braços relaxados (o arquivo está em pose A), cotovelo levemente dobrado, respiração
-    this.rotModel('LeftArm', Z, -0.56 + br * 0.015); this.rotModel('RightArm', Z, 0.56 - br * 0.015);
+    this.rotModel('LeftArm', Z, -0.6 + br * 0.015); this.rotModel('RightArm', Z, 0.6 - br * 0.015);
     this.rotModel('LeftForeArm', X, -0.12); this.rotModel('RightForeArm', X, -0.12);
     this.rotModel('Spine1', X, -0.012 * br); this.rotModel('Spine2', X, -0.018 * br);
-    this.rotModel('Hips', Z, 0.018 * sway); this.rotModel('Spine', Z, -0.014 * sway);
-    this.rotModel('LeftUpLeg', Z, -0.012 * sway); this.rotModel('RightUpLeg', Z, -0.012 * sway);
+    // t491: postura feminina suave (peso numa perna, ombros relaxados, cabeça levemente inclinada)
+    this.rotModel('Hips', Z, 0.035 + 0.018 * sway); this.rotModel('Spine', Z, -0.022 - 0.014 * sway); this.rotModel('Spine2', Z, -0.012);
+    this.rotModel('LeftUpLeg', Z, -0.035 - 0.012 * sway); this.rotModel('RightUpLeg', Z, -0.02 - 0.012 * sway); this.rotModel('RightLeg', X, 0.08); this.rotModel('RightUpLeg', X, -0.04);
     // aceno (saudação): ergue o antebraço direito e balança a mão
     if (this.wave > 0) {
       const w = Math.min(1, Math.min(this.wave, 2.6 - this.wave + 0.0001) / 0.35);
@@ -95,7 +96,7 @@ export class Solara3D {
     }
     // olhar: cabeça/pescoço viram para o jogador (limitado), suave
     const ly = THREE.MathUtils.clamp(look, -0.9, 0.9);
-    this.rotModel('Neck', Y, ly * 0.4); this.rotModel('Head', Y, ly * 0.5); this.rotModel('Head', X, 0.04 + 0.02 * Math.sin(t * 0.5));
+    this.rotModel('Neck', Y, ly * 0.4); this.rotModel('Head', Y, ly * 0.5); this.rotModel('Head', X, 0.04 + 0.02 * Math.sin(t * 0.5)); this.rotModel('Head', Z, 0.05);
   }
   ui() {
     const c = document.createElement('div'); c.id = 'solCard'; c.hidden = true; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Solara');

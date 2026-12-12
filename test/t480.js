@@ -16,10 +16,12 @@ const [,, W = 1280, H = 720, out = 'd', shots = ''] = process.argv; const sleep 
   const pre = await page.evaluate(() => ({ has: !!__G.sol3d, info: __G.sol3d && __G.sol3d.info() }));
   ck('existe a Solara 3D e o modelo NÃO foi baixado antes do jogo ficar pronto', pre.has && !reqs.includes('solara.mo.glb') && (pre.info.state === 'idle' || pre.info.state === 'loading'), { pre, reqs });
   await page.evaluate(() => { MBD.home().data.intro = true; }); await page.click('#play'); await sleep(1500);
+  // t491: com a máquina carregada o relógio do jogo anda devagar; avança a simulação para passar a espera antes do download
+  await page.evaluate(() => { for (let k = 0; k < 12 && __G.sol3d.state === 'idle'; k++) MBD.sim(30, 1 / 30); });
   const ev = (f, ...a) => page.evaluate(f, ...a);
   await page.waitForFunction('__G.sol3d && (__G.sol3d.state === "ready" || __G.sol3d.state === "failed")', { timeout: 180000, polling: 500 }).catch(() => {});
   const near = await ev(() => { const G = __G, s = G.sol3d; const i = s.info(); MBD.teleport(i.x, i.z - 9, 0); MBD.sim(20, 1 / 30); return { i: s.info() }; });
-  ck('modelo carregou (GLB meshopt) com ~10 mil triângulos e esqueleto humanoide', near.i.state === 'ready' && near.i.tris > 8000 && near.i.tris < 14000 && near.i.bones >= 50, near.i);
+  ck('modelo carregou (GLB meshopt) com ~30 mil triângulos (t491, versão feminina HD) e esqueleto humanoide', near.i.state === 'ready' && near.i.tris > 25000 && near.i.tris < 45000 && near.i.bones >= 50, near.i);
   ck('perto (9 m): mostra o modelo 3D, esconde o impostor', near.i.full && !near.i.sprite, near.i);
   const pose = await ev(() => { const s = __G.sol3d, B = s.B; const v = new (__G.camera.position.constructor)();
     const p = n => { B[n].getWorldPosition(v); return [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]; };
