@@ -52,9 +52,13 @@ const UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, 
   await scene('a-pe', () => { MBD.sim(20, 1 / 30); });
   // 2) mensagens
   await scene('mensagens', () => { const G = window.__G; G.ui.toast('🌴 Bem-vindo(a) à orla! Toque no balcão para comprar e ganhar energia.', 9000); G.ui.toast('🪙 +5 moedas', 9000); G.ui.big('MISSÃO!'); clearTimeout(G.ui._bt); G.ui.prompt('<kbd>E</kbd> Entrar na loja da orla'); }, 500);
-  await ev(() => { const G = window.__G; G.ui.prompt(''); document.getElementById('big').classList.remove('on'); document.getElementById('toast').innerHTML = ''; });
+  const clutter = () => ev(() => { const vis = (e) => { if (!e) return false; const cs = getComputedStyle(e); const r = e.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05 && r.width > 4 && r.height > 4; };
+    const toasts = [...document.querySelectorAll('#toast > div')].filter(vis).length, big = document.getElementById('big').classList.contains('on'), notes = [...document.querySelectorAll('.solNote')].filter(vis).length; return { toasts, big, notes, banners: (big ? 1 : 0) + notes }; });
+  if (mobile && +W > +H) { await ev(() => { window.__G.ui.big('MISSÃO!'); clearTimeout(window.__G.ui._bt); window.__G.ui.toast('🪙 +5 moedas', 9000); }); await sleep(600); const cl = await clutter(); ck('paisagem: no máximo 1 aviso grande + 1 mensagem por vez (o resto em fila)', cl.toasts <= 1 && cl.banners <= 1, cl); }
+  await ev(() => { const G = window.__G; G.ui.prompt(''); document.getElementById('big').classList.remove('on'); document.getElementById('toast').innerHTML = ''; if (G.hud492) G.hud492.q.length = 0; });
   // 3) celular aberto
   await scene('celular', () => { window.__G.ui.openPhone(); });
+  if (mobile && +W > +H) { const po = await ev(() => { const ph = document.querySelector('#phone .ph'); const r = ph && ph.getBoundingClientRect(); const ns = [...document.querySelectorAll('.solNote')].map(n => n.getBoundingClientRect()).filter(q => q.width > 4); return { ov: ns.some(q => r && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top), n: ns.length }; }); ck('paisagem: recado da Solara não fica em cima do celular encostado', !po.ov, po); }
   await ev(() => window.__G.ui.closePhone()); await sleep(300);
   // 4) no metrô (e com mensagem)
   const hasMetro = await ev(() => !!(MBD.nov().get('metro')));

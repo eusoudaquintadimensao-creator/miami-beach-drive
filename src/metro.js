@@ -1,36 +1,72 @@
 // t483: Metrô Solara — monotrilho futurista branco (nariz aerodinâmico, corpo liso e curvo, janelas panorâmicas,
 // faixas de LED) num viaduto ALTO sobre a baía (≈19 m de vão livre: barcos e jet skis passam por baixo), ligando a
-// ilha da praia ao centro do outro lado. Vai e volta sozinho o tempo todo (horário calculado pelo relógio do jogo).
+// ilha da praia ao centro do outro lado. t494: agora dá a VOLTA pela cidade (4 estações, atravessa a baía duas vezes).
 // Embarque pelo elevador da estação (E / botão), ande dentro do trem (2 carros articulados, corredor e lugares virados
 // para as janelas), sente para ver a cidade passando e desça na outra estação. Interior e passageiros só existem
 // perto do trem. Duas lanchas passam por baixo do viaduto.
 import * as THREE from 'three';
-import { addBox, HOOKS, surfaceY, WATER_Y } from './world.js';
+import { addBox, HOOKS, surfaceY, WATER_Y, isRoad, BOXES } from './world.js';
 import { canvasTex } from './util.js';
 import { partGeos, poseFor, bodyMat } from './people.js';
 
 // ---- tema (o Neon Distrito troca só este bloco)
 export const METRO = {
-  z: 215, xA: 42, xB: -280, yB: 21, // estações (centro do trem parado) e topo da viga
+  yB: 21, // topo da viga (vão livre ~18 m sobre a água: barcos e jet skis passam por baixo)
   nameA: 'Estação Ilha', nameB: 'Estação Centro', line: 'Metrô Solara · Linha Branca', icon: '🚝',
   body: 0xf7f8fa, glass: 0x10202c, led: 0x7fe9ff, ledDoor: 0x7dffb0, ledWarn: 0xffb35c, beam: 0xf1f2f4, seat: 0x2ab3b8, accent: 0x2ab3b8,
-  kioskA: [36, 224], kioskB: [-274, 224], legsA: [-14, 4], legsB: [-4, 14], dwell: 14, vmax: 16, acc: 1.0,
+  // t494: VOLTA FECHADA pela cidade (sentido do trem): sobe a orla oeste da ilha, atravessa a baía (o trecho antigo), desce pelo
+  // Centro, volta pelo sul atravessando a baía de novo. [x, z, raio da curva]
+  way: [[40, 215, 60], [-390, 215, 55], [-390, 620, 70], [40, 620, 70]],
+  stations: [
+    { id: 'A', name: 'Estação Ilha', tag: 'orla oeste da ilha', at: [40, 400], kiosk: [53, 400] },
+    { id: 'B', name: 'Estação Centro', tag: 'travessia da baía', at: [-280, 215], kiosk: [-274, 228] },
+    { id: 'C', name: 'Estação Centro Sul', tag: 'ruas do Centro', at: [-390, 420], kiosk: [-377, 420] },
+    { id: 'D', name: 'Estação Baía Sul', tag: 'segunda travessia da baía', at: [-330, 620], kiosk: [-330, 633] },
+  ],
+  dwell: 14, vmax: 16, acc: 1.0, callT: 3,
   boats: [{ col: 0xffffff, acc: 0x1d5f8a, ph: 0 }, { col: 0xffe8c2, acc: 0xd8442b, ph: 0.5 }], boatC: [-130, 215], boatR: [62, 110],
 };
-const M = METRO, LEN = 44, HL = LEN / 2, NOSE = 4.6, W = 3.2, FLOOR = M.yB + 0.5, DOORS = [-14.5, 0, 14.5], TK = 1.27; // t490: vagão 27% mais alto (teto `3,3 m) // t489: trem mais comprido (44 m + narizes)
-const D = Math.abs(M.xA - M.xB);
-// perfil de viagem (acelera, cruza, freia): distância percorrida em função do tempo
-const TA = M.vmax / M.acc, DA = 0.5 * M.acc * TA * TA, TC = Math.max(0, (D - 2 * DA) / M.vmax), TRIP = 2 * TA + TC, CYCLE = 2 * (M.dwell + TRIP);
-function along(t) { if (t <= 0) return 0; if (t < TA) return 0.5 * M.acc * t * t; if (t < TA + TC) return DA + M.vmax * (t - TA); const u = Math.min(TA, t - TA - TC); return DA + M.vmax * TC + M.vmax * u - 0.5 * M.acc * u * u; }
-// estado do trem no tempo t: posição x, velocidade, parado em qual estação
-export function trainAt(t) {
-  const c = ((t % CYCLE) + CYCLE) % CYCLE; const dir = Math.sign(M.xB - M.xA);
-  if (c < M.dwell) return { x: M.xA, v: 0, at: 'A', left: M.dwell - c };
-  if (c < M.dwell + TRIP) { const u = c - M.dwell; const s = along(u); const s2 = along(u + 0.05); return { x: M.xA + dir * s, v: (s2 - s) / 0.05 * dir, at: null, eta: TRIP - u, to: 'B' }; }
-  if (c < 2 * M.dwell + TRIP) return { x: M.xB, v: 0, at: 'B', left: 2 * M.dwell + TRIP - c };
-  const u = c - 2 * M.dwell - TRIP; const s = along(u); const s2 = along(u + 0.05); return { x: M.xB - dir * s, v: -(s2 - s) / 0.05 * dir, at: null, eta: TRIP - u, to: 'A' };
+const M = METRO, LEN = 44, HL = LEN / 2, NOSE = 4.6, W = 3.2, FLOOR = M.yB + 0.5, DOORS = [-14.5, 0, 14.5], TK = 1.27; // t490: vagão 27% mais alto // t489: trem de 44 m
+M.kioskA = M.stations[0].kiosk; M.kioskB = M.stations[1].kiosk; // compatibilidade (testes antigos)
+// ---- trilho: cantos arredondados, amostrado a cada ~2 m (mesma técnica da Linha Panorâmica, outro traçado e mais baixo)
+function buildPath() {
+  const Wp = M.way, n = Wp.length, F = [];
+  for (let i = 0; i < n; i++) { const p0 = Wp[(i + n - 1) % n], p1 = Wp[i], p2 = Wp[(i + 1) % n]; let r = p1[2];
+    const ax = p0[0] - p1[0], az = p0[1] - p1[1], bxv = p2[0] - p1[0], bz = p2[1] - p1[1], la = Math.hypot(ax, az), lb = Math.hypot(bxv, bz); const ua = [ax / la, az / la], ub = [bxv / lb, bz / lb];
+    const ang = Math.acos(Math.max(-1, Math.min(1, ua[0] * ub[0] + ua[1] * ub[1]))); let t = r / Math.tan(ang / 2); t = Math.min(t, la * 0.45, lb * 0.45); r = t * Math.tan(ang / 2);
+    const A = [p1[0] + ua[0] * t, p1[1] + ua[1] * t], B = [p1[0] + ub[0] * t, p1[1] + ub[1] * t]; const bi = [ua[0] + ub[0], ua[1] + ub[1]], lbi = Math.hypot(bi[0], bi[1]), d = r / Math.sin(ang / 2); const C = [p1[0] + bi[0] / lbi * d, p1[1] + bi[1] / lbi * d];
+    const a0 = Math.atan2(A[1] - C[1], A[0] - C[0]), a1 = Math.atan2(B[1] - C[1], B[0] - C[0]); let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; F.push({ A, B, C, r, a0, da }); }
+  const pts = []; F.forEach((f, i) => { const k = Math.max(2, Math.ceil(Math.abs(f.da) * f.r / 2)); for (let j = 0; j < k; j++) { const a = f.a0 + f.da * j / k; pts.push([f.C[0] + Math.cos(a) * f.r, f.C[1] + Math.sin(a) * f.r]); }
+    const nB = F[(i + 1) % n].A, L = Math.hypot(nB[0] - f.B[0], nB[1] - f.B[1]), m = Math.max(1, Math.ceil(L / 2)); for (let j = 0; j < m; j++) pts.push([f.B[0] + (nB[0] - f.B[0]) * j / m, f.B[1] + (nB[1] - f.B[1]) * j / m]); });
+  const S = [0]; for (let i = 1; i <= pts.length; i++) { const a = pts[i - 1], b = pts[i % pts.length]; S.push(S[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  return { pts, S, len: S[pts.length] };
 }
-export const METRO_TIMES = { TRIP, CYCLE };
+const PATH = buildPath();
+export function pathAt(s) { const { pts, S, len } = PATH; s = ((s % len) + len) % len; let lo = 0, hi = pts.length; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; } const a = pts[lo], b = pts[(lo + 1) % pts.length], t = (s - S[lo]) / (S[lo + 1] - S[lo] || 1); return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, h: Math.atan2(b[0] - a[0], b[1] - a[1]) }; }
+function nearestS(x, z) { let best = 0, bd = 1e18; for (let i = 0; i < PATH.pts.length; i++) { const p = PATH.pts[i], d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; best = PATH.S[i]; } } return best; }
+const sDist = (a, b) => { const d = (((a - b) % PATH.len) + PATH.len) % PATH.len; return Math.min(d, PATH.len - d); };
+// pose do trem rígido de 44 m: centro e rumo pela corda entre os dois truques (±13 m) — nas curvas fica rente à viga
+export function poseAt(s) { const a = pathAt(s - 13), b = pathAt(s + 13); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, h: Math.atan2(b.x - a.x, b.z - a.z) }; }
+// ---- horário: para em cada estação e acelera/freia entre elas. T_OFF adianta o relógio quando alguém chama o trem.
+const ST = M.stations.map(s => ({ ...s, s: nearestS(s.at[0], s.at[1]) })).sort((a, b) => a.s - b.s);
+const LEGD = ST.map((s, i) => { const n = ST[(i + 1) % ST.length]; return ((n.s - s.s) % PATH.len + PATH.len) % PATH.len || PATH.len; });
+const TA = M.vmax / M.acc, DA = 0.5 * M.acc * TA * TA;
+const legT = (d) => d <= 2 * DA ? 2 * Math.sqrt(d / M.acc) : 2 * TA + (d - 2 * DA) / M.vmax;
+function legS(d, u) { if (d <= 2 * DA) { const th = Math.sqrt(d / M.acc); return u < th ? 0.5 * M.acc * u * u : d - 0.5 * M.acc * (2 * th - u) ** 2; } const TC = (d - 2 * DA) / M.vmax; if (u < TA) return 0.5 * M.acc * u * u; if (u < TA + TC) return DA + M.vmax * (u - TA); const w = Math.min(TA, u - TA - TC); return DA + M.vmax * TC + M.vmax * w - 0.5 * M.acc * w * w; }
+const LEGS = ST.map((s, i) => ({ from: i, to: (i + 1) % ST.length, d: LEGD[i], T: legT(LEGD[i]) }));
+const CYCLE = LEGS.reduce((a, l) => a + M.dwell + l.T, 0);
+let T_OFF = 0;
+// estado do trem no tempo t: s no trilho, posição/rumo, velocidade, parado em qual estação (id 'A'..'D'), próxima e tempo
+export function trainAt(t) {
+  let c = (((t + T_OFF) % CYCLE) + CYCLE) % CYCLE; let o = null;
+  for (const L of LEGS) { if (c < M.dwell) { o = { s: ST[L.from].s, v: 0, at: ST[L.from].id, ai: L.from, left: M.dwell - c, to: ST[L.to].id, ni: L.to }; break; } c -= M.dwell;
+    if (c < L.T) { const a = legS(L.d, c), b = legS(L.d, c + 0.05); o = { s: ST[L.from].s + a, v: (b - a) / 0.05, at: null, ai: null, eta: L.T - c, to: ST[L.to].id, ni: L.to }; break; } c -= L.T; }
+  if (!o) o = { s: ST[0].s, v: 0, at: ST[0].id, ai: 0, left: 0, to: ST[1].id, ni: 1 };
+  const q = poseAt(o.s); o.x = q.x; o.z = q.z; o.h = q.h; return o;
+}
+export const METRO_TIMES = { CYCLE, LEN: PATH.len, STATIONS: ST.map(s => s.id) };
+export const METRO_GEOM = { PATH, ST, FLOOR, W, LEN };
+const stById = (id) => ST.find(s => s.id === id);
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0x6b3e26], HAIR = [0x1a1110, 0x3b2314, 0x6a4e2a, 0xd8b26e, 0x111111], CLOTH = [0xf8f6f0, 0x23395b, 0x0e6b5c, 0xe9dcc0, 0x3a3f46, 0x8ecae6, 0xff7f6e, 0xf7a8c4, 0xffd166];
 
 function merged(list) { const pos = [], nor = []; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); g0.dispose(); if (g !== g0) g.dispose(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g; }
@@ -38,12 +74,19 @@ const bx = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(
 
 export class Metro {
   constructor(G) {
-    this.G = G; this.LEN = LEN; this.built = false; this.ride = null; this.wait = null; this.trips = 0; this.boards = 0; this.passUnder = 0;
-    // colunas: em terra barram todo mundo; na água só os barcos (o vão entre elas fica livre)
-    this.cols = []; for (let x = 20; x > -256; x -= 34.5) this.cols.push(x);
-    for (const x of this.cols) { const land = surfaceY(x, M.z) > -0.45; addBox(x - 0.9, M.z - 0.9, x + 0.9, M.z + 0.9, M.yB, !land); }
-    for (const [sx, legs] of [[M.xA, M.legsA], [M.xB, M.legsB]]) for (const o of legs) for (const s of [-1, 1]) { const x = sx + o, z = M.z + s * 3.4, land = surfaceY(x, z) > -0.45; addBox(x - 0.5, z - 0.5, x + 0.5, z + 0.5, FLOOR, !land); }
-    HOOKS.map.push((g, X, Z) => { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(X(M.xB - 24), Z(M.z)); g.lineTo(X(M.xA + 24), Z(M.z)); g.stroke(); g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillText(M.icon, X(M.kioskA[0]), Z(M.kioskA[1]) + 14); g.fillText(M.icon, X(M.kioskB[0]), Z(M.kioskB[1]) + 14); });
+    this.G = G; this.LEN = LEN; this.built = false; this.ride = null; this.wait = null; this.trips = 0; this.boards = 0; this.passUnder = 0; this.calls = 0;
+    this.stations = ST; this.len = PATH.len; this.cycle = CYCLE;
+    // colunas ao longo da volta (fora das ruas, dos prédios e das plataformas); em terra barram todo mundo, na água só os barcos
+    this.cols = []; let s = 0; const nearSt = (s) => ST.some(t => sDist(s, t.s) < HL + NOSE + 8);
+    const okAt = (x, z) => { for (const [ox, oz] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) if (isRoad(x + ox, z + oz)) return false; for (const b of BOXES) { if (b.boatOnly || b.h < 1) continue; if (x > b.x0 - 2 && x < b.x1 + 2 && z > b.z0 - 2 && z < b.z1 + 2) return false; } return true; };
+    while (s < PATH.len) { let got = null; if (!nearSt(s)) for (const o of [0, 3, -3, 6, -6, 9, -9, 12, -12]) { const q = pathAt(s + o); if (okAt(q.x, q.z)) { got = { x: q.x, z: q.z, h: q.h, s: s + o }; break; } }
+      if (got) { got.gy = Math.max(WATER_Y - 3, surfaceY(got.x, got.z)); got.water = got.gy < -0.45; this.cols.push(got); s = got.s + 34; } else s += 5; }
+    for (const c of this.cols) addBox(c.x - 0.9, c.z - 0.9, c.x + 0.9, c.z + 0.9, M.yB, c.water);
+    for (const st of ST) { const c = pathAt(st.s); st.c = c; const nx = -Math.cos(c.h), nz = Math.sin(c.h); st.side = Math.sign((st.kiosk[0] - c.x) * nx + (st.kiosk[1] - c.z) * nz) || 1;
+      for (const al of [-16, 16]) { const x = c.x + Math.sin(c.h) * al + nx * st.side * 3.4, z = c.z + Math.cos(c.h) * al + nz * st.side * 3.4, land = surfaceY(x, z) > -0.45; addBox(x - 0.5, z - 0.5, x + 0.5, z + 0.5, FLOOR, !land); }
+      addBox(st.kiosk[0] - 1.4, st.kiosk[1] - 1.4, st.kiosk[0] + 1.4, st.kiosk[1] + 1.4, FLOOR); } // torre do elevador é sólida
+    HOOKS.map.push((g, X, Z) => { g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); PATH.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))); g.closePath(); g.stroke(); g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffffff'; for (const st of ST) g.fillText(M.icon, X(st.kiosk[0]), Z(st.kiosk[1]) + 6); g.restore(); });
+    try { G.ui && G.ui.refreshMap && G.ui.refreshMap(); } catch (e) { }
     const card = this.card = document.createElement('div'); card.id = 'metroCard'; card.hidden = true; (document.getElementById('hud') || document.body).appendChild(card);
     card.addEventListener('pointerdown', e => e.stopPropagation()); card.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); this.act(); });
     this.camModes = ['dentro', 'fora', 'janela']; this.camMode = 0; // t492
@@ -52,37 +95,41 @@ export class Metro {
     document.body.appendChild(cb); cb.addEventListener('pointerdown', e => e.stopPropagation()); cb.addEventListener('click', e => { e.stopPropagation(); if (this.ride) this.cycleCam(); });
     addEventListener('keydown', e => { if (e.code === 'KeyN' && this.ride && !this.G.paused) { this.cycleCam(); e.preventDefault(); } });
   }
-  // ---------------------------------------------------------------- montagem (viaduto, estações, trem, lanchas)
+  // local do trem (lx ao longo, lz de lado) → mundo
+  toWorld(tr, lx, lz) { const sh = Math.sin(tr.h), ch = Math.cos(tr.h); return [tr.x + lx * sh - lz * ch, tr.z + lx * ch + lz * sh]; }
+  // ---------------------------------------------------------------- montagem (viga da volta, colunas, estações, trem, lanchas)
   build() {
     if (this.built) return; this.built = true; const G = this.G, lo = (G.Q || {}).level === 'low', g = this.g = new THREE.Group(); G.scene.add(g);
     const white = lo ? new THREE.MeshStandardMaterial({ color: M.body, roughness: 0.25, metalness: 0.1 }) : new THREE.MeshPhysicalMaterial({ color: M.body, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.08 });
     const beamM = new THREE.MeshStandardMaterial({ color: M.beam, roughness: 0.4 }), ledM = new THREE.MeshBasicMaterial({ color: M.led, toneMapped: false }), glassM = new THREE.MeshStandardMaterial({ color: M.glass, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
-    this.mats = { white, beamM, ledM, glassM };
-    // viga do monotrilho + colunas em Y + faixa de LED
-    const x0 = M.xB - 26, x1 = M.xA + 26, L = x1 - x0, cx = (x0 + x1) / 2; const yb = M.yB;
-    const beam = [bx(L, 1.7, 0.95, cx, yb - 0.85, M.z)], led = [bx(L, 0.06, 0.02, cx, yb - 0.25, M.z + 0.49), bx(L, 0.06, 0.02, cx, yb - 0.25, M.z - 0.49)];
-    for (const x of this.cols) { const gy = Math.max(WATER_Y - 3, surfaceY(x, M.z)); const h = yb - 1.7 - gy; beam.push(new THREE.CylinderGeometry(0.55, 0.9, h, 14).translate(x, gy + h / 2, M.z), new THREE.CylinderGeometry(0.75, 0.55, 1.2, 14).translate(x, yb - 2.3, M.z), bx(0.8, 0.5, 2.2, x, yb - 1.9, M.z)); }
-    const bm = new THREE.Mesh(merged(beam), beamM); bm.castShadow = !lo; bm.receiveShadow = true; g.add(bm); g.add(new THREE.Mesh(merged(led), ledM));
-    // estações: plataformas dos dois lados, cobertura curva branca, vidro, faixas de LED, torre do elevador e quiosque no chão
-    for (const [sx, k, nm, legs] of [[M.xA, M.kioskA, M.nameA, M.legsA], [M.xB, M.kioskB, M.nameB, M.legsB]]) {
-      const SL = LEN + 16, list = [], gl = [], lg = []; for (const s of [-1, 1]) { list.push(bx(SL, 0.4, 3.2, sx, FLOOR - 0.2, M.z + s * 3.35)); gl.push(bx(SL, 2.4, 0.04, sx, FLOOR + 1.2, M.z + s * 4.95)); lg.push(bx(SL, 0.05, 0.05, sx, FLOOR + 0.02, M.z + s * 1.78)); }
-      const roof = new THREE.CylinderGeometry(5.6, 5.6, SL + 2, 28, 1, true, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.55, 1).translate(sx, FLOOR + 4.2, M.z); list.push(roof);
-      lg.push(bx(SL + 2, 0.08, 0.08, sx, FLOOR + 4.2, M.z + 5.55), bx(SL + 2, 0.08, 0.08, sx, FLOOR + 4.2, M.z - 5.55));
-      for (const px of legs.map(o => sx + o)) { const gy = Math.max(WATER_Y - 3, surfaceY(px, M.z + 3.4)); for (const s of [-1, 1]) list.push(new THREE.CylinderGeometry(0.35, 0.5, FLOOR - gy, 10).translate(px, (FLOOR + gy) / 2, M.z + s * 3.4)); }
-      // elevador: torre de vidro até o chão, ao lado do quiosque
-      const ky = surfaceY(k[0], k[1]); list.push(bx(2.4, 0.25, k[1] + 1.6 - (M.z + 4.95), k[0], FLOOR - 0.12, (k[1] + 1.6 + M.z + 4.95) / 2), bx(2.8, 0.3, 2.8, k[0], ky + 0.15, k[1] + 3), bx(2.8, 0.3, 2.8, k[0], FLOOR + 3.3, k[1] + 3)); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) list.push(bx(0.12, FLOOR + 3.3 - ky, 0.12, k[0] + a * 1.35, (FLOOR + 3.3 + ky) / 2, k[1] + 3 + b * 1.35));
-      gl.push(bx(2.6, FLOOR + 3 - ky, 2.6, k[0], (FLOOR + 3 + ky) / 2, k[1] + 3)); lg.push(bx(0.06, FLOOR + 3.3 - ky, 0.06, k[0] - 1.42, (FLOOR + 3.3 + ky) / 2, k[1] + 1.58));
-      const st = new THREE.Mesh(merged(list), white); st.castShadow = !lo; st.receiveShadow = true; g.add(st); g.add(new THREE.Mesh(merged(gl), glassM), new THREE.Mesh(merged(lg), ledM));
-      addBox(k[0] - 1.4, k[1] + 1.6, k[0] + 1.4, k[1] + 4.4, FLOOR); // torre do elevador é sólida
-      { // t489: marcador bem visível do embarque (anel no chão + facho de luz); ficar dentro dele já chama o metrô
-        const mm = new THREE.MeshBasicMaterial({ color: M.led, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-        const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.7, 40).rotateX(-Math.PI / 2), mm); ring.position.set(k[0], ky + 0.06, k[1] - 1.2); g.add(ring);
-        const beamG = new THREE.CylinderGeometry(0.35, 0.35, 14, 12, 1, true); const bm2 = new THREE.MeshBasicMaterial({ color: M.led, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }); const be = new THREE.Mesh(beamG, bm2); be.position.set(k[0], ky + 7, k[1] - 1.2); g.add(be); (this.marks || (this.marks = [])).push(ring); }
-      const sign = canvasTex(512, 128, (c, w, h) => { c.fillStyle = '#0d1b24'; c.fillRect(0, 0, w, h); c.fillStyle = '#7fe9ff'; c.fillRect(0, h - 8, w, 8); c.fillStyle = '#fff'; c.font = '800 44px sans-serif'; c.textAlign = 'center'; c.fillText(M.icon + ' ' + nm, w / 2, 56); c.font = '500 26px sans-serif'; c.fillStyle = '#bfefff'; c.fillText(M.line, w / 2, 100); });
-      const sm = new THREE.MeshBasicMaterial({ map: sign, toneMapped: false }); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), sm); p.position.set(k[0], ky + 3.1, k[1] + 3 + s * 1.5); if (s < 0) p.rotation.y = Math.PI; g.add(p); }
-      const big = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sm); big.position.set(sx, FLOOR + 3.6, M.z + 5.0); g.add(big); const big2 = big.clone(); big2.rotation.y = Math.PI; big2.position.z = M.z - 5.0; g.add(big2);
-    }
+    this.mats = { white, beamM, ledM, glassM }; const yb = M.yB;
+    // viga do monotrilho em trechos de 8 m (uma malha só) + faixas de LED
+    const beam = [], led = []; for (let s = 0; s < PATH.len; s += 8) { const a = pathAt(s), b = pathAt(Math.min(s + 8, PATH.len)), mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, h = Math.atan2(b.x - a.x, b.z - a.z), L = Math.hypot(b.x - a.x, b.z - a.z) + 0.3;
+      beam.push(new THREE.BoxGeometry(0.95, 1.7, L).rotateY(h).translate(mx, yb - 0.85, mz)); for (const sd of [-1, 1]) led.push(new THREE.BoxGeometry(0.02, 0.06, L).translate(sd * 0.49, 0, 0).rotateY(h).translate(mx, yb - 0.25, mz)); }
+    const cl = []; for (const c of this.cols) { const hh = yb - 1.7 - c.gy; cl.push(new THREE.CylinderGeometry(0.55, 0.9, hh, 12).translate(c.x, c.gy + hh / 2, c.z), new THREE.CylinderGeometry(0.75, 0.55, 1.2, 12).translate(c.x, yb - 2.3, c.z), new THREE.BoxGeometry(2.2, 0.5, 0.8).rotateY(c.h + Math.PI / 2).translate(c.x, yb - 1.9, c.z)); }
+    const bm = new THREE.Mesh(merged(beam.concat(cl)), beamM); bm.castShadow = !lo; bm.receiveShadow = true; g.add(bm); g.add(new THREE.Mesh(merged(led), ledM));
+    for (const st of ST) this.buildStation(st, lo);
     this.buildTrain(lo); this.buildBoats(lo);
+  }
+  // estação: plataforma do lado do quiosque, cobertura curva, vidro, LED, passarela até a torre do elevador, anel de embarque
+  buildStation(st, lo) {
+    const { white, glassM, ledM } = this.mats, g = this.g, c = st.c, sd = st.side, SL = LEN + 16; const grp = new THREE.Group(); grp.position.set(c.x, 0, c.z); grp.rotation.y = c.h - Math.PI / 2; g.add(grp);
+    const list = [], gl = [], lg = []; list.push(bx(SL, 0.4, 3.2, 0, FLOOR - 0.2, sd * 3.35)); gl.push(bx(SL, 2.4, 0.04, 0, FLOOR + 1.2, sd * 4.95)); lg.push(bx(SL, 0.05, 0.05, 0, FLOOR + 0.02, sd * 1.78));
+    list.push(new THREE.CylinderGeometry(5.6, 5.6, SL + 2, 28, 1, true, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.55, 1).translate(0, FLOOR + 4.2, 0)); lg.push(bx(SL + 2, 0.08, 0.08, 0, FLOOR + 4.2, 5.55), bx(SL + 2, 0.08, 0.08, 0, FLOOR + 4.2, -5.55));
+    for (const al of [-16, 16]) { const wx = c.x + Math.sin(c.h) * al - Math.cos(c.h) * sd * 3.4, wz = c.z + Math.cos(c.h) * al + Math.sin(c.h) * sd * 3.4, gy = Math.max(WATER_Y - 3, surfaceY(wx, wz)); list.push(new THREE.CylinderGeometry(0.35, 0.5, FLOOR - gy, 10).translate(al, (FLOOR + gy) / 2, sd * 3.4)); }
+    // passarela da beira da plataforma até a torre do elevador (no quiosque)
+    const k = st.kiosk, dx = k[0] - c.x, dz = k[1] - c.z, sh = Math.sin(c.h), ch = Math.cos(c.h); const kl = [dx * sh + dz * ch, -dx * ch + dz * sh]; // quiosque no local da estação
+    const e0 = [kl[0], sd * 4.95], wl = Math.hypot(kl[0] - e0[0], kl[1] - e0[1]); if (wl > 0.5) { const hh = Math.atan2(kl[0] - e0[0], kl[1] - e0[1]); list.push(new THREE.BoxGeometry(2.4, 0.25, wl).rotateY(hh).translate((kl[0] + e0[0]) / 2, FLOOR - 0.12, (kl[1] + e0[1]) / 2)); }
+    const ky = surfaceY(k[0], k[1]); list.push(bx(2.8, 0.3, 2.8, kl[0], ky + 0.15, kl[1]), bx(2.8, 0.3, 2.8, kl[0], FLOOR + 3.3, kl[1])); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) list.push(bx(0.12, FLOOR + 3.3 - ky, 0.12, kl[0] + a * 1.35, (FLOOR + 3.3 + ky) / 2, kl[1] + b * 1.35));
+    gl.push(bx(2.6, FLOOR + 3 - ky, 2.6, kl[0], (FLOOR + 3 + ky) / 2, kl[1]));
+    const ms = new THREE.Mesh(merged(list), white); ms.castShadow = !lo; ms.receiveShadow = true; grp.add(ms); grp.add(new THREE.Mesh(merged(gl), glassM), new THREE.Mesh(merged(lg), ledM));
+    // anel de embarque bem visível ao lado da torre (ficar dentro dele já chama o trem)
+    const mm = new THREE.MeshBasicMaterial({ color: M.led, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.7, 40).rotateX(-Math.PI / 2), mm);
+    const rx = k[0] + (k[0] - c.x) / (Math.hypot(k[0] - c.x, k[1] - c.z) || 1) * 4, rz = k[1] + (k[1] - c.z) / (Math.hypot(k[0] - c.x, k[1] - c.z) || 1) * 4; st.ring = [rx, rz]; ring.position.set(rx, surfaceY(rx, rz) + 0.06, rz); g.add(ring); (this.marks || (this.marks = [])).push(ring);
+    const be = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 14, 12, 1, true), new THREE.MeshBasicMaterial({ color: M.led, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false })); be.position.set(rx, surfaceY(rx, rz) + 7, rz); g.add(be);
+    const sign = canvasTex(512, 128, (cx, w, h) => { cx.fillStyle = '#0d1b24'; cx.fillRect(0, 0, w, h); cx.fillStyle = '#' + M.led.toString(16).padStart(6, '0'); cx.fillRect(0, h - 8, w, 8); cx.fillStyle = '#fff'; let fs = 44; cx.font = '800 ' + fs + 'px sans-serif'; while (cx.measureText(M.icon + ' ' + st.name).width > w - 20 && fs > 20) { fs -= 2; cx.font = '800 ' + fs + 'px sans-serif'; } cx.textAlign = 'center'; cx.fillText(M.icon + ' ' + st.name, w / 2, 56); cx.font = '500 24px sans-serif'; cx.fillStyle = '#e6f6ff'; cx.fillText(M.line, w / 2, 100); });
+    const sm = new THREE.MeshBasicMaterial({ map: sign, toneMapped: false, side: THREE.DoubleSide }); const p1 = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), sm); p1.position.set(kl[0], ky + 3.1, kl[1] + 1.45); grp.add(p1); const p2 = p1.clone(); p2.position.z = kl[1] - 1.45; grp.add(p2);
+    const big = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sm); big.position.set(0, FLOOR + 3.6, sd * 5.0); grp.add(big);
   }
   buildTrain(lo) {
     const { white, ledM, glassM } = this.mats; const tg = this.train = new THREE.Group(); this.g.add(tg);
@@ -155,78 +202,83 @@ export class Metro {
   }
   boatPos(b, t) { const a = (t / 70 + b.ph) * Math.PI * 2; const [cx, cz] = M.boatC, [rx, rz] = M.boatR; return { x: cx + Math.cos(a) * rx, z: cz + Math.sin(a) * rz, h: Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz) }; }
   // ---------------------------------------------------------------- embarque / viagem
-  nearKiosk() { const p = this.G.player; if (!p || p.vehicle) return null; for (const [k, id] of [[M.kioskA, 'A'], [M.kioskB, 'B']]) if (Math.hypot(p.x - k[0], p.z - k[1]) < 7) return id; /* t215u: área de embarque maior (era 4 m) */ return null; }
-  board(at) { const G = this.G, p = G.player; if (!this.built) this.build(); this.buildInner(); const d = DOORS[at === 'A' ? 2 : 0]; this.ride = { lx: d, lz: 0, sit: null, from: at }; this.wait = null; this.boards++; G.camYaw = at === 'A' ? -Math.PI / 2 : Math.PI / 2; if (G.ui) G.ui.toast(`${M.icon} Bem-vindo(a) ao ${M.line}! Ande pelo trem, sente perto da janela e desça na outra estação.`, 3200); if (G.audio && G.audio.chime) G.audio.chime('coin'); this.syncPlayer(0); }
-  leave() { const G = this.G, tr = trainAt(G.t); const k = tr.at === 'B' ? M.kioskB : M.kioskA; this.ride = null; if (G.hero) G.hero.g.rotation.x = 0; G.teleport ? G.teleport(k[0], k[1] - 2.2, Math.PI) : Object.assign(G.player, { x: k[0], z: k[1] - 2.2 }); this.trips++; if (G.ui) G.ui.toast(`${M.icon} ${tr.at === 'B' ? M.nameB : M.nameA} · desceu pelo elevador. Boa visita!`, 2400); }
-  syncPlayer(dt) { const G = this.G, p = G.player, r = this.ride, tr = trainAt(G.t); p.x = tr.x + r.lx; p.z = M.z + r.lz; p.y = FLOOR + (r.sit != null ? 0 : 0); p.vx = p.vz = p.vy = 0; this._exp = [p.x, p.z]; }
+  // ---------------------------------------------------------------- embarque / viagem
+  nearKiosk() { const p = this.G.player; if (!p || p.vehicle) return null; let best = null, bd = 8; for (const st of ST) { const d = Math.min(Math.hypot(p.x - st.kiosk[0], p.z - st.kiosk[1]), st.ring ? Math.hypot(p.x - st.ring[0], p.z - st.ring[1]) + 1 : 1e9); if (d < bd) { bd = d; best = st.id; } } return best; } // área de embarque grande: torre ou anel
+  // chama o trem: se ele ainda vai demorar, o relógio da linha é adiantado para ele encostar em ~3 s (ninguém está a bordo)
+  call(id) { if (this.ride) return 0; const tr = trainAt(this.G.t); if (tr.at === id && tr.left > 2) return 0; let e = 0; while (e < CYCLE && trainAt(this.G.t + e).at !== id) e += 0.5; if (e > M.callT) T_OFF += e - M.callT; this.calls++; return Math.min(e, M.callT); }
+  board(at) { const G = this.G; if (!this.built) this.build(); this.buildInner(); const tr = trainAt(G.t); const d = DOORS[1]; this.ride = { lx: d, lz: 0, sit: null, from: at, h0: tr.h }; this.wait = null; this.boards++; G.camYaw = tr.h; /* olhando ao longo do vagão: câmera atrás da personagem, longe do rosto */ this.ride.h0 = tr.h; if (G.ui) G.ui.toast(M.icon + ' Bem-vindo(a) ao ' + M.line + '! A linha dá a volta na cidade. Ande pelo trem, sente perto da janela e desça em qualquer estação.', 3400); if (G.audio && G.audio.chime) G.audio.chime('coin'); this.syncPlayer(0); }
+  leave() { const G = this.G, tr = trainAt(G.t); const st = stById(tr.at) || ST[0]; this.ride = null; if (G.hero) G.hero.g.rotation.x = 0; const k = st.ring || st.kiosk; G.teleport ? G.teleport(k[0], k[1], Math.PI) : Object.assign(G.player, { x: k[0], z: k[1] }); this.trips++; if (G.ui) G.ui.toast(M.icon + ' ' + st.name + ' · desceu pelo elevador. Boa visita!', 2400); }
+  syncPlayer(dt) { const G = this.G, p = G.player, r = this.ride, tr = trainAt(G.t); const [x, z] = this.toWorld(tr, r.lx, r.lz); p.x = x; p.z = z; p.y = FLOOR; p.vx = p.vz = p.vy = 0; this._exp = [p.x, p.z]; }
   doorAt(lx) { return DOORS.find(d => Math.abs(lx - d) < 1.0); }
   drive(dt, mx, my) {
     const r = this.ride; if (!r) return false; const G = this.G, p = G.player, hero = G.hero;
     if (this._exp && Math.hypot(p.x - this._exp[0], p.z - this._exp[1]) > 3) { this.ride = null; return false; } // alguém teleportou o jogador (destravar, teste): sai da viagem
     if (p.vehicle) { this.ride = null; return false; }
-    let moving = false;
+    const tr = trainAt(G.t); { let dh = tr.h - r.h0; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; G.camYaw += dh; r.h0 = tr.h; } // a câmera gira junto com o trem nas curvas
+    let moving = false; const sh = Math.sin(tr.h), ch = Math.cos(tr.h);
     if (r.sit != null && (Math.abs(mx) > 0.3 || Math.abs(my) > 0.3)) { const s = this.seats && this.seats[r.sit]; if (s) { s.taken = false; r.lz = s.s * 0.45; } r.sit = null; }
-    if (r.sit == null) { const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw); let dx = fx * my - fz * mx, dz = fz * my + fx * mx; const l = Math.hypot(dx, dz);
-      if (l > 0.08) { dx /= l; dz /= l; const sp = 3.4 * Math.min(1, l); let nx = r.lx + dx * sp * dt, nz = r.lz + dz * sp * dt; nx = Math.max(-HL + 1.2, Math.min(HL - 1.2, nx)); const lim = this.doorAt(nx) != null ? 1.3 : 0.55; nz = Math.max(-lim, Math.min(lim, nz)); r.lx = nx; r.lz = nz; p.h = Math.atan2(dx, dz); moving = true; } }
+    if (r.sit == null) { const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw); let wx = fx * my - fz * mx, wz = fz * my + fx * mx; const l = Math.hypot(wx, wz);
+      if (l > 0.08) { wx /= l; wz /= l; const dx = wx * sh + wz * ch, dz = -wx * ch + wz * sh; const sp = 3.4 * Math.min(1, l); let nx = r.lx + dx * sp * dt, nz = r.lz + dz * sp * dt; nx = Math.max(-HL + 1.2, Math.min(HL - 1.2, nx)); const lim = this.doorAt(nx) != null ? 1.3 : 0.55; nz = Math.max(-lim, Math.min(lim, nz)); r.lx = nx; r.lz = nz; p.h = Math.atan2(wx, wz); moving = true; } }
     this.syncPlayer(dt);
-    if (r.sit != null) { const s = this.seats[r.sit]; p.x = trainAt(G.t).x + s.x; p.z = M.z + s.z; p.h = s.h; this._exp = [p.x, p.z]; }
+    if (r.sit != null) { const s = this.seats[r.sit]; const [x, z] = this.toWorld(tr, s.x, s.z); p.x = x; p.z = z; p.h = tr.h - Math.PI / 2 + s.h; this._exp = [p.x, p.z]; }
     hero.g.position.set(p.x, p.y + (r.sit != null ? 0.02 : 0), p.z); hero.g.rotation.y = p.h; hero.pose(r.sit != null ? 'drive' : moving ? 'walk' : 'idle', moving ? 0.55 : 0, dt);
     G.engine = null; G.skid = 0; return true;
   }
   // t492: 3 câmeras no trem — ① dentro do vagão (segue a personagem andando), ② fora em 3ª pessoa (o trem inteiro passando
   // pela paisagem, arraste para girar em volta), ③ janela (vista da janela para a cidade, arraste para olhar em volta).
-  // Troca pelo botão 🎥 (ou tecla N no PC), com transição suave; a câmera de dentro nunca sai pelas paredes do vagão.
-  cycleCam() { this.camMode = ((this.camMode || 0) + 1) % this.camModes.length; const G = this.G; this._camBlend = 0; if (this.camMode === 1) G.camYaw = Math.PI * 0.82; if (this.camMode === 2) G.camYaw = (this.ride && this.ride.lz < 0 ? Math.PI : 0); if (G.ui) G.ui.toast(['🧍 Câmera 1 · dentro do vagão', '🚝 Câmera 2 · o trem por fora (arraste para girar)', '🪟 Câmera 3 · janela (arraste para olhar em volta)'][this.camMode], 1600); this.camBtn && (this.camBtn.textContent = '🎥 ' + (this.camMode + 1) + '/3'); return this.camMode; }
+  cycleCam() { this.camMode = ((this.camMode || 0) + 1) % this.camModes.length; const G = this.G; this._camBlend = 0; const tr = trainAt(G.t); if (this.camMode === 1) G.camYaw = tr.h + Math.PI * 0.62; if (this.camMode === 2) G.camYaw = tr.h + (this.ride && this.ride.lz < 0 ? -Math.PI / 2 : Math.PI / 2) * -1; if (G.ui) G.ui.toast(['🧍 Câmera 1 · dentro do vagão', '🚝 Câmera 2 · o trem por fora (arraste para girar)', '🪟 Câmera 3 · janela (arraste para olhar em volta)'][this.camMode], 1600); this.camBtn && (this.camBtn.textContent = '🎥 ' + (this.camMode + 1) + '/3'); return this.camMode; }
   camTarget(r, tr, yaw, p) {
-    const m = this.camMode || 0;
-    if (m === 1) { const D = 58, hgt = 17; return { pos: [tr.x - Math.sin(yaw) * D, FLOOR + hgt, M.z - Math.cos(yaw) * D], look: [tr.x, FLOOR + 2, M.z] }; }
-    if (m === 2) { const lx = r.sit != null ? this.seats[r.sit].x : r.lx; const side = Math.cos(yaw) >= 0 ? 1 : -1; const ez = side * (W / 2 - 0.45); return { pos: [tr.x + lx, FLOOR + 1.75 * TK, M.z + ez], look: [tr.x + lx + Math.sin(yaw) * 20, FLOOR + 1.2, M.z + ez + Math.cos(yaw) * 20] }; }
-    let lx = r.sit != null ? this.seats[r.sit].x : r.lx, lz = r.sit != null ? this.seats[r.sit].z * 0.2 : r.lz;
-    let cx = lx - Math.sin(yaw) * 3.7, cz = lz - Math.cos(yaw) * 3.7; cx = Math.max(-HL + 0.8, Math.min(HL - 0.8, cx)); cz = Math.max(-(W / 2 - 0.3), Math.min(W / 2 - 0.3, cz)); // sem sair pelas paredes
-    return { pos: [tr.x + cx, FLOOR + 2.95, M.z + cz], look: [p.x, FLOOR + 1.0, p.z] };
+    const m = this.camMode || 0, sh = Math.sin(tr.h), ch = Math.cos(tr.h); const L2W = (lx, lz) => this.toWorld(tr, lx, lz);
+    if (m === 1) { const D = 58, hgt = 17; return { pos: [tr.x - Math.sin(yaw) * D, FLOOR + hgt, tr.z - Math.cos(yaw) * D], look: [tr.x, FLOOR + 2, tr.z] }; }
+    // direção do olhar em coordenadas do trem
+    const ly = Math.sin(yaw) * sh + Math.cos(yaw) * ch, lzd = -Math.sin(yaw) * ch + Math.cos(yaw) * sh;
+    if (m === 2) { const lx = r.sit != null ? this.seats[r.sit].x : r.lx; const side = lzd >= 0 ? 1 : -1; const ez = side * (W / 2 - 0.45); const [x, z] = L2W(lx, ez); return { pos: [x, FLOOR + 1.75 * TK, z], look: [x + Math.sin(yaw) * 20, FLOOR + 1.2, z + Math.cos(yaw) * 20] }; }
+    const lx = r.sit != null ? this.seats[r.sit].x : r.lx, lz = r.sit != null ? this.seats[r.sit].z * 0.2 : r.lz;
+    let cx = lx - ly * 3.7, cz = lz - lzd * 3.7; cx = Math.max(-HL + 0.8, Math.min(HL - 0.8, cx)); cz = Math.max(-(W / 2 - 0.3), Math.min(W / 2 - 0.3, cz)); // sem sair pelas paredes
+    const [x, z] = L2W(cx, cz); return { pos: [x, FLOOR + 2.95, z], look: [p.x, FLOOR + 1.0, p.z], lc: [cx, cz] };
   }
   cam(camera, dt) {
     const r = this.ride; if (!r) return false; const G = this.G, p = G.player, tr = trainAt(G.t);
-    const T = this.camTarget(r, tr, G.camYaw, p); const c = this._cp || (this._cp = { pos: T.pos.slice(), look: T.look.slice(), x: null });
-    // transição suave: posição/mira deslizam a partir de onde a câmera estava (o trem anda junto: soma o deslocamento do trem)
-    if (c.x != null) { const dx = tr.x - c.x; c.pos[0] += dx; c.look[0] += dx; } c.x = tr.x;
+    const T = this.camTarget(r, tr, G.camYaw, p); const c = this._cp || (this._cp = { pos: T.pos.slice(), look: T.look.slice(), x: null, z: null });
+    if (c.x != null) { const dx = tr.x - c.x, dz = tr.z - c.z; c.pos[0] += dx; c.look[0] += dx; c.pos[2] += dz; c.look[2] += dz; } c.x = tr.x; c.z = tr.z; // o trem anda junto
     this._camBlend = Math.min(1, (this._camBlend == null ? 1 : this._camBlend) + dt * 2.2); const k = this._camBlend >= 1 ? 1 : Math.min(1, dt * 7);
     for (let i = 0; i < 3; i++) { c.pos[i] += (T.pos[i] - c.pos[i]) * k; c.look[i] += (T.look[i] - c.look[i]) * k; }
-    if ((this.camMode || 0) !== 1) { c.pos[2] = Math.max(M.z - (W / 2 - 0.25), Math.min(M.z + (W / 2 - 0.25), c.pos[2])); c.pos[1] = Math.max(FLOOR + 0.6, Math.min(FLOOR + 2.55 * TK, c.pos[1])); } // dentro do vagão: nunca atravessa vidro/teto
+    if ((this.camMode || 0) !== 1) { c.pos[1] = Math.max(FLOOR + 0.6, Math.min(FLOOR + 2.55 * TK, c.pos[1])); if (k >= 1 && T.lc) { c.pos[0] = T.pos[0]; c.pos[2] = T.pos[2]; } } // dentro do vagão: nunca atravessa vidro/teto
     camera.position.set(c.pos[0], c.pos[1], c.pos[2]); camera.lookAt(c.look[0], c.look[1], c.look[2]); return true;
   }
   act() {
     const G = this.G, p = G.player; if (!p) return false; const r = this.ride;
-    if (r) { const tr = trainAt(G.t);
+    if (r) { const tr = trainAt(G.t); const nx = stById(tr.to);
       if (r.sit != null) { const s = this.seats[r.sit]; s.taken = false; r.lz = s.s * 0.45; r.lx = s.x; r.sit = null; return true; }
-      if (this.doorAt(r.lx) != null && Math.abs(r.lz) > 0.5) { if (tr.at) { this.leave(); return true; } G.ui && G.ui.toast(`${M.icon} Espere o metrô parar na estação (${Math.ceil(tr.eta || 0)} s)`, 1600); return true; }
+      if (this.doorAt(r.lx) != null && Math.abs(r.lz) > 0.5) { if (tr.at) { this.leave(); return true; } G.ui && G.ui.toast(M.icon + ' Espere o metrô parar na ' + nx.name + ' (' + Math.ceil(tr.eta || 0) + ' s)', 1600); return true; }
       if (this.seats) { let best = -1, bd = 1.1; this.seats.forEach((s, i) => { if (s.taken) return; const d = Math.hypot(s.x - r.lx, s.z - r.lz); if (d < bd) { bd = d; best = i; } }); if (best >= 0) { r.sit = best; this.seats[best].taken = true; G.ui && G.ui.toast('🪟 Sentado(a) de frente para a janela — aproveite a vista!', 1600); return true; } }
-      if (tr.at) { this.leave(); return true; } G.ui && G.ui.toast(`${M.icon} Próxima estação em ${Math.ceil(tr.eta || 0)} s · vá até uma porta para descer`, 1600); return true; }
+      if (tr.at) { this.leave(); return true; } G.ui && G.ui.toast(M.icon + ' Próxima: ' + nx.name + ' em ' + Math.ceil(tr.eta || 0) + ' s · vá até uma porta para descer', 1600); return true; }
     const k = this.nearKiosk(); if (!k) return false; const tr = trainAt(G.t);
     if (tr.at === k) { this.board(k); return true; }
-    this.wait = k; let eta = 0; while (eta < CYCLE && trainAt(G.t + eta).at !== k) eta++; G.ui && G.ui.toast(`${M.icon} O metrô chega em ~${eta} s · espere aqui perto do elevador que você embarca sozinho(a)`, 2600); return true;
+    this.wait = k; const eta = Math.ceil(this.call(k)); G.ui && G.ui.toast(M.icon + ' O metrô chega em ~' + Math.max(1, eta) + ' s · fique aqui perto do elevador que você embarca sozinho(a)', 2600); return true;
   }
   // ---------------------------------------------------------------- quadro a quadro
   update(dt, t, camera) {
     const G = this.G, p = G.player; if (!p) return; const cx = camera.position.x, cz = camera.position.z;
-    const dMid = Math.hypot(cx - (M.xA + M.xB) / 2, cz - M.z); if (!this.built) { if (dMid < 700 && G.started) this.build(); else return; }
-    this.g.visible = dMid < 1500; const tr = trainAt(G.t);
-    this.train.position.set(tr.x, FLOOR, M.z);
-    const near = this.ride || Math.hypot(cx - tr.x, cz - M.z) < 140; if (near) this.buildInner(); else if (this.innerBuilt && Math.hypot(cx - tr.x, cz - M.z) > 220) this.dropInner();
-    if (this.innerBuilt) { this.inner.visible = !!this.ride || Math.hypot(cx - tr.x, cz - M.z) < 160; if (this.inner.visible && Math.hypot(cx - tr.x, cz - M.z) < 60) this.poseNpcs(t); this.drawDest(tr.at ? (tr.at === 'A' ? M.nameA : M.nameB) + ' · portas abertas' : '→ ' + (tr.to === 'A' ? M.nameA : M.nameB)); }
+    if (!this.built) { if (G.started && cx > -900 && cx < 500 && cz > -300 && cz < 1100) this.build(); else return; }
+    this.g.visible = cx > -1500 && cx < 1100 && cz > -900 && cz < 1700; const tr = trainAt(G.t);
+    this.train.position.set(tr.x, FLOOR, tr.z); this.train.rotation.y = tr.h - Math.PI / 2;
+    const dT = Math.hypot(cx - tr.x, cz - tr.z); const near = this.ride || dT < 140; if (near) this.buildInner(); else if (this.innerBuilt && dT > 220) this.dropInner();
+    const at = stById(tr.at), nx = stById(tr.to);
+    if (this.innerBuilt) { this.inner.visible = !!this.ride || dT < 160; if (this.inner.visible && dT < 60) this.poseNpcs(t); this.drawDest(at ? at.name + ' · portas abertas' : '→ ' + nx.name); }
     const closing = tr.at && tr.left < 3; this.doorM.color.setHex(tr.at ? (closing ? M.ledWarn : M.ledDoor) : 0x4a6670);
-    const dir = Math.sign(tr.v || (tr.to === 'A' ? 1 : -1)); for (const l of this.lamps) l.material = (l.userData.s === dir) ? this.headM : this.tailM;
+    for (const l of this.lamps) l.material = l.userData.s > 0 ? this.headM : this.tailM;
     if (this.boats) for (const b of this.boats) { const q = this.boatPos(b, t); b.g.position.set(q.x, WATER_Y + 0.1 + Math.sin(t * 1.3 + b.ph * 9) * 0.06, q.z); b.g.rotation.y = q.h - Math.PI / 2; b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.03; }
-    // embarque automático de quem está esperando no elevador
     if (this.marks) for (const m of this.marks) m.material.opacity = 0.4 + Math.sin(t * 3) * 0.2;
     if (this.wait && !this.ride) { const k = this.nearKiosk(); if (k !== this.wait) this.wait = null; else if (tr.at === k) this.board(k); }
-    // passou por baixo do viaduto de barco / jet ski?
-    const pv = p.vehicle; if (pv && pv.spec.boat) { const s = Math.sign(pv.z - M.z); if (this._ps && s !== this._ps && pv.x < M.xA - 20 && pv.x > M.xB + 20) { this.passUnder++; G.ui && G.ui.toast('🌉 Passou por baixo do viaduto do metrô!', 1400); } this._ps = s; } else this._ps = 0;
-    // cartão (perto do elevador ou dentro do trem)
-    const k = this.nearKiosk(); let html = null;
-    if (this.ride) { const r = this.ride; html = r.sit != null ? `${M.icon} <b>${tr.at ? (tr.at === 'A' ? M.nameA : M.nameB) : 'Próxima: ' + (tr.to === 'A' ? M.nameA : M.nameB) + ' · ' + Math.ceil(tr.eta) + ' s'}</b><div class="stAsk"><button>🧍 Levantar${G.touch ? '' : ' (E)'}</button></div>` : `${M.icon} <b>${tr.at ? (tr.at === 'A' ? M.nameA : M.nameB) + ' · portas abertas' : 'Próxima: ' + (tr.to === 'A' ? M.nameA : M.nameB) + ' · ' + Math.ceil(tr.eta) + ' s'}</b><div class="stAsk"><button>${tr.at ? '🚪 Descer' : '🪑 Sentar / porta'}${G.touch ? '' : ' (E)'}</button></div>`; }
-    else if (k) html = `${M.icon} <b>${k === 'A' ? M.nameA : M.nameB}</b> · ${tr.at === k ? 'metrô na plataforma' : this.wait ? 'esperando o metrô…' : 'elevador para a plataforma'}<div class="stAsk"><button>⬆️ ${tr.at === k ? 'Embarcar' : 'Chamar / esperar'}${G.touch ? '' : ' (E)'}</button></div>`;
+    else if (!this.ride && !this.wait) { const rs = ST.find(st => st.ring && Math.hypot(p.x - st.ring[0], p.z - st.ring[1]) < 2.8 && !p.vehicle); const k = rs && rs.id; if (k && this._autoK !== k && tr.at !== k) { this._autoK = k; this.wait = k; this.call(k); } else if (!k) this._autoK = null; } // t489/t494: chegar no anel já chama o trem
+    // passou por baixo da travessia da baía (de barco / jet ski)?
+    const pv = p.vehicle; if (pv && pv.spec.boat) { const s = Math.sign(pv.z - 215); if (this._ps && s !== this._ps && pv.x < 20 && pv.x > -250) { this.passUnder++; G.ui && G.ui.toast('🌉 Passou por baixo do viaduto do metrô!', 1400); } this._ps = s; } else this._ps = 0;
     if (this.camBtn && this.camBtn.hidden === !!this.ride) { this.camBtn.hidden = !this.ride; if (!this.ride) { this.camMode = 0; this._cp = null; this.camBtn.textContent = '🎥 1/3'; } }
+    // cartão (perto do elevador ou dentro do trem) — só texto do próprio jogo (nomes fixos do tema), sem dados de fora
+    const k = this.nearKiosk(); let html = null; const sfx = G.touch ? '' : ' (E)';
+    if (this.ride) { const r = this.ride; const head = at ? at.name + ' · portas abertas' : 'Próxima: ' + nx.name + ' · ' + Math.ceil(tr.eta) + ' s'; html = M.icon + ' <b>' + head + '</b><div class="stAsk"><button>' + (r.sit != null ? '🧍 Levantar' : at ? '🚪 Descer' : '🪑 Sentar / porta') + sfx + '</button></div>'; }
+    else if (k) { const st = stById(k); html = M.icon + ' <b>' + st.name + '</b> · ' + (tr.at === k ? 'metrô na plataforma' : this.wait ? 'o metrô está chegando…' : 'elevador para a plataforma') + '<div class="stAsk"><button>⬆️ ' + (tr.at === k ? 'Embarcar' : 'Chamar / esperar') + sfx + '</button></div>'; }
     if (!!html === this.card.hidden) this.card.hidden = !html; if (html && this.card._h !== html) { this.card._h = html; this.card.innerHTML = html; }
   }
 }
