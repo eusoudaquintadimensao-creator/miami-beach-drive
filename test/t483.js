@@ -71,7 +71,7 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
     MBD.leaveCar && MBD.leaveCar(); MBD.teleport(m.METRO.kioskA[0], m.METRO.kioskA[1], 0); MBD.sim(5, 1 / 30); const built = Mo.built; const clear = m.METRO.yB - 1.7 - W2.WATER_Y;
     // espera o trem chegar na estação A
     let guard = 0; while (m.trainAt(G.t).at !== 'A' && guard++ < 4000) MBD.sim(3, 1 / 10); const card = !document.getElementById('metroCard').hidden; Mo.act(); const rode = !!Mo.ride;
-    const lx0 = Mo.ride ? Mo.ride.lx : null; G.camYaw = Math.PI / 2; MBD.keys.add('KeyW'); MBD.sim(30, 1 / 30); MBD.keys.delete('KeyW'); const walked = Mo.ride ? Math.abs(Mo.ride.lx - lx0) : 0; const yIn = G.player.y;
+    const lx0 = Mo.ride ? Mo.ride.lx : null; G.camYaw = m.trainAt(G.t).h; /* t494: andar para a frente do trem (a linha agora faz curvas) */ MBD.keys.add('KeyW'); MBD.sim(30, 1 / 30); MBD.keys.delete('KeyW'); const walked = Mo.ride ? Math.abs(Mo.ride.lx - lx0) : 0; const yIn = G.player.y;
     Mo.act(); const sat = Mo.ride && Mo.ride.sit != null; const npcs = Mo.npcs ? Mo.npcs.length : 0; const seats = Mo.seats ? Mo.seats.length : 0;
     let moved = false, x0 = G.player.x; guard = 0; while (m.trainAt(G.t).at !== 'B' && guard++ < 4000) { MBD.sim(3, 1 / 10); if (Math.abs(G.player.x - x0) > 50) moved = true; } const stillIn = !!Mo.ride;
     Mo.act(); Mo.ride && (Mo.ride.lx = 0, Mo.ride.lz = 1.2); Mo.act(); MBD.sim(5, 1 / 30); const off = !Mo.ride, dB = Math.hypot(G.player.x - m.METRO.kioskB[0], G.player.z - m.METRO.kioskB[1]);

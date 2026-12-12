@@ -6,8 +6,8 @@
 //    (setViewOffset, sem mexer na posição da câmera) para a personagem aparecer na parte livre da tela;
 //  • botões fixos nunca vão para cima do rosto: se algum cruzar, a imagem é deslocada até sair.
 // Dentro de carro/moto/barco quem cuida é o msgguard (zona do veículo); aqui é a pé, no metrô e na Linha Panorâmica.
-const MSG = ['toast', 'big', 'note', 'say', 'prompt', 'radio', 'radioSub', 'mis', 'misTime', 'area', 'metroCard', 'panoCard', 'bordoCard', 'giftHud', 'stTip', 'lojaCard', 'orlaCard', 'adCard', 'megaCard', 'pintCard', 'lojaReact', 'dsHint', 'gymGame', 'trainCam492'];
-const FIXED = ['btns', 'touch', 'mapw', 'topR', 'topBar', 'icons', 'quick', 'bPause', 'bEye2', 'bEye3', 'eyeMenu', 'edgeCol', 'bClean', 'drvRightBox', 'trainCamBtn', 'panoCamBtn'];
+const MSG = ['toast', 'big', 'note', 'say', 'prompt', 'radio', 'radioSub', 'mis', 'misTime', 'area', 'metroCard', 'panoCard', 'bordoCard', 'giftHud', 'stTip', 'lojaCard', 'orlaCard', 'adCard', 'megaCard', 'pintCard', 'lojaReact', 'dsHint', 'gymGame', 'trainCam492', 'solaraHi'];
+const FIXED = ['btns', 'touch', 'mapw', 'topR', 'topBar', 'icons', 'quick', 'bPause', 'bEye2', 'bEye3', 'eyeMenu', 'edgeCol', 'bClean', 'drvRightBox', 'trainCamBtn', 'panoCamBtn', 'vida489Hud'];
 export class Hud492 {
   constructor(G) {
     this.G = G; this.off = [0, 0]; this.tgt = [0, 0]; this.moved = 0; this.stats = { ticks: 0, shifts: 0 };
@@ -16,7 +16,20 @@ export class Hud492 {
       '#phone.h492l{justify-content:flex-end;padding-right:calc(var(--sar,0px) + 10px)}#phone.h492l .ph{height:min(700px,94vh);width:min(360px,46vw);border-radius:28px}' +
       '#phone.h492p,#phone.h492l{background:rgba(0,0,0,.18)}';
     document.head.appendChild(st);
+    // t494: celular deitado (paisagem) — no máximo UM aviso grande (MISSÃO! ou recado da Solara) e UMA mensagem por vez; as outras
+    // entram numa fila curta e aparecem em sequência (repetidas são descartadas)
+    this.q = []; this.stats.queued = 0; const ui = G.ui; if (ui && ui.toast && !ui._t494) { const orig = ui.toast.bind(ui); ui._t494 = orig;
+      ui.toast = (html, ms = 3800) => { if (!this.land()) return orig(html, ms); const box = document.getElementById('toast'); if (this.q.some(x => x[0] === html) || (box && [...box.children].some(c => c._h494 === html))) return; this.q.push([html, ms]); if (this.q.length > 4) this.q.shift(); this.stats.queued++; this.pump(); }; }
     G.hud492 = this; this._iv = setInterval(() => { try { this.tick(); } catch (e) { } }, 100);
+  }
+  land() { return innerWidth > innerHeight && innerHeight < 600; }
+  pump() { const box = document.getElementById('toast'); if (!box || !this.G.ui || !this.G.ui._t494) return; if ([...box.children].some(c => !c._gone)) return; const it = this.q.shift(); if (!it) return; this.G.ui._t494(it[0], Math.max(1600, Math.min(it[1], 3200))); const d = box.lastElementChild; if (d) d._h494 = it[0]; }
+  declutter(phOn, ph) {
+    const land = this.land(), big = document.getElementById('big'), bigOn = big && big.classList.contains('on'), notes = document.querySelectorAll('.solNote'); const box = document.getElementById('toast');
+    if (land) { this.pump(); if (box && box.children.length > 1) { const kids = [...box.children]; kids.slice(0, -1).forEach(c => { c._gone = true; c.remove(); }); } } // sobra de antes da fila: fica só a mais nova
+    for (const n of notes) { const hide = land && bigOn; n.style.visibility = hide ? 'hidden' : '';
+      if (phOn && land && ph) { const pr = ph.querySelector('.ph'); const r = pr && pr.getBoundingClientRect(); n.style.translate = ''; const q = n.getBoundingClientRect(); if (r && q.right > r.left - 8) { const maxW = Math.max(220, r.left - 16); n.style.maxWidth = maxW + 'px'; const q2 = n.getBoundingClientRect(); n.style.translate = Math.round(8 - q2.left) + 'px 0'; n._t494 = 1; } }
+      else if (n._t494) { n.style.translate = ''; n.style.maxWidth = ''; n._t494 = 0; } }
   }
   head() { // retângulo da cabeça na tela (com a câmera como está agora)
     const G = this.G, cam = G.camera, h = G.hero; if (!h || !cam) return null; const hk = Math.max(0.9, Math.min(1.5, h.heightK || 1));
@@ -29,7 +42,7 @@ export class Hud492 {
   tick() {
     const G = this.G; this.stats.ticks++; if (!G.started) return; const cam = G.camera; const W = innerWidth, H = innerHeight, port = H > W;
     const ph = document.getElementById('phone'), phOn = ph && !ph.hidden && G.phoneOpen; if (ph) { ph.classList.toggle('h492p', !!phOn && port); ph.classList.toggle('h492l', !!phOn && !port); }
-    const inVeh = !!(G.player && G.player.vehicle);
+    this.declutter(phOn, ph); const inVeh = !!(G.player && G.player.vehicle);
     // 1) enquadramento: tira a cabeça de baixo do celular aberto e dos botões fixos
     const raw = this.headRaw(); let want = [0, 0];
     if (raw) {
@@ -46,7 +59,7 @@ export class Hud492 {
     if (phOn) { const r = this.vis(ph.querySelector('.ph')); if (r) hud.push(r); }
     const placed = [];
     for (const el of els) {
-      if (el._g) continue; // msgguard é o dono agora
+      if (el._g || el._t494) continue; // msgguard (ou o celular deitado) é o dono agora
       const g = el._h492 || { dx: 0, dy: 0 }; const r1 = this.vis(el); if (!r1) { continue; }
       const r = mv(r1, -g.dx, -g.dy);
       if (!ov(r, Z) && !placed.some(p => ov(r, p))) { this.reset(el); placed.push(r); continue; }
