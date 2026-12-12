@@ -6,14 +6,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const fails = []; const
   const page = await b.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message)); const touch = W < 900; await page.setViewport({ width: W, height: H, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
   await page.goto('http://localhost:' + PORT + '/?q=low', { waitUntil: 'load', timeout: 180000 }); await page.evaluate((K) => localStorage.setItem(K + '-casa-v1', JSON.stringify({ intro: true, visits: 1 })), KEY);
   await page.waitForFunction('window.MBD_READY === true', { timeout: 300000 }); await page.evaluate(() => { MBD.home().data.intro = true; }); await page.click('#play');
-  await page.waitForFunction('MBD.nov() && MBD.nov().loaded && MBD.nov().get("arcade")', { timeout: 180000 }); await sleep(800);
+  await page.waitForFunction('MBD.nov() && MBD.nov().loaded && MBD.nov().get("arcade") && MBD.nov().get("ride")', { timeout: 180000 }); await sleep(800);
   const shot = async (n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: SHOTS + '/' + n + '.png' }); } };
   // fachada
   const info = await page.evaluate(async () => { const M = await import(new URL('src/arcade495.js', location.href)); const A = M.ARCADE; MBD.teleport(A.x + A.hw + 30, A.z + 8, -Math.PI / 2 - 0.3); MBD.sim(40, 1 / 30); return { x: A.x, z: A.z, hw: A.hw, n: M.GAMES.length }; });
   ok(info.n >= 6, 'pelo menos 6 jogos (' + info.n + ')'); await sleep(600); await shot('mall-fora-' + TAG);
   const ent = await page.evaluate((I) => { const a = MBD.nov().get('arcade'); MBD.teleport(I.x + I.hw + 3, I.z, -Math.PI / 2); MBD.sim(10, 1 / 30); const card = !document.getElementById('arcadeCard').hidden; const r = a.act(); MBD.sim(20, 1 / 30); const p = window.__G.player; return { card, r, inside: a.inside(p.x, p.z), inner: !!a.inner, roof: a.roof.visible }; }, info);
   ok(ent.card && ent.r && ent.inside && ent.inner && !ent.roof, 'entrar no shopping (cartão, act, dentro, interior montado, teto oculto) ' + JSON.stringify(ent));
-  await page.evaluate(() => { const p = window.__G.player; MBD.teleport(p.x - 4, p.z + 1, -Math.PI / 2 - 0.4); MBD.sim(20, 1 / 30); }); await sleep(500); await shot('mall-dentro-' + TAG);
+  await page.evaluate(() => { const p = window.__G.player; MBD.teleport(p.x - 4, p.z + 5.5, -Math.PI / 2 - 0.3); MBD.sim(20, 1 / 30); }); await sleep(500); await shot('mall-dentro-' + TAG);
   const games = await page.evaluate(() => [...MBD.nov().get('arcade').cabs.map(c => c.g.id)]);
   for (const id of games) {
     const r = await page.evaluate((id) => { const a = MBD.nov().get('arcade'), c = a.cabs.find(q => q.g.id === id); const dz = c.face ? -1.3 : 1.3; MBD.teleport(c.x, c.z + dz, c.face ? Math.PI : 0); MBD.sim(3, 1 / 30); const near = a.nearCab() === c; const opened = a.act(); const ov = document.getElementById('arcadeOv'); return { near, opened, ov: !!ov, paused: window.__G.paused }; }, id);
@@ -37,6 +37,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const fails = []; const
     if (id === 'hoquei' || id === 'frutas') await shot('fim-' + id + '-' + TAG);
     const ex = await page.evaluate(() => { document.getElementById('arcadeExit').click(); return { gone: !document.getElementById('arcadeOv'), paused: window.__G.paused, game: !!MBD.nov().get('arcade').game }; });
     ok(ex.gone && !ex.paused && !ex.game, id + ': Sair fecha e despausa');
+  }
+
+  // bicicletas e patinetes: montar, pedalar (joystick/teclas), câmera atrás, botão Descer
+  for (const type of ['bike', 'scoot']) {
+    const r = await page.evaluate((type) => { const R = MBD.nov().get('ride'); const b = R.list.find(q => q.type === type); if (!b) return { none: true, n: R.list.length };
+      MBD.teleport(b.x + 1.2, b.z, -Math.PI / 2); MBD.sim(5, 1 / 30); const card = !document.getElementById('ride495Card').hidden; const ok1 = R.act(); const x0 = b.x, z0 = b.z;
+      for (let i = 0; i < 150; i++) { R.drive(1 / 30, i > 90 ? 0.4 : 0, 1); } MBD.sim(10, 1 / 30); const p = window.__G.player; return { n: R.list.length, card, ok1, riding: !!R.riding, moved: Math.hypot(b.x - x0, b.z - z0), pOn: Math.hypot(p.x - b.x, p.z - b.z) < 0.5, btn: !document.getElementById('ride495Btn').hidden }; }, type);
+    ok(!r.none && r.card && r.ok1 && r.riding && r.moved > 8 && r.pOn && r.btn, type + ': montar e andar ' + JSON.stringify(r));
+    await page.keyboard.down('KeyW'); await sleep(1500); await page.keyboard.up('KeyW'); await sleep(300); await shot('anda-' + type + '-' + TAG);
+    const d = await page.evaluate(() => { document.getElementById('ride495Btn').click(); const R = MBD.nov().get('ride'); return { riding: !!R.riding, btn: document.getElementById('ride495Btn').hidden }; });
+    ok(!d.riding && d.btn, type + ': botão Descer');
   }
   // recorde salvo e teto diário (não dá para farmar)
   const cap = await page.evaluate(async () => { const a = MBD.nov().get('arcade'); const v = MBD.nov().get('vida'); const c0 = v.count; let tot = 0; for (let k = 0; k < 10; k++) tot += a.reward('frutas', 999); const saved = JSON.parse(localStorage.getItem('${KEY}') || '{}'); return { tot, got: a.data.got.frutas, dc: v.count - c0, best: a.data.best }; });
