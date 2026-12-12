@@ -68,7 +68,7 @@ export const BLOCKS = [];
 {
   const IX = [60, 180, 300];
   for (let i = 0; i < 2; i++) for (let j = 0; j < 8; j++)
-    BLOCKS.push({ x0: IX[i], x1: IX[i + 1], z0: Z9[j], z1: Z9[j + 1], kind: i === 1 ? 'deco' : 'hotel', lojas: i === 1 && j === 5, estab: i === 1 && j === 4, estab2: i === 1 && j === 3 }); /* t483: estab2 = +4 lojas (padaria, livraria, floricultura, pizzaria) */ /* estab: café, lanchonete, surf shop e sorveteria (src/estab.js) */ // lojas: frente da orla com as duas lojas (src/boutique.js)
+    BLOCKS.push({ x0: IX[i], x1: IX[i + 1], z0: Z9[j], z1: Z9[j + 1], kind: i === 1 ? 'deco' : 'hotel', lojas: i === 1 && j === 5, estab: i === 1 && j === 4, estab2: i === 1 && j === 3, estab3: i === 1 && j === 6 }); /* t483: estab2 = +4 lojas (padaria, livraria, floricultura, pizzaria) */ /* estab: café, lanchonete, surf shop e sorveteria (src/estab.js) */ // lojas: frente da orla com as duas lojas (src/boutique.js)
   const MX = [-660, -540, -420, -300];
   for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) {
     const b = { x0: MX[i], x1: MX[i + 1], z0: Z9[j], z1: Z9[j + 1], kind: 'tower' };
@@ -587,7 +587,7 @@ export function buildWorld(scene, Q) {
           const w = Math.min(14 + R() * 16, sd.a1 - 1 - a); if (w < 10) break;
           const h = hmin + R() * (hmax - hmin);
           const cz = a + w / 2;
-          if ((b.lojas || (b.estab && a < 130 && a + w > 19) || (b.estab2 && a < -21 && a + w > -131)) && sd.ry > 0) { decoSkip(); a += w; continue; } // lugar das lojas da orla: consome o mesmo sorteio para o resto da cidade não mudar
+          if ((b.lojas || (b.estab && a < 130 && a + w > 19) || (b.estab2 && a < -21 && a + w > -131) || (b.estab3 && a < 377 && a + w > 319)) && sd.ry > 0) { decoSkip(); a += w; continue; } // lugar das lojas da orla: consome o mesmo sorteio para o resto da cidade não mudar
           const r = decoBuilding(sd.fixed, cz, w - 0.6, deep - 2, Math.round(h / 3.5) * 3.5 + 0.5, sd.ry);
           if (b.kind === 'deco' && sd.ry > 0 && !flamingoAt.set && Math.abs(cz + 220) < 25) { flamingoAt.x = sd.fixed + deep / 2; flamingoAt.z = cz; flamingoAt.set = 1; }
           a += w;
