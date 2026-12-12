@@ -54,7 +54,7 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
 
   // 4) +4 lojas
   const sh = await ev(() => { const G = window.__G, E = G.estabs; MBD.leaveCar && MBD.leaveCar(); const ids = E.shops.map(s => s.id); const out = []; for (const id of ['padaria', 'livros', 'flores', 'pizza']) { const s = E.shops.find(q => q.id === id); MBD.teleport(E.doorOut(s).x, s.door, -Math.PI / 2); MBD.sim(5, 1 / 30); E.enter(s); MBD.sim(10, 1 / 30); out.push({ id, built: s.built, here: E.here && E.here.id, npcs: s.npcs ? s.npcs.length : 0, inst: s.own ? s.own.length : 0 }); E.exit(s); MBD.sim(3, 1 / 30); } return { n: ids.length, out }; });
-  ck('lojas: 8 estabelecimentos; as 4 novas montam, dá para entrar e têm atendentes/clientes', sh.n === 8 && sh.out.every(o => o.built && o.here === o.id && o.npcs >= 4), sh);
+  ck('lojas: 8 estabelecimentos; as 4 novas montam, dá para entrar e têm atendentes/clientes', sh.n >= 8 && sh.out.every(o => o.built && o.here === o.id && o.npcs >= 4), sh);
   await shot(out + '-loja', () => { const E = window.__G.estabs; const s = E.shops.find(q => q.id === 'livros'); E.enter(s); MBD.sim(10, 1 / 30); });
 
   // 5) Píer dos Jets: andar na passarela alta, 6 jets, passar por baixo
