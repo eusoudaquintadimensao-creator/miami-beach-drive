@@ -6,7 +6,7 @@
 //    (setViewOffset, sem mexer na posição da câmera) para a personagem aparecer na parte livre da tela;
 //  • botões fixos nunca vão para cima do rosto: se algum cruzar, a imagem é deslocada até sair.
 // Dentro de carro/moto/barco quem cuida é o msgguard (zona do veículo); aqui é a pé, no metrô e na Linha Panorâmica.
-const MSG = ['toast', 'big', 'note', 'say', 'prompt', 'radio', 'radioSub', 'mis', 'misTime', 'area', 'metroCard', 'panoCard', 'bordoCard', 'giftHud', 'stTip', 'lojaCard', 'orlaCard', 'adCard', 'megaCard', 'pintCard', 'lojaReact', 'dsHint', 'gymGame', 'trainCam492', 'solaraHi'];
+const MSG = ['loja496Card', 'arcadeCard', 'ride495Card', 'toast', 'big', 'note', 'say', 'prompt', 'radio', 'radioSub', 'mis', 'misTime', 'area', 'metroCard', 'panoCard', 'bordoCard', 'giftHud', 'stTip', 'lojaCard', 'orlaCard', 'adCard', 'megaCard', 'pintCard', 'lojaReact', 'dsHint', 'gymGame', 'trainCam492', 'solaraHi'];
 const FIXED = ['btns', 'touch', 'mapw', 'topR', 'topBar', 'icons', 'quick', 'bPause', 'bEye2', 'bEye3', 'eyeMenu', 'edgeCol', 'bClean', 'drvRightBox', 'trainCamBtn', 'panoCamBtn', 'vida489Hud', 'ride495Btn'];
 export class Hud492 {
   constructor(G) {
@@ -28,6 +28,8 @@ export class Hud492 {
     const land = this.land(), big = document.getElementById('big'), bigOn = big && big.classList.contains('on'), notes = document.querySelectorAll('.solNote'); const box = document.getElementById('toast');
     if (land) { this.pump(); if (box && box.children.length > 1) { const kids = [...box.children]; kids.slice(0, -1).forEach(c => { c._gone = true; c.remove(); }); } } // sobra de antes da fila: fica só a mais nova
     for (const n of notes) { const hide = land && bigOn; n.style.visibility = hide ? 'hidden' : '';
+      { const mt = this.G.nov && this.G.nov.get && this.G.nov.get('metro'); const out = !!(mt && mt.ride && (mt.camMode || 0) === 1); // t496: câmera de fora do trem — aviso compacto no canto, longe do trem
+        if (out) { n.style.maxWidth = Math.min(300, Math.max(210, Math.round(innerWidth * 0.42))) + 'px'; n.style.translate = ''; const q = n.getBoundingClientRect(); n.style.translate = Math.round(8 - q.left) + 'px 0'; n.style.opacity = '0.92'; n._t496 = 1; continue; } else if (n._t496) { n.style.maxWidth = ''; n.style.translate = ''; n.style.opacity = ''; n._t496 = 0; } }
       if (phOn && land && ph) { const pr = ph.querySelector('.ph'); const r = pr && pr.getBoundingClientRect(); n.style.translate = ''; const q = n.getBoundingClientRect(); if (r && q.right > r.left - 8) { const maxW = Math.max(220, r.left - 16); n.style.maxWidth = maxW + 'px'; const q2 = n.getBoundingClientRect(); n.style.translate = Math.round(8 - q2.left) + 'px 0'; n._t494 = 1; } }
       else if (n._t494) { n.style.translate = ''; n.style.maxWidth = ''; n._t494 = 0; } }
   }
