@@ -1111,7 +1111,7 @@ body.eyeRow #solaraHi,body.eyeRow .solNote{top:var(--eyeB,60px)!important}
 #panoCard .pcB{flex-wrap:wrap}
 
 /* t489: moedas + energia + cartão da barbearia/quiz */
-#vida489Hud{position:absolute;right:calc(var(--sar,0px) + 10px);top:calc(var(--sat,0px) + 112px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;z-index:5}
+#vida489Hud{position:absolute;right:calc(var(--sar,0px) + 10px);top:calc(var(--sat,0px) + 150px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;z-index:5}
 #vida489Hud .vc{background:rgba(0,0,0,.45);color:#ffd84d;font-weight:800;font-size:14px;padding:3px 9px;border-radius:12px;text-shadow:0 1px 2px #000}
 #vida489Hud .ve{width:92px;height:8px;background:rgba(0,0,0,.45);border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.6)}
 #vida489Hud .ve i{display:block;height:100%;width:100%;background:#4dffa0}
