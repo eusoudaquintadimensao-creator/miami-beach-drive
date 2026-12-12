@@ -1121,3 +1121,10 @@ body.eyeRow #solaraHi,body.eyeRow .solNote{top:var(--eyeB,60px)!important}
 #vida489Card button{border:2px solid rgba(255,255,255,.7);background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:6px 10px;font-size:13px}
 #vida489Card button.hot{background:#ffd84d;color:#222}
 #vida489Card .vsub{opacity:.9;font-size:13px;margin-top:3px}
+
+/* t490: missões a bordo da Linha Panorâmica */
+#bordoCard{position:absolute;left:calc(var(--sal,0px) + 10px);bottom:calc(var(--sab,0px) + 210px);max-width:min(78vw,340px);pointer-events:auto;background:rgba(20,24,28,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1.5px solid rgba(255,255,255,.85);border-radius:12px;padding:7px 10px;color:#fff;font-size:13px;z-index:6}
+#bordoCard[hidden]{display:none}
+#bordoCard .stAsk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#bordoCard button{border:2px solid rgba(255,255,255,.7);background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:5px 9px;font-size:12px}
+#bordoCard .vsub{opacity:.92;margin-top:2px}

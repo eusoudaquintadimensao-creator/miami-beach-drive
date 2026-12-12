@@ -79,6 +79,7 @@ const TA = VMAX / P.acc, DA = 0.5 * P.acc * TA * TA;
 function legS(d, u) { if (d <= 2 * DA) { const th = Math.sqrt(d / P.acc); return u < th ? 0.5 * P.acc * u * u : d - 0.5 * P.acc * (2 * th - u) ** 2; } const TC = (d - 2 * DA) / VMAX; if (u < TA) return 0.5 * P.acc * u * u; if (u < TA + TC) return DA + VMAX * (u - TA); const w = Math.min(TA, u - TA - TC); return DA + VMAX * TC + VMAX * w - 0.5 * P.acc * w * w; }
 const LEGS = ST.map((s, i) => ({ from: i, to: (i + 1) % ST.length, d: LEGD[i], T: legTv(LEGD[i], VMAX) }));
 const CYCLE = LEGS.reduce((a, l) => a + P.dwell + l.T, 0);
+export const PANO_GEOM = { ST, CAR_OFF, FLOOR, W, TL }; // t490: usado por src/bordo490.js (plataforma andável, figurantes, missões)
 export const PANO_INFO = { len: PATH.len, cycle: CYCLE, vmax: VMAX, minR: PATH.minR, trainLen: TL, cars: NC, ceil: CEIL, deck: P.YB, stations: ST.map(s => s.name) };
 function trainState(t) {
   let c = ((t % CYCLE) + CYCLE) % CYCLE;

@@ -534,6 +534,7 @@ G.setVolume = (v) => { v = Math.max(0, Math.min(1, +v || 0)); const A = G.audio;
 function horn() { if (!G.player.vehicle) return; G.audio.horn(); const p = G.player; for (const c of G.crowd.peds) if (Math.hypot(c.x - p.x, c.z - p.z) < 14 && c.mode !== 'dodge' && c.mode !== 'lie') { c.mode = 'wave'; c.t = 1.5; c.h = Math.atan2(p.x - c.x, p.z - c.z); } }
 let photoReq = false;
 function photo() { if (!G.started || G.paused) return; photoReq = true; G.audio.chime('photo'); }
+G.photo = photo; // t490: missão de fotos pela janela da Linha Panorâmica
 
 // ---------------- entrar e sair
 // t398: só o veículo MAIS PERTO, medido até a lateral/porta (borda da carroceria), até ~3,5 m; sem prioridade por tipo, sem buscar longe
