@@ -48,18 +48,20 @@ export class Lojas496 {
   build(s) {
     if (s.g) return; const g = s.g = new THREE.Group(); g.position.set(s.x, surfaceY(s.x, s.z) - 0.02, s.z); g.rotation.y = s.th; this.g.add(g); const own = s.own = []; const hw = s.W / 2, hd = s.D / 2, H = 4.6;
     const std = (o) => { const m = new THREE.MeshStandardMaterial(o); own.push(m); return m; }, bas = (o) => { const m = new THREE.MeshBasicMaterial(Object.assign({ toneMapped: false }, o)); own.push(m); return m; };
-    const box = (sx, sy, sz, x, y, z, m, par = g) => { const geo = new THREE.BoxGeometry(sx, sy, sz); own.push(geo); const ms = new THREE.Mesh(geo, m); ms.position.set(x, y, z); par.add(ms); return ms; };
+    const bag = new Map(); // t498: caixas de parede/fachada/vidro da fachada viram 1 malha por material (menos chamadas de desenho)
+    const box = (sx, sy, sz, x, y, z, m, par = g, keep = false) => { if (!keep && par === g && (m === wallM || m === facM || m === glassM)) { const gg = new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z); if (!bag.has(m)) bag.set(m, []); bag.get(m).push(gg); return null; } const geo = new THREE.BoxGeometry(sx, sy, sz); own.push(geo); const ms = new THREE.Mesh(geo, m); ms.position.set(x, y, z); par.add(ms); return ms; };
     const wallM = std({ color: s.wall, roughness: 0.7 }), facM = std({ color: s.facade, roughness: 0.5 }), glassM = std({ color: 0x8fc8f0, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.6, depthWrite: false, emissive: 0x16324a, emissiveIntensity: 0.6 });
     box(s.W, H, 0.35, 0, H / 2, -hd + 0.17, wallM); box(0.35, H, s.D, -hw + 0.17, H / 2, 0, wallM); box(0.35, H, s.D, hw - 0.17, H / 2, 0, wallM);
     // frente: pilares coloridos, vitrines e porta aberta
     box(hw - 1.4, 1.0, 0.4, -(hw + 1.4) / 2, 0.5, hd - 0.17, facM); box(hw - 1.4, 1.0, 0.4, (hw + 1.4) / 2, 0.5, hd - 0.17, facM); box(hw - 1.4, H - 3.1, 0.4, -(hw + 1.4) / 2, 3.1 + (H - 3.1) / 2, hd - 0.17, facM); box(hw - 1.4, H - 3.1, 0.4, (hw + 1.4) / 2, 3.1 + (H - 3.1) / 2, hd - 0.17, facM);
     box(2.8, H - 2.7, 0.4, 0, 2.7 + (H - 2.7) / 2, hd - 0.17, facM); box(hw - 1.4, 2.1, 0.08, -(hw + 1.4) / 2, 2.05, hd - 0.17, glassM); box(hw - 1.4, 2.1, 0.08, (hw + 1.4) / 2, 2.05, hd - 0.17, glassM);
     for (const sx of [-1, 1]) for (const xx of [1.4, (hw + 1.4) / 2, hw - 0.4]) box(0.12, 2.1, 0.46, sx * xx, 2.05, hd - 0.17, facM); // caixilhos das vitrines
-    s.roof = box(s.W + 0.6, 0.3, s.D + 0.6, 0, H + 0.15, 0, facM);
+    s.roof = box(s.W + 0.6, 0.3, s.D + 0.6, 0, H + 0.15, 0, facM, g, true);
     const awT = canvasTex(256, 64, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = s.aw[i % 2]; c.fillRect(i * 32, 0, 32, h); } c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(0, h - 8, w, 8); }); own.push(awT); awT.wrapS = THREE.RepeatWrapping; awT.repeat.set(s.W / 4, 1);
     const awG = new THREE.PlaneGeometry(s.W - 0.4, 1.6); own.push(awG); const aw = new THREE.Mesh(awG, std({ map: awT, roughness: 0.8, side: THREE.DoubleSide })); aw.position.set(0, 3.0, hd + 0.65); aw.rotation.x = -Math.PI / 2 + 0.55; g.add(aw);
     const sgT = canvasTex(1024, 192, (c, w, h) => { c.fillStyle = '#1a1226'; c.fillRect(0, 0, w, h); c.fillStyle = s.neon; c.fillRect(0, h - 10, w, 10); c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = '900 78px sans-serif'; c.fillText(s.icon + ' ' + s.name.toUpperCase(), w / 2, 92); c.fillStyle = s.neon; c.font = '700 38px sans-serif'; c.fillText(s.sub, w / 2, 152); }); own.push(sgT);
     const sgG = new THREE.PlaneGeometry(Math.min(s.W - 1, 11), 2.0); own.push(sgG); const sg = new THREE.Mesh(sgG, bas({ map: sgT })); sg.position.set(0, H - 0.6, hd + 0.04); g.add(sg);
+    for (const [m, list] of bag) { const pos = [], nor = []; for (const q of list) { const t = q.toNonIndexed(); pos.push(...t.attributes.position.array); nor.push(...t.attributes.normal.array); q.dispose(); t.dispose(); } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); own.push(geo); g.add(new THREE.Mesh(geo, m)); }
     s.outside = true;
   }
   buildInner(s) {
@@ -121,7 +123,7 @@ export class Lojas496 {
     c.append(el('div', s.icon + ' ' + s.name + ' — “' + s.hi[Math.floor(G.t / 6) % s.hi.length] + '”')); s.items.forEach((it, i) => btn(it[0] + (it[1] ? ' ' + LOJAS.money + it[1] : '') + (it[2] === 'col' && this.data.own.includes(s.id + ':' + i) ? ' ✓' : ''), 'buy', i)); btn('🚪 Sair', 'out', 0, '#555'); }
   update(dt, t, camera) {
     const G = this.G, p = G.player; if (!p || !G.started) return; const cx = camera.position.x, cz = camera.position.z; let here = null;
-    for (const s of this.shops) { const d = Math.hypot(cx - s.x, cz - s.z); if (!s.g && d < 450) this.build(s); if (!s.g) continue; s.g.visible = d < 700; if (d < 60) this.buildInner(s); else if (d > 100) this.dropInner(s);
+    for (const s of this.shops) { const d = Math.hypot(cx - s.x, cz - s.z); if (!s.g && d < 320) this.build(s); if (!s.g) continue; s.g.visible = d < 420; if (d < 60) this.buildInner(s); else if (d > 100) this.dropInner(s);
       const inn = !p.vehicle && this.inside(s, p.x, p.z); if (inn) here = s; s.roof.visible = !inn; if (s.inner && d < 40) this.pose(s, t); }
     if (here !== this.here) { this.here = here; this.quiz = null; this.card._k = null; if (here) this.toast(here.icon + ' ' + here.name + ': “' + here.hi[0] + '”', 2000); }
     { const rm = G.env && G.env.rainMesh; if (rm && (here || this._rain)) { rm.layers.set(here ? 31 : 0); this._rain = !!here; } }
