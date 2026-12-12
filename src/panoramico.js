@@ -79,6 +79,7 @@ const TA = VMAX / P.acc, DA = 0.5 * P.acc * TA * TA;
 function legS(d, u) { if (d <= 2 * DA) { const th = Math.sqrt(d / P.acc); return u < th ? 0.5 * P.acc * u * u : d - 0.5 * P.acc * (2 * th - u) ** 2; } const TC = (d - 2 * DA) / VMAX; if (u < TA) return 0.5 * P.acc * u * u; if (u < TA + TC) return DA + VMAX * (u - TA); const w = Math.min(TA, u - TA - TC); return DA + VMAX * TC + VMAX * w - 0.5 * P.acc * w * w; }
 const LEGS = ST.map((s, i) => ({ from: i, to: (i + 1) % ST.length, d: LEGD[i], T: legTv(LEGD[i], VMAX) }));
 const CYCLE = LEGS.reduce((a, l) => a + P.dwell + l.T, 0);
+P.trains = Math.max(P.trains, Math.ceil(CYCLE / 170)); // t497: um trem a cada ≤ ~3 min (vagões com geometria/material compartilhados)
 // t493: viaduto que SOBE e DESCE — nas estações fica a 30 m (plataformas iguais); entre elas sobe suave em pilares altos:
 // ~52 m sobre a cidade e até ~66 m sobre o mar e as pontes para as ilhas (dá para ver a cidade inteira). Rampa em cosseno
 // de ~380 m (inclinação máx. ~7 %). DH[] é calculado uma vez (amostra a cada ~2 m) depois do Play.
@@ -247,7 +248,7 @@ export class Panoramico {
   }
   placeTrains(cx, cz) {
     let nearK = -1, nd = 1e9;
-    for (const T of this.trains) { const st = T.st = this.stateOf(T.k), c = pathAt(st.s), d = Math.hypot(cx - c.x, cz - c.z); const vis = d < 1700 || (this.ride && this.ride.k === T.k); T.vis = vis; T.d = d; if (d < nd) { nd = d; nearK = T.k; }
+    for (const T of this.trains) { const st = T.st = this.stateOf(T.k), c = pathAt(st.s), d = Math.hypot(cx - c.x, cz - c.z); const vis = d < (T.k === 0 ? 1700 : 1100) || (this.ride && this.ride.k === T.k); T.vis = vis; T.d = d; if (d < nd) { nd = d; nearK = T.k; }
       for (let i = 0; i < NC; i++) { const cg = T.cars[i]; cg.visible = vis; if (!vis) continue; const q = this.carPose(st, i), sc = st.s + CAR_OFF[i]; cg.position.set(q.x, FLOOR + deckH(sc), q.z); cg.rotation.order = 'YXZ'; cg.rotation.y = q.h; cg.rotation.x = -Math.atan(slopeAt(sc)); } }
     return { nearK, nd };
   }
@@ -350,7 +351,7 @@ export class Panoramico {
   // ------------------------------------------------------------ estação e embarque (o trem chega em até 3 s)
   nearStation() { const p = this.G.player; if (!p) return null; const v = p.vehicle; if (v && (v.spec && (v.spec.boat || v.spec.air) || v.type === 'heli' || v.type === 'plane')) return null; let best = null, bd = 13; for (let i = 0; i < ST.length; i++) { const d = Math.hypot(p.x - ST[i].kx, p.z - ST[i].kz); if (d < bd) { bd = d; best = i; } } return best; }
   trainAtStation(i, minLeft = 0) { for (let k = 0; k < P.trains; k++) { const s = this.stateOf(k); if (s.at === i && s.left >= minLeft) return k; } return -1; }
-  arrivalIn(k, i) { for (let e = 0; e < CYCLE + 1; e += 0.25) { const a = trainState(this.now() + e + k * CYCLE / P.trains), b = trainState(this.now() + e + 0.25 + k * CYCLE / P.trains); if (a.at !== i && b.at === i) return e + 0.25; } return CYCLE; }
+  arrivalIn(k, i) { for (let e = 0; e < Math.min(CYCLE + 1, CYCLE / P.trains + P.dwell + 2); e += 0.25) { const a = trainState(this.now() + e + k * CYCLE / P.trains), b = trainState(this.now() + e + 0.25 + k * CYCLE / P.trains); if (a.at !== i && b.at === i) return e + 0.25; } return CYCLE; }
   // chama o trem: o mais próximo de chegar é adiantado para encostar na plataforma em até 3 s
   call(i) {
     if (this.ride || i == null) return 0; if (this.trainAtStation(i, 2) >= 0) return 0;
@@ -490,7 +491,7 @@ export class Panoramico {
     if (this.ride) { const r = this.ride, st = this.stateOf(r.k), C = P.cars[this.carOf(r.lz)], at = st.at != null; const acts = { mapa: '<button data-a="map">🗺️ Rota</button>', ilhas: '<button data-a="map">🗺️ Rota</button>', espaco: '<button data-a="tel">🔭 Telescópio</button>', licoes: '<button data-a="lesson">📚 Inglês</button><button data-a="quiz">🧠 Quiz</button>', loja: '<button data-a="shop" class="big2">🛡️ Armaduras</button><button data-a="coco">🥥</button>' };
       const z = (C && ({ mirante: 'mapa', ilhas: 'ilhas', espaco: 'espaco', licoes: 'licoes', lojas: 'loja' })[C.id]) || 'mapa';
       return `<div class="pcT">${C.e} Vagão ${this.carOf(r.lz) + 1}/${NC} · <b>${C.n}</b></div><div class="pcS">${at ? `<b>${ST[st.at].name}</b> · portas abertas` : `Próxima: <b>${ST[st.next].name}</b> · ${Math.ceil(st.eta)} s`}</div><div class="pcB">${acts[z]}<button data-a="view">${this.view === 'vista' ? '🧍 Corpo' : '👀 Paisagem'}</button>${at ? `<button data-a="act" class="big">🚪 Descer${G.touch ? '' : ' (E)'}</button>` : '<button data-a="skip">⏩ Próx.</button>'}</div>`; }
-    if (ns != null) { const k = this.trainAtStation(ns, 0.3); return `<div class="pcT">${P.icon} <b>${ST[ns].name}</b> · ${ST[ns].tag}</div><div class="pcS">${k >= 0 ? 'Metrô na plataforma — portas abertas!' : this.wait === ns ? `Metrô chegando… ${this.etaTo(ns)} s` : `${P.line} · chega em ${Math.min(P.callT, this.etaTo(ns))} s`}</div><div class="pcB"><button data-a="act" class="big">🚞 Entrar no metrô${G.touch ? '' : ' (E)'}</button></div>`; }
+    if (ns != null) { const k = this.trainAtStation(ns, 0.3); return `<div class="pcT">${P.icon} <b>${ST[ns].name}</b> · ${ST[ns].tag}</div><div class="pcS">${k >= 0 ? 'Metrô na plataforma — portas abertas!' : this.wait === ns ? `Metrô chegando… ${this.etaTo(ns)} s` : `${P.line} · chega em ${Math.min(P.callT, this.etaTo(ns))} s`}</div><div class="pcB"><button data-a="act" class="big">${k >= 0 ? '🚞 Entrar no metrô' : '🚆 Chamar trem'}${G.touch ? '' : ' (E)'}</button></div>`; }
     return null;
   }
   renderCard(ns) { const html = this.cardHtml(ns); if (!!html === this.card.hidden) this.card.hidden = !html; if (html && this.card._h !== html) { this.card._h = html; this.card.innerHTML = html; } }

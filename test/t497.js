@@ -1,0 +1,53 @@
+// t497: vários trens em cada linha (≤ ~3 min entre eles), botão Chamar trem em todas as estações (chega em ≤ 10 s),
+// embarque em cada estação, viagem, 3 câmeras, descida em outra estação — Linha Branca (metrô) e Linha Panorâmica
+const puppeteer = require('puppeteer-core'); const fs = require('fs');
+const PORT = process.env.PORT || 8811, KEY = process.env.KEYP || 'mbd', SHOTS = process.env.SHOTS || ''; const W = +process.argv[2] || 390, H = +process.argv[3] || 844, TAG = process.argv[4] || 'x';
+const sleep = ms => new Promise(r => setTimeout(r, ms)); const fails = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails.push(m); };
+(async () => { const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader'] });
+  const page = await b.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message)); const touch = W < 900; await page.setViewport({ width: W, height: H, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
+  await page.goto('http://localhost:' + PORT + '/?q=low', { waitUntil: 'load', timeout: 180000 }); await page.evaluate((K) => localStorage.setItem(K + '-casa-v1', JSON.stringify({ intro: true, visits: 1 })), KEY);
+  await page.waitForFunction('window.MBD_READY === true', { timeout: 300000 }); await page.evaluate(() => { MBD.home().data.intro = true; }); await page.click('#play');
+  await page.waitForFunction('MBD.nov() && MBD.nov().loaded && MBD.nov().get("metro")', { timeout: 180000 }); await sleep(800);
+  const shot = async (n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: SHOTS + '/' + n + '.png' }); } };
+  const ev = (f, ...a) => page.evaluate(f, ...a);
+  const info = await ev(async () => { const m = await import(new URL('src/metro.js', location.href)); const Mo = MBD.nov().get('metro'); const k = Mo.stations[0].kiosk; MBD.teleport(k[0], k[1], 0); MBD.sim(3, 1 / 20);
+    const T = m.METRO_TIMES; const g0 = (Mo.ghosts || []).map(g => [g.position.x, g.position.z]); MBD.sim(6, 1 / 20); const g1 = (Mo.ghosts || []).map(g => [g.position.x, g.position.z]); const moved = g0.filter((p, i) => Math.hypot(p[0] - g1[i][0], p[1] - g1[i][1]) > 1).length;
+    return { n: T.NSETS, space: Math.round(T.SPACE), ghosts: (Mo.ghosts || []).length, moved, ids: Mo.stations.map(s => s.id) }; });
+  ok(info.n >= 3 && info.ghosts === info.n - 1 && info.space <= 185, 'Linha Branca: ' + info.n + ' trens, um a cada ' + info.space + ' s');
+  ok(info.moved >= 1, 'outros trens andando na linha (' + info.moved + ' se moveram)');
+  const mapShot = async (name, pano) => { if (!SHOTS) return; await ev(async (pano) => { const m = await import(new URL(pano ? 'src/panoramico.js' : 'src/metro.js', location.href)); const c = document.createElement('canvas'); c.id = 't497map'; c.width = 900; c.height = 700; Object.assign(c.style, { position: 'fixed', left: '0', top: '0', zIndex: 99, background: '#0d2a3d', width: Math.min(innerWidth, 900) + 'px', height: Math.min(innerHeight, 700) + 'px' }); document.body.appendChild(c); const g = c.getContext('2d');
+      const pts = []; const L = pano ? m.PANO_INFO.len : m.METRO_TIMES.LEN; for (let s = 0; s < L; s += L / 400) { const q = m.pathAt(s); pts.push([q.x, q.z]); } let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } const sc = Math.min(800 / (x1 - x0), 560 / (z1 - z0)); const X = x => 50 + (x - x0) * sc, Z = z => 100 + (z - z0) * sc;
+      g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.fillText(pano ? 'Linha Panoramica - trens circulando agora' : 'Linha Branca - trens circulando agora', 30, 50); g.strokeStyle = '#9fd8ff'; g.lineWidth = 5; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.closePath(); g.stroke();
+      const trs = []; if (pano) { const Pn = MBD.nov().get('panoramico'); for (const T of Pn.trains) { const st = Pn.stateOf(T.k), q = m.pathAt(st.s); trs.push([q.x, q.z, T.k]); } } else { const G = window.__G; for (let k = 0; k < m.METRO_TIMES.NSETS; k++) { const q = m.trainAt(G.t + k * m.METRO_TIMES.SPACE); trs.push([q.x, q.z, k]); } }
+      for (const [x, z, k] of trs) { g.fillStyle = k ? '#ffd166' : '#ff4f8b'; g.beginPath(); g.arc(X(x), Z(z), 14, 0, 7); g.fill(); g.fillStyle = '#111'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillText(String(k + 1), X(x), Z(z) + 5); g.textAlign = 'left'; } }, pano); await sleep(200); await shot(name); await ev(() => document.getElementById('t497map').remove()); };
+  await mapShot('trens-linha-branca-' + TAG, false);
+  for (const [si, id] of info.ids.entries()) {
+    const c = await ev(async (id) => { const m = await import(new URL('src/metro.js', location.href)); const Mo = MBD.nov().get('metro'), G = window.__G, st = Mo.stations.find(s => s.id === id); let g = 0; while (m.trainAt(G.t).at === id && g++ < 400) MBD.sim(1, 1 / 10); const k = st.ring || st.kiosk; MBD.teleport(k[0], k[1], Math.PI); MBD.sim(1, 1 / 20); const card = document.getElementById('metroCard'); return { card: !card.hidden, txt: card.textContent.slice(0, 120) }; }, id);
+    if (si === 0) { await sleep(300); await shot('chamar-trem-branca-' + TAG); }
+    const r = await ev(async (id) => { const m = await import(new URL('src/metro.js', location.href)); const Mo = MBD.nov().get('metro'), G = window.__G; const t0 = G.t; Mo.act(); const eta = Mo.ride ? 0 : (Mo.lastCall ? Mo.lastCall.eta : 99);
+      let g = 0; while (!Mo.ride && g++ < 400) { MBD.sim(0.5, 1 / 20); if (m.trainAt(G.t).at === id && !Mo.ride) Mo.act(); } return { eta, waited: Math.round(G.t - t0), rode: !!Mo.ride }; }, id);
+    ok(c.card && /Chamar trem/.test(c.txt) && r.rode && r.waited <= 12, 'Branca ' + id + ': botão (' + c.txt.slice(0, 60) + '), trem em ' + r.waited + ' s, embarcou');
+    if (si === 0) { const cams = await ev(() => { const Mo = MBD.nov().get('metro'); const seen = []; for (let k = 0; k < 3; k++) { Mo.cycleCam(); MBD.sim(1, 1 / 20); seen.push(Mo.camMode || 0); } return seen; }); ok(cams.join() === '1,2,0', 'Branca: 3 câmeras ' + cams.join());
+      await ev(() => { const Mo = MBD.nov().get('metro'); Mo.cycleCam(); MBD.sim(2, 1 / 20); }); await sleep(400); await shot('trem-camera-fora-' + TAG); await ev(() => { const Mo = MBD.nov().get('metro'); Mo.cycleCam(); Mo.cycleCam(); MBD.sim(1, 1 / 20); }); }
+    const d = await ev(async (id) => { const m = await import(new URL('src/metro.js', location.href)); const Mo = MBD.nov().get('metro'), G = window.__G; let g = 0; while (g++ < 800) { MBD.sim(1, 1 / 10); const a = m.trainAt(G.t).at; if (a && a !== id) break; } const to = m.trainAt(G.t).at; Mo.leave(); MBD.sim(1, 1 / 20); const p = G.player, st = Mo.stations.find(s => s.id === to), k = st && (st.ring || st.kiosk); return { to, off: !Mo.ride, near: k ? Math.hypot(p.x - k[0], p.z - k[1]) < 4 : false }; }, id);
+    ok(d.to && d.to !== id && d.off && d.near, 'Branca ' + id + ' -> desceu na ' + d.to);
+  }
+  const hasPano = await ev(() => !!MBD.nov().get('panoramico'));
+  if (hasPano) {
+    const pi = await ev(async () => { const m = await import(new URL('src/panoramico.js', location.href)); const Pn = MBD.nov().get('panoramico'); Pn.build && Pn.build(); return { n: Pn.trains.length, cyc: Math.round(m.PANO_INFO.cycle), st: m.PANO_GEOM.ST.length }; });
+    ok(pi.n >= Math.ceil(pi.cyc / 185), 'Panoramica: ' + pi.n + ' trens, um a cada ' + Math.round(pi.cyc / pi.n) + ' s');
+    await mapShot('trens-panoramica-' + TAG, true);
+    for (let i = 0; i < pi.st; i++) {
+      const c = await ev(async (i) => { const m = await import(new URL('src/panoramico.js', location.href)); const st = m.PANO_GEOM.ST[i]; const Pn = MBD.nov().get('panoramico'), G = window.__G; let g = 0; while (Pn.trainAtStation(i, 0) >= 0 && g++ < 400) MBD.sim(1, 1 / 10); MBD.teleport(st.kx, st.kz, 0); MBD.sim(0.5, 1 / 20); const card = document.getElementById('panoCard'); return { name: st.name, card: !!card && !card.hidden, txt: card ? card.textContent.slice(0, 140) : '' }; }, i);
+      if (i === 0) { await sleep(300); await shot('chamar-trem-panoramica-' + TAG); }
+      const r = await ev((i) => { const Pn = MBD.nov().get('panoramico'), G = window.__G; const t0 = G.t; let g = 0; const dbg = { ns: Pn.nearStation(), tas: Pn.trainAtStation(i, 0.5), veh: !!G.player.vehicle, paused: !!G.paused }; Pn.act(); const B = MBD.nov().get('bordo'); dbg.plat = !!(B && B.plat); while (!Pn.ride && g++ < 300) { MBD.sim(0.5, 1 / 20); if (Pn.trainAtStation(i, 0.3) >= 0) { if (B && B.plat) { const side = B.plat.S.side; for (let j = 0; j < 12 && !Pn.ride && B.plat; j++) { B.plat.ax = -side * 1.45; if (!B.plat) break; B.drive(0.1, side > 0 ? 1 : -1, 0); if (B.plat && !Pn.ride) B.platAct(); MBD.sim(0.1, 1 / 20); } } else Pn.act(); } } dbg.ns2 = Pn.nearStation(); dbg.tas2 = Pn.trainAtStation(i, 0.3); return { rode: !!Pn.ride, k: Pn.ride && Pn.ride.k, waited: Math.round(G.t - t0), dbg }; }, i);
+      ok(c.card && r.rode && r.waited <= 12, 'Panoramica ' + c.name + ': card (' + c.txt.slice(0, 50) + '), trem ' + r.k + ' em ' + r.waited + ' s, embarcou ' + JSON.stringify(r.dbg));
+      if (!r.rode) break;
+      if (i === 0) { const v = await ev(() => { const Pn = MBD.nov().get('panoramico'); const s = []; for (let k = 0; k < 3; k++) { Pn.cycleCam(); MBD.sim(1, 1 / 20); s.push(Pn.view); } return s; }); ok(v[2] === 'corpo' && new Set(v).size === 3, 'Panoramica: 3 cameras ' + v.join());
+        await ev(() => { MBD.nov().get('panoramico').cycleCam(); MBD.sim(3, 1 / 20); }); await sleep(400); await shot('panoramica-camera-fora-' + TAG); await ev(() => { const Pn = MBD.nov().get('panoramico'); Pn.cycleCam(); Pn.cycleCam(); }); }
+      const d = await ev((i) => { const Pn = MBD.nov().get('panoramico'), G = window.__G, t0 = G.t; let g = 0; while (g++ < 20000 && G.t - t0 < 1500) { MBD.sim(1, 1 / 10); const s = Pn.stateOf(Pn.ride.k); if (s.at != null && s.at !== i) break; } const at = Pn.stateOf(Pn.ride.k).at; Pn.act(); MBD.sim(1, 1 / 20); return { at, off: !Pn.ride }; }, i);
+      ok(d.at != null && d.at !== i && d.off, 'Panoramica estacao ' + i + ' -> desceu na ' + d.at);
+    }
+  }
+  ok(errs.length === 0, 'sem erros de pagina ' + errs.slice(0, 3).join(' | '));
+  console.log(fails.length ? 'T497 FALHOU ' + fails.length : 'T497 PASSOU'); await b.close(); process.exit(fails.length ? 1 : 0); })().catch(e => { console.log('FATAL', e.message); process.exit(2); });
