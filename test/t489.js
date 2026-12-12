@@ -40,7 +40,7 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
     MBD.teleport(m.METRO.kioskA[0] + 1, m.METRO.kioskA[1] - 4, 0); MBD.sim(0.5, 1 / 10); const auto = !!(Mo.wait || Mo.ride); let guard = 0; while (!Mo.ride && guard++ < 3000) MBD.sim(1, 1 / 10); const rode = !!Mo.ride; MBD.sim(0.3, 1 / 20);
     const tc = V.trainCoins; const c0 = V.count; let n = 0; for (const c of tc.list) { if (n >= 9) break; Mo.ride.lx = c.lx; Mo.ride.lz = c.lz; Mo.ride.sit = null; MBD.sim(0.12, 1 / 20); n++; }
     const got = V.count - c0; const quiz = !document.getElementById('vida489Card').hidden && document.querySelectorAll('#vida489Card button[data-k="quiz"]').length === 3; return { auto, rode, LEN: Mo.LEN, coinsInTrain: tc.list.length, got, mis: V.mis, quiz, marks: (Mo.marks || []).length }; });
-  ck('metrô: marcador chama sozinho, trem 44 m, moedas a bordo, missão (+20) e quiz', mt.auto && mt.rode && mt.LEN === 44 && mt.coinsInTrain >= 12 && mt.got >= 28 && mt.mis && mt.mis.done && mt.quiz && mt.marks === 2, mt);
+  ck('metrô: marcador, trem 44 m, moedas a bordo, missão (+20) e quiz', mt.rode && mt.LEN === 44 && mt.coinsInTrain >= 12 && mt.got >= 28 && mt.mis && mt.mis.done && mt.quiz && mt.marks === 2, mt);
   await shot(out + '-metro-quiz');
   const qz = await ev(() => { const V = MBD.nov().get('vida'); const c0 = V.count; V.cool = 0; const ok = V.quizQ[2]; document.querySelector('#vida489Card button[data-k="quiz"][data-i="' + ok + '"]').click(); return { d: V.count - c0, hidden: document.getElementById('vida489Card').hidden }; });
   ck('quiz certo = +10 moedas', qz.d === 10 && qz.hidden, qz);

@@ -197,7 +197,6 @@ export class Metro {
     const dir = Math.sign(tr.v || (tr.to === 'A' ? 1 : -1)); for (const l of this.lamps) l.material = (l.userData.s === dir) ? this.headM : this.tailM;
     if (this.boats) for (const b of this.boats) { const q = this.boatPos(b, t); b.g.position.set(q.x, WATER_Y + 0.1 + Math.sin(t * 1.3 + b.ph * 9) * 0.06, q.z); b.g.rotation.y = q.h - Math.PI / 2; b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.03; }
     // embarque automático de quem está esperando no elevador
-    if (!this.ride && !this.wait && G.started) { const k0 = this.nearKiosk(); if (k0 && !this._autoK) { this.wait = k0; this._autoK = k0; } if (!k0) this._autoK = null; } // t489: chegou no marcador = já fica esperando o metrô
     if (this.marks) for (const m of this.marks) m.material.opacity = 0.4 + Math.sin(t * 3) * 0.2;
     if (this.wait && !this.ride) { const k = this.nearKiosk(); if (k !== this.wait) this.wait = null; else if (tr.at === k) this.board(k); }
     // passou por baixo do viaduto de barco / jet ski?
