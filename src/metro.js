@@ -46,6 +46,11 @@ export class Metro {
     HOOKS.map.push((g, X, Z) => { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(X(M.xB - 24), Z(M.z)); g.lineTo(X(M.xA + 24), Z(M.z)); g.stroke(); g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillText(M.icon, X(M.kioskA[0]), Z(M.kioskA[1]) + 14); g.fillText(M.icon, X(M.kioskB[0]), Z(M.kioskB[1]) + 14); });
     const card = this.card = document.createElement('div'); card.id = 'metroCard'; card.hidden = true; (document.getElementById('hud') || document.body).appendChild(card);
     card.addEventListener('pointerdown', e => e.stopPropagation()); card.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); this.act(); });
+    this.camModes = ['dentro', 'fora', 'janela']; this.camMode = 0; // t492
+    const cb = this.camBtn = document.createElement('button'); cb.id = 'trainCamBtn'; cb.type = 'button'; cb.hidden = true; cb.textContent = '🎥 1/3'; cb.title = 'Trocar câmera do trem (N)'; cb.setAttribute('aria-label', 'Trocar câmera do trem');
+    Object.assign(cb.style, { position: 'fixed', right: 'calc(env(safe-area-inset-right,0px) + 12px)', top: '50%', transform: 'translateY(-50%)', zIndex: 8, padding: '10px 12px', borderRadius: '14px', border: '2px solid ' + '#' + M.led.toString(16).padStart(6, '0'), background: 'rgba(10,14,24,.62)', color: '#fff', font: '700 15px system-ui,sans-serif', pointerEvents: 'auto' });
+    document.body.appendChild(cb); cb.addEventListener('pointerdown', e => e.stopPropagation()); cb.addEventListener('click', e => { e.stopPropagation(); if (this.ride) this.cycleCam(); });
+    addEventListener('keydown', e => { if (e.code === 'KeyN' && this.ride && !this.G.paused) { this.cycleCam(); e.preventDefault(); } });
   }
   // ---------------------------------------------------------------- montagem (viaduto, estações, trem, lanchas)
   build() {
@@ -168,11 +173,27 @@ export class Metro {
     hero.g.position.set(p.x, p.y + (r.sit != null ? 0.02 : 0), p.z); hero.g.rotation.y = p.h; hero.pose(r.sit != null ? 'drive' : moving ? 'walk' : 'idle', moving ? 0.55 : 0, dt);
     G.engine = null; G.skid = 0; return true;
   }
-  cam(camera, dt) { // câmera dentro do vagão: atrás do jogador, sem sair pelas paredes
+  // t492: 3 câmeras no trem — ① dentro do vagão (segue a personagem andando), ② fora em 3ª pessoa (o trem inteiro passando
+  // pela paisagem, arraste para girar em volta), ③ janela (vista da janela para a cidade, arraste para olhar em volta).
+  // Troca pelo botão 🎥 (ou tecla N no PC), com transição suave; a câmera de dentro nunca sai pelas paredes do vagão.
+  cycleCam() { this.camMode = ((this.camMode || 0) + 1) % this.camModes.length; const G = this.G; this._camBlend = 0; if (this.camMode === 1) G.camYaw = Math.PI * 0.82; if (this.camMode === 2) G.camYaw = (this.ride && this.ride.lz < 0 ? Math.PI : 0); if (G.ui) G.ui.toast(['🧍 Câmera 1 · dentro do vagão', '🚝 Câmera 2 · o trem por fora (arraste para girar)', '🪟 Câmera 3 · janela (arraste para olhar em volta)'][this.camMode], 1600); this.camBtn && (this.camBtn.textContent = '🎥 ' + (this.camMode + 1) + '/3'); return this.camMode; }
+  camTarget(r, tr, yaw, p) {
+    const m = this.camMode || 0;
+    if (m === 1) { const D = 58, hgt = 17; return { pos: [tr.x - Math.sin(yaw) * D, FLOOR + hgt, M.z - Math.cos(yaw) * D], look: [tr.x, FLOOR + 2, M.z] }; }
+    if (m === 2) { const lx = r.sit != null ? this.seats[r.sit].x : r.lx; const side = Math.cos(yaw) >= 0 ? 1 : -1; const ez = side * (W / 2 - 0.45); return { pos: [tr.x + lx, FLOOR + 1.75 * TK, M.z + ez], look: [tr.x + lx + Math.sin(yaw) * 20, FLOOR + 1.2, M.z + ez + Math.cos(yaw) * 20] }; }
+    let lx = r.sit != null ? this.seats[r.sit].x : r.lx, lz = r.sit != null ? this.seats[r.sit].z * 0.2 : r.lz;
+    let cx = lx - Math.sin(yaw) * 3.7, cz = lz - Math.cos(yaw) * 3.7; cx = Math.max(-HL + 0.8, Math.min(HL - 0.8, cx)); cz = Math.max(-(W / 2 - 0.3), Math.min(W / 2 - 0.3, cz)); // sem sair pelas paredes
+    return { pos: [tr.x + cx, FLOOR + 2.95, M.z + cz], look: [p.x, FLOOR + 1.0, p.z] };
+  }
+  cam(camera, dt) {
     const r = this.ride; if (!r) return false; const G = this.G, p = G.player, tr = trainAt(G.t);
-    const yaw = G.camYaw; let lx = r.sit != null ? this.seats[r.sit].x : r.lx, lz = r.sit != null ? this.seats[r.sit].z * 0.2 : r.lz;
-    let cx = lx - Math.sin(yaw) * 3.7, cz = lz - Math.cos(yaw) * 3.7; // t489: câmera mais alta e um pouco mais longe = avatar inteiro à vista cx = Math.max(-HL + 0.8, Math.min(HL - 0.8, cx)); cz = Math.max(-1.3, Math.min(1.3, cz));
-    camera.position.set(tr.x + cx, FLOOR + 2.95, M.z + cz); camera.lookAt(p.x, FLOOR + 1.0, p.z); return true;
+    const T = this.camTarget(r, tr, G.camYaw, p); const c = this._cp || (this._cp = { pos: T.pos.slice(), look: T.look.slice(), x: null });
+    // transição suave: posição/mira deslizam a partir de onde a câmera estava (o trem anda junto: soma o deslocamento do trem)
+    if (c.x != null) { const dx = tr.x - c.x; c.pos[0] += dx; c.look[0] += dx; } c.x = tr.x;
+    this._camBlend = Math.min(1, (this._camBlend == null ? 1 : this._camBlend) + dt * 2.2); const k = this._camBlend >= 1 ? 1 : Math.min(1, dt * 7);
+    for (let i = 0; i < 3; i++) { c.pos[i] += (T.pos[i] - c.pos[i]) * k; c.look[i] += (T.look[i] - c.look[i]) * k; }
+    if ((this.camMode || 0) !== 1) { c.pos[2] = Math.max(M.z - (W / 2 - 0.25), Math.min(M.z + (W / 2 - 0.25), c.pos[2])); c.pos[1] = Math.max(FLOOR + 0.6, Math.min(FLOOR + 2.55 * TK, c.pos[1])); } // dentro do vagão: nunca atravessa vidro/teto
+    camera.position.set(c.pos[0], c.pos[1], c.pos[2]); camera.lookAt(c.look[0], c.look[1], c.look[2]); return true;
   }
   act() {
     const G = this.G, p = G.player; if (!p) return false; const r = this.ride;
@@ -205,6 +226,7 @@ export class Metro {
     const k = this.nearKiosk(); let html = null;
     if (this.ride) { const r = this.ride; html = r.sit != null ? `${M.icon} <b>${tr.at ? (tr.at === 'A' ? M.nameA : M.nameB) : 'Próxima: ' + (tr.to === 'A' ? M.nameA : M.nameB) + ' · ' + Math.ceil(tr.eta) + ' s'}</b><div class="stAsk"><button>🧍 Levantar${G.touch ? '' : ' (E)'}</button></div>` : `${M.icon} <b>${tr.at ? (tr.at === 'A' ? M.nameA : M.nameB) + ' · portas abertas' : 'Próxima: ' + (tr.to === 'A' ? M.nameA : M.nameB) + ' · ' + Math.ceil(tr.eta) + ' s'}</b><div class="stAsk"><button>${tr.at ? '🚪 Descer' : '🪑 Sentar / porta'}${G.touch ? '' : ' (E)'}</button></div>`; }
     else if (k) html = `${M.icon} <b>${k === 'A' ? M.nameA : M.nameB}</b> · ${tr.at === k ? 'metrô na plataforma' : this.wait ? 'esperando o metrô…' : 'elevador para a plataforma'}<div class="stAsk"><button>⬆️ ${tr.at === k ? 'Embarcar' : 'Chamar / esperar'}${G.touch ? '' : ' (E)'}</button></div>`;
+    if (this.camBtn && this.camBtn.hidden === !!this.ride) { this.camBtn.hidden = !this.ride; if (!this.ride) { this.camMode = 0; this._cp = null; this.camBtn.textContent = '🎥 1/3'; } }
     if (!!html === this.card.hidden) this.card.hidden = !html; if (html && this.card._h !== html) { this.card._h = html; this.card.innerHTML = html; }
   }
 }
