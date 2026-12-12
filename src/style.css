@@ -1128,3 +1128,16 @@ body.eyeRow #solaraHi,body.eyeRow .solNote{top:var(--eyeB,60px)!important}
 #bordoCard .stAsk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 #bordoCard button{border:2px solid rgba(255,255,255,.7);background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:5px 9px;font-size:12px}
 #bordoCard .vsub{opacity:.92;margin-top:2px}
+
+/* t490: tunagem de jet ski no Píer dos Jets */
+#jetTuneBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sab,0px) + 150px);pointer-events:auto;border:2px solid rgba(255,255,255,.85);background:rgba(20,24,28,.72);color:#fff;border-radius:14px;padding:9px 16px;font-size:15px;font-weight:700;z-index:7}
+#jetTuneBtn[hidden],#jetTunePanel[hidden]{display:none}
+#jetTunePanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,460px);max-height:78vh;overflow:auto;pointer-events:auto;background:rgba(18,22,26,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.8);border-radius:16px;padding:10px 12px;color:#fff;z-index:30;font-size:13px}
+#jetTunePanel .jtHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:15px}
+#jetTunePanel .jtX{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:10px;width:34px;height:34px;font-size:16px}
+#jetTunePanel .jtT{opacity:.85;margin:6px 0 4px;font-weight:700}
+#jetTunePanel .jtOpts{display:flex;flex-wrap:wrap;gap:6px}
+#jetTunePanel .jtOpts button{border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);color:#fff;border-radius:10px;padding:6px 9px;font-size:12px;display:flex;align-items:center;gap:5px}
+#jetTunePanel .jtOpts button.on{border-color:#ffd23f;background:rgba(255,210,63,.25)}
+#jetTunePanel .jtOpts i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #fff}
+#jetTunePanel .jtF{opacity:.8;margin-top:8px;font-size:12px}
