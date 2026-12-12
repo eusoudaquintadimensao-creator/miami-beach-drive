@@ -7,7 +7,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const fails = []; const
   await page.goto('http://localhost:' + PORT + '/?q=low', { waitUntil: 'load', timeout: 180000 }); await page.evaluate((K) => localStorage.setItem(K + '-casa-v1', JSON.stringify({ intro: true, visits: 1 })), KEY);
   await page.waitForFunction('window.MBD_READY === true', { timeout: 300000 }); await page.evaluate(() => { MBD.home().data.intro = true; }); await page.click('#play');
   await page.waitForFunction('MBD.nov() && MBD.nov().loaded && MBD.nov().get("lojas") && MBD.nov().get("ride")', { timeout: 180000 }); await sleep(800);
-  const shot = async (n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: SHOTS + '/' + n + '.png' }); } };
+  const shot = async (n) => { if (SHOTS) { await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))); await sleep(400); fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: SHOTS + '/' + n + '.png' }); } };
   const ids = await page.evaluate(() => MBD.nov().get('lojas').shops.map(s => s.id)); ok(ids.length >= 5, 'lojas novas: ' + ids.join(','));
   // nenhuma loja em cima de prédio/rua/outra loja
   const ov = await page.evaluate(async () => { const L = MBD.nov().get('lojas'); const Wd = await import(new URL('src/world.js', location.href)); const bad = []; for (const s of L.shops) { for (const [a, c] of [[0, 0], [s.W / 2 - 1, s.D / 2 - 1], [-s.W / 2 + 1, -s.D / 2 + 1], [0, s.D / 2 + 2]]) { const [x, z] = L.w(s, a, c); if (!MBD.walkable(x, z)) bad.push(s.id + ':walk'); } } return bad; });

@@ -150,7 +150,7 @@ export class Panoramico {
     const noseGlass = new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
     this.mats = { white, beamM, ledM, glassM, accM, darkM, noseGlass, carM: P.cars.map(c => new THREE.MeshStandardMaterial({ color: c.col, roughness: 0.35, emissive: c.col, emissiveIntensity: 0.15 })) };
     this.buildColumns(); this.buildBeam(); this.buildStations();
-    this.trains = []; for (let k = 0; k < P.trains; k++) this.trains.push(this.buildTrain(k));
+    this.trains = []; for (let k = 0; k < P.trains; k++) this.trains.push({ k, cars: null, st: null, vis: false, d: 1e9 }); this.buildLod(); // t498: vagões completos só para o trem em que o jogador está
   }
   // rotas de barcos da IA (as colunas ficam longe delas: lanchas e jet skis passam por baixo do viaduto)
   boatLanes() {
@@ -239,6 +239,16 @@ export class Panoramico {
     const o = { shell: merged(shell), glass: merged(glass), led: merged(led), dark: dark.length ? merged(dark) : null, acc: merged(acc), nose: nose.length ? merged(nose) : null };
     return (this._cg[kind] = o);
   }
+  // t498: trens "de fundo": 1 InstancedMesh por vagão (cada posição = 1 trem), só casca + cores por vértice (sem interior, vidro opaco)
+  buildLod() {
+    const cl = (g, c, n = 1) => { const k = g.attributes.position.count, a = new Float32Array(k * 3), col = new THREE.Color(c).multiplyScalar(n); for (let i = 0; i < k; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } return a; };
+    const lm = this.lodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.15, emissive: 0x16202a }); this.lod = [];
+    for (let i = 0; i < NC; i++) { const G0 = this.carGeo(i === 0 ? 'f' : i === NC - 1 ? 'b' : 'm'); const parts = [[G0.shell, P.body, 1], [G0.glass, P.glass, 0.45], [G0.led, P.led, 1], [G0.acc, P.cars[i].col, 1], [G0.dark, 0x0b1620, 1], [G0.nose, 0x0b1620, 1]].filter(q => q[0]);
+      const pos = [], nor = [], col = []; for (const [g, c, n] of parts) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); col.push(...cl(g, c, n)); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeBoundingSphere();
+      const im = new THREE.InstancedMesh(geo, lm, P.trains); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.name = 'panoLod' + i; this.g.add(im); this.lod.push(im); }
+  }
+  ensureFull(T) { if (!T.cars) T.cars = this.buildTrain(T.k).cars; return T; }
   buildTrain(k) {
     const M = this.mats, cars = [];
     for (let i = 0; i < NC; i++) { const G0 = this.carGeo(i === 0 ? 'f' : i === NC - 1 ? 'b' : 'm'), cg = new THREE.Group(); this.g.add(cg);
@@ -247,9 +257,15 @@ export class Panoramico {
     return { k, cars, st: null, vis: true };
   }
   placeTrains(cx, cz) {
-    let nearK = -1, nd = 1e9;
-    for (const T of this.trains) { const st = T.st = this.stateOf(T.k), c = pathAt(st.s), d = Math.hypot(cx - c.x, cz - c.z); const vis = d < (T.k === 0 ? 1700 : 1100) || (this.ride && this.ride.k === T.k); T.vis = vis; T.d = d; if (d < nd) { nd = d; nearK = T.k; }
-      for (let i = 0; i < NC; i++) { const cg = T.cars[i]; cg.visible = vis; if (!vis) continue; const q = this.carPose(st, i), sc = st.s + CAR_OFF[i]; cg.position.set(q.x, FLOOR + deckH(sc), q.z); cg.rotation.order = 'YXZ'; cg.rotation.y = q.h; cg.rotation.x = -Math.atan(slopeAt(sc)); } }
+    let nearK = -1, nd = 1e9; const riding = this.ride ? this.ride.k : -1, lo = this.lo, m4 = this._m4 || (this._m4 = new THREE.Matrix4()), eu = this._eu || (this._eu = new THREE.Euler(0, 0, 0, 'YXZ')), qq = this._qq || (this._qq = new THREE.Quaternion()), vv = this._vv || (this._vv = new THREE.Vector3()), sc1 = this._sc1 || (this._sc1 = new THREE.Vector3(1, 1, 1)), cnt = this._cnt || (this._cnt = new Array(NC).fill(0)); cnt.fill(0);
+    for (const T of this.trains) { const st = T.st = this.stateOf(T.k), c = pathAt(st.s), d = Math.hypot(cx - c.x, cz - c.z); const full = T.k === riding; const vis = full || d < (lo ? 550 : 650); T.vis = vis; T.d = d; if (d < nd) { nd = d; nearK = T.k; }
+      if (T.cars) { const show = full; for (const cg of T.cars) cg.visible = show; }
+      if (!vis) continue; // t498: trem longe = nenhum cálculo de pose e nenhuma chamada de desenho
+      if (full) { this.ensureFull(T); for (const cg of T.cars) cg.visible = true; }
+      for (let i = 0; i < NC; i++) { const q = this.carPose(st, i), sc = st.s + CAR_OFF[i];
+        if (full) { const cg = T.cars[i]; cg.position.set(q.x, FLOOR + deckH(sc), q.z); cg.rotation.order = 'YXZ'; cg.rotation.y = q.h; cg.rotation.x = -Math.atan(slopeAt(sc)); }
+        else { eu.set(-Math.atan(slopeAt(sc)), q.h, 0, 'YXZ'); qq.setFromEuler(eu); vv.set(q.x, FLOOR + deckH(sc), q.z); m4.compose(vv, qq, sc1); this.lod[i].setMatrixAt(cnt[i]++, m4); } } }
+    for (let i = 0; i < NC; i++) { const im = this.lod[i]; im.count = cnt[i]; im.instanceMatrix.needsUpdate = true; }
     return { nearK, nd };
   }
   // ------------------------------------------------------------ interiores temáticos (só o vagão do jogador e os vizinhos)
@@ -351,7 +367,7 @@ export class Panoramico {
   // ------------------------------------------------------------ estação e embarque (o trem chega em até 3 s)
   nearStation() { const p = this.G.player; if (!p) return null; const v = p.vehicle; if (v && (v.spec && (v.spec.boat || v.spec.air) || v.type === 'heli' || v.type === 'plane')) return null; let best = null, bd = 13; for (let i = 0; i < ST.length; i++) { const d = Math.hypot(p.x - ST[i].kx, p.z - ST[i].kz); if (d < bd) { bd = d; best = i; } } return best; }
   trainAtStation(i, minLeft = 0) { for (let k = 0; k < P.trains; k++) { const s = this.stateOf(k); if (s.at === i && s.left >= minLeft) return k; } return -1; }
-  arrivalIn(k, i) { for (let e = 0; e < Math.min(CYCLE + 1, CYCLE / P.trains + P.dwell + 2); e += 0.25) { const a = trainState(this.now() + e + k * CYCLE / P.trains), b = trainState(this.now() + e + 0.25 + k * CYCLE / P.trains); if (a.at !== i && b.at === i) return e + 0.25; } return CYCLE; }
+  arrivalIn(k, i, whole) { for (let e = 0; e < (whole ? CYCLE + 1 : Math.min(CYCLE + 1, CYCLE / P.trains + P.dwell + 2)); e += 0.5) { const a = trainState(this.now() + e + k * CYCLE / P.trains), b = trainState(this.now() + e + 0.5 + k * CYCLE / P.trains); if (a.at !== i && b.at === i) return e + 0.5; } return CYCLE; }
   // chama o trem: o mais próximo de chegar é adiantado para encostar na plataforma em até 3 s
   call(i) {
     if (this.ride || i == null) return 0; if (this.trainAtStation(i, 2) >= 0) return 0;
@@ -383,7 +399,7 @@ export class Panoramico {
   }
   leave(i) { const G = this.G, st = ST[i]; this.closePanel(); this.ride = null; this.view = 'corpo'; if (G.hero) G.hero.g.visible = true; const q = pathAt(st.s), a = Math.atan2(st.kx - q.x, st.kz - q.z); G.teleport ? G.teleport(st.kx + Math.sin(a) * 2.6, st.kz + Math.cos(a) * 2.6, a) : Object.assign(G.player, { x: st.kx, z: st.kz + 2.6 }); this.trips++; this.data.trips++; this.saveData(); G.snapCam && G.snapCam(); this.syncInteriors(); G.ui && G.ui.toast(`${P.icon} <b>${st.name}</b> · ${st.tag}. Desceu pelo elevador — bom passeio!`, 2600); }
   // pular: o trem chega na próxima estação em 2 s (o jogador vai junto, dentro do vagão)
-  skipNext() { if (!this.ride) return; const k = this.ride.k, st = this.stateOf(k); if (st.at != null && st.left > 1) { this.tOff += st.left - 0.2; return; } const i = st.next; const e = this.arrivalIn(k, i); if (e > 2) this.tOff += e - 2; this.ride.ann = -1; }
+  skipNext() { if (!this.ride) return; const k = this.ride.k, st = this.stateOf(k); if (st.at != null && st.left > 1) { this.tOff += st.left - 0.2; return; } const i = st.next; const e = this.arrivalIn(k, i, true); if (e > 2) this.tOff += e - 2; this.ride.ann = -1; }
   syncPlayer() { const G = this.G, p = G.player, r = this.ride, st = this.stateOf(r.k); const [x, z, h, y] = this.toWorld(st, r.lx, r.lz); p.x = x; p.z = z; p.y = y; p.vx = p.vz = p.vy = 0; this._exp = [x, z]; r.hC = h; return st; }
   // ------------------------------------------------------------ andar dentro do trem (todos os vagões)
   drive(dt, mx, my, input) {

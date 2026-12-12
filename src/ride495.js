@@ -57,6 +57,6 @@ export class Ride495 {
   update(dt, t, camera) {
     const near = this.near(), c = this.card; const key = near ? near.type + (this.G.touch ? 't' : 'k') : '';
     if (c._k !== key) { c._k = key; c.replaceChildren(); if (near) { c.append(el('span', near.spec.icon + ' ' + near.spec.name + '  ')); const b = el('button', (near.type === 'bike' ? 'Pedalar' : 'Andar') + (this.G.touch ? '' : ' (E)')); Object.assign(b.style, { padding: '6px 12px', borderRadius: '10px', border: '0', background: '#2ab3b8', color: '#fff', font: '800 15px system-ui,sans-serif' }); c.append(b); } c.hidden = !near; }
-    const cx = camera.position.x, cz = camera.position.z; for (const r of this.list) r.m.visible = Math.abs(r.x - cx) + Math.abs(r.z - cz) < 260;
+    const cx = camera.position.x, cz = camera.position.z; for (const r of this.list) r.m.visible = Math.abs(r.x - cx) + Math.abs(r.z - cz) < 130;
   }
 }
