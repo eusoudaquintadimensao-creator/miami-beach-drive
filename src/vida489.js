@@ -118,7 +118,7 @@ export class Vida489 {
   }
   openQuiz() {
     const q = this.quizQ = VIDA.quiz[this.quizI++ % VIDA.quiz.length]; this.quizOpen = true; const c = this.card; c.replaceChildren(); c.append(el('b', null, '❓ Quiz da cidade (+10 ' + VIDA.coin + ')'), el('div', 'vsub', q[0]));
-    const row = el('div', 'stAsk'); q[1].forEach((a, i) => { const b = el('button', '', a); b.dataset.k = 'quiz'; b.dataset.i = String(i); row.append(b); }); c.append(row); c.hidden = false;
+    const row = el('div', 'stAsk'); const ord = [0, 1, 2].sort(() => Math.random() - 0.5); ord.forEach(i => { const b = el('button', '', q[1][i]); b.dataset.k = 'quiz'; b.dataset.i = String(i); row.append(b); }); /* ordem embaralhada: a certa não fica sempre em 1º */ c.append(row); c.hidden = false;
   }
   // ---------------------------------------------------------------- quadro a quadro
   update(dt, t, camera) {
