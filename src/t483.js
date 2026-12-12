@@ -1,7 +1,7 @@
 // t483: central das novidades (rampas de vidro + tunados da praia, píer de jet skis, metrô branco, aviões modernos).
 // Um gancho só em main.js. Os módulos são baixados SÓ DEPOIS que o jogo começa (import dinâmico): não pesam no
 // carregamento inicial dos celulares fracos. Cada parte é criada com proteção — se uma falhar, o resto segue normal.
-const MODS = [['rampas', './rampas.js', 'Rampas'], ['jetpier', './jetpier.js', 'JetPier'], ['metro', './metro.js', 'Metro'], ['avioes', './avioes.js', 'Avioes'], ['encontros', './encontros.js', 'Encontros'], ['panoramico', './panoramico.js', 'Panoramico'], ['vida', './vida489.js', 'Vida489'], ['calcada', './calcada489.js', 'Calcada489'], ['bordo', './bordo490.js', 'Bordo490'], ['jettune', './jettune490.js', 'JetTune490']]; /* t489: moedas, energia, barbearia, missões no metrô */ // t215u: encontros de carros + Linha Panorâmica
+const MODS = [['rampas', './rampas.js', 'Rampas'], ['jetpier', './jetpier.js', 'JetPier'], ['metro', './metro.js', 'Metro'], ['avioes', './avioes.js', 'Avioes'], ['encontros', './encontros.js', 'Encontros'], ['panoramico', './panoramico.js', 'Panoramico'], ['vida', './vida489.js', 'Vida489'], ['calcada', './calcada489.js', 'Calcada489'], ['bordo', './bordo490.js', 'Bordo490'], ['jettune', './jettune490.js', 'JetTune490'], ['gfx', './gfx490.js', 'Gfx490']]; /* t489: moedas, energia, barbearia, missões no metrô */ // t215u: encontros de carros + Linha Panorâmica
 
 export class Novidades {
   constructor(G) { this.G = G; this.parts = {}; this.errs = []; this.loaded = false; this.loading = null; }
