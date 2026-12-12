@@ -17,7 +17,7 @@ export const METRO = {
   kioskA: [36, 224], kioskB: [-274, 224], legsA: [-14, 4], legsB: [-4, 14], dwell: 14, vmax: 16, acc: 1.0,
   boats: [{ col: 0xffffff, acc: 0x1d5f8a, ph: 0 }, { col: 0xffe8c2, acc: 0xd8442b, ph: 0.5 }], boatC: [-130, 215], boatR: [62, 110],
 };
-const M = METRO, LEN = 44, HL = LEN / 2, NOSE = 4.6, W = 3.2, FLOOR = M.yB + 0.5, DOORS = [-14.5, 0, 14.5]; // t489: trem mais comprido (44 m + narizes)
+const M = METRO, LEN = 44, HL = LEN / 2, NOSE = 4.6, W = 3.2, FLOOR = M.yB + 0.5, DOORS = [-14.5, 0, 14.5], TK = 1.27; // t490: vagão 27% mais alto (teto `3,3 m) // t489: trem mais comprido (44 m + narizes)
 const D = Math.abs(M.xA - M.xB);
 // perfil de viagem (acelera, cruza, freia): distância percorrida em função do tempo
 const TA = M.vmax / M.acc, DA = 0.5 * M.acc * TA * TA, TC = Math.max(0, (D - 2 * DA) / M.vmax), TRIP = 2 * TA + TC, CYCLE = 2 * (M.dwell + TRIP);
@@ -94,13 +94,13 @@ export class Metro {
       strip.push(bx(0.05, 0.05, W * 0.7, s * (HL + NOSE * 0.86), 0.62, 0)); }
     // faixas de LED: linha de cintura, beira do teto e contorno das portas
     for (const s of [-1, 1]) { strip.push(bx(LEN, 0.05, 0.02, 0, 0.98, s * (W / 2 + 0.005)), bx(LEN, 0.04, 0.02, 0, 2.62, s * (W / 2 - 0.02))); }
-    const body = new THREE.Mesh(merged(shell), white); body.castShadow = true; tg.add(body);
-    const visor = new THREE.Mesh(merged(dark), new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: 0.05, metalness: 0.8 })); tg.add(visor);
-    tg.add(new THREE.Mesh(merged(strip), ledM));
+    const body = new THREE.Mesh(merged(shell).scale(1, TK, 1), white); body.castShadow = true; tg.add(body);
+    const visor = new THREE.Mesh(merged(dark).scale(1, TK, 1), new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: 0.05, metalness: 0.8 })); tg.add(visor);
+    tg.add(new THREE.Mesh(merged(strip).scale(1, TK, 1), ledM));
     // janelas panorâmicas (vidro dos dois lados, de ponta a ponta)
-    const gw = []; for (const s of [-1, 1]) gw.push(bx(LEN, 1.6, 0.03, 0, 1.8, s * (W / 2 - 0.02))); const glass = new THREE.Mesh(merged(gw), glassM); tg.add(glass);
+    const gw = []; for (const s of [-1, 1]) gw.push(bx(LEN, 1.6, 0.03, 0, 1.8, s * (W / 2 - 0.02))); const glass = new THREE.Mesh(merged(gw).scale(1, TK, 1), glassM); tg.add(glass);
     // portas: faixa de LED verde (aberta) / âmbar (fechando)
-    const dl = []; for (const d of DOORS) for (const s of [-1, 1]) dl.push(bx(1.8, 0.05, 0.03, d, 2.25, s * (W / 2 + 0.02))); this.doorM = new THREE.MeshBasicMaterial({ color: M.ledDoor, toneMapped: false }); tg.add(new THREE.Mesh(merged(dl), this.doorM));
+    const dl = []; for (const d of DOORS) for (const s of [-1, 1]) dl.push(bx(1.8, 0.05, 0.03, d, 2.25, s * (W / 2 + 0.02))); this.doorM = new THREE.MeshBasicMaterial({ color: M.ledDoor, toneMapped: false }); tg.add(new THREE.Mesh(merged(dl).scale(1, TK, 1), this.doorM));
     this.inner = new THREE.Group(); tg.add(this.inner); this.innerBuilt = false;
     // farol / lanterna
     this.headM = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }); this.tailM = new THREE.MeshBasicMaterial({ color: 0xff3344, toneMapped: false });
@@ -111,8 +111,8 @@ export class Metro {
     if (this.innerBuilt) return; this.innerBuilt = true; const inner = this.inner, own = this.own = [];
     const floorT = canvasTex(64, 256, (c, w, h) => { c.fillStyle = '#d9dde1'; c.fillRect(0, 0, w, h); c.fillStyle = '#7fe9ff'; c.fillRect(0, 0, 3, h); c.fillRect(w - 3, 0, 3, h); c.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 300; i++) c.fillRect(Math.random() * w, Math.random() * h, 1, 1); }); floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(1, 8);
     const fm = new THREE.MeshStandardMaterial({ map: floorT, roughness: 0.6 }); const fl = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.25, LEN).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.01, 0), fm); inner.add(fl); own.push(fm, floorT, fl.geometry);
-    const ceil = new THREE.Mesh(bx(LEN, 0.04, W - 0.3, 0, 2.58, 0), new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.7, side: THREE.DoubleSide })); inner.add(ceil); own.push(ceil.geometry, ceil.material);
-    const ledL = new THREE.Mesh(merged([bx(LEN - 1, 0.03, 0.12, 0, 2.55, 0.55), bx(LEN - 1, 0.03, 0.12, 0, 2.55, -0.55)]), new THREE.MeshBasicMaterial({ color: 0xeafcff, toneMapped: false })); inner.add(ledL); own.push(ledL.geometry, ledL.material);
+    const ceil = new THREE.Mesh(bx(LEN, 0.04, W - 0.3, 0, 2.58 * TK, 0), new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.7, side: THREE.DoubleSide })); inner.add(ceil); own.push(ceil.geometry, ceil.material);
+    const ledL = new THREE.Mesh(merged([bx(LEN - 1, 0.03, 0.12, 0, 2.55 * TK, 0.55), bx(LEN - 1, 0.03, 0.12, 0, 2.55 * TK, -0.55)]), new THREE.MeshBasicMaterial({ color: 0xeafcff, toneMapped: false })); inner.add(ledL); own.push(ledL.geometry, ledL.material);
     // assentos: fileiras dos dois lados, virados para o vidro (para ver a cidade)
     const seats = this.seats = []; for (let x = -HL + 1.6; x <= HL - 1.6; x += 0.85) { if (DOORS.some(d => Math.abs(x - d) < 1.5)) continue; for (const s of [-1, 1]) seats.push({ x, z: s * 1.02, h: s > 0 ? 0 : Math.PI, s }); }
     const shellG = merged([bx(0.5, 0.08, 0.48, 0, 0.44, 0), bx(0.5, 0.62, 0.07, 0, 0.75, -0.26), new THREE.CylinderGeometry(0.05, 0.08, 0.42, 8).translate(0, 0.21, -0.05)]); const cushG = merged([bx(0.44, 0.06, 0.42, 0, 0.51, 0.01), bx(0.44, 0.5, 0.05, 0, 0.78, -0.21)]); own.push(shellG, cushG);
@@ -122,9 +122,9 @@ export class Metro {
     seats.forEach((st, i) => { q.setFromAxisAngle(up, st.h); mtx.compose(P.set(st.x, 0, st.z - st.s * 0.1), q, S); A.setMatrixAt(i, mtx); B.setMatrixAt(i, mtx); });
     // balcão de apoio sob a janela (na frente dos assentos) e barras verticais no corredor
     const bar = merged([bx(LEN - 2, 0.04, 0.22, 0, 0.98, 1.42), bx(LEN - 2, 0.04, 0.22, 0, 0.98, -1.42)]); const barM = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.3, metalness: 0.8 }); const bm = new THREE.Mesh(bar, barM); inner.add(bm); own.push(bar, barM);
-    const poles = []; for (let x = -HL + 3; x < HL - 2; x += 3.2) poles.push(new THREE.CylinderGeometry(0.025, 0.025, 2.56, 8).translate(x, 1.28, 0)); const pm = new THREE.Mesh(merged(poles), barM); inner.add(pm); own.push(pm.geometry);
+    const poles = []; for (let x = -HL + 3; x < HL - 2; x += 3.2) poles.push(new THREE.CylinderGeometry(0.025, 0.025, 2.56 * TK, 8).translate(x, 1.28 * TK, 0)); const pm = new THREE.Mesh(merged(poles), barM); inner.add(pm); own.push(pm.geometry);
     // painel de destino nas pontas
-    this.destT = canvasTex(512, 96, () => {}); this.drawDest('—'); const dm = new THREE.MeshBasicMaterial({ map: this.destT, toneMapped: false }); own.push(this.destT, dm); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.34), dm); p.position.set(s * (HL - 0.6), 2.3, 0); p.rotation.y = -s * Math.PI / 2; inner.add(p); own.push(p.geometry); }
+    this.destT = canvasTex(512, 96, () => {}); this.drawDest('—'); const dm = new THREE.MeshBasicMaterial({ map: this.destT, toneMapped: false }); own.push(this.destT, dm); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.34), dm); p.position.set(s * (HL - 0.6), 2.3 * TK, 0); p.rotation.y = -s * Math.PI / 2; inner.add(p); own.push(p.geometry); }
     // passageiros: sentados olhando a vista e alguns em pé perto das portas
     const R = (k) => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
     const npcs = this.npcs = []; seats.forEach((st, i) => { if (R(i + 3) < 0.36) { npcs.push({ x: st.x, z: st.z, h: st.h, mode: 'sit', ph: R(i) * 6, man: R(i + 7) < 0.5 }); st.taken = true; } });
@@ -172,7 +172,7 @@ export class Metro {
     const r = this.ride; if (!r) return false; const G = this.G, p = G.player, tr = trainAt(G.t);
     const yaw = G.camYaw; let lx = r.sit != null ? this.seats[r.sit].x : r.lx, lz = r.sit != null ? this.seats[r.sit].z * 0.2 : r.lz;
     let cx = lx - Math.sin(yaw) * 3.7, cz = lz - Math.cos(yaw) * 3.7; // t489: câmera mais alta e um pouco mais longe = avatar inteiro à vista cx = Math.max(-HL + 0.8, Math.min(HL - 0.8, cx)); cz = Math.max(-1.3, Math.min(1.3, cz));
-    camera.position.set(tr.x + cx, FLOOR + 2.42, M.z + cz); camera.lookAt(p.x, FLOOR + 1.05, p.z); return true;
+    camera.position.set(tr.x + cx, FLOOR + 2.95, M.z + cz); camera.lookAt(p.x, FLOOR + 1.0, p.z); return true;
   }
   act() {
     const G = this.G, p = G.player; if (!p) return false; const r = this.ride;

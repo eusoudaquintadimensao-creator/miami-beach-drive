@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 
 // ---- tema (o Neon Distrito troca só este bloco)
 export const ESTAB = {
-  x0: 265, x1: 289, H: 6.2, money: '$', avoid: [[291, 60]], /* marcador da oficina na calçada: o letreiro desvia dele */ neon: false,
+  x0: 265, x1: 289, H: 6.2, money: '🪙', avoid: [[291, 60]], /* marcador da oficina na calçada: o letreiro desvia dele */ neon: false,
   shops: [
     { id: 'cafe', kind: 'cafe', name: 'Café Maré', short: 'CAFÉ MARÉ', sub: 'CAFÉ · PÃO DE QUEIJO · BOLO', icon: '☕', z0: 21, z1: 47, wall: 0xf3e6d6, facade: 0xe9c9a8, trim: 0x8a5a3c, neon: '#ffb36b', floor: ['#c9a27a', '#b88f66'], light: 0xffe2b8,
       menu: [['Cafezinho', 4], ['Pão de queijo', 5], ['Bolo de cenoura', 6]], hi: ['Bom dia! O que vai ser hoje?', 'Café fresquinho saindo!', 'Fica à vontade, a mesa da janela tem vista pro mar.'] },
@@ -232,8 +232,10 @@ export class Estab {
   exit(s) { const G = this.G, a = this.doorOut(s); G.teleport ? G.teleport(a.x, a.z, Math.PI / 2) : Object.assign(G.player, { x: a.x, z: a.z, h: Math.PI / 2 }); return true; }
   order(s) {
     const G = this.G; if (!s || this.cool > 0) return false; this.cool = 1.2; const it = s.menu[s.orders % s.menu.length]; const [name, price] = it;
-    if ((G.save && G.save.money || 0) < price) { G.ui.toast(`${s.icon} ${name} custa ${ESTAB.money}${price} — faça uma entrega ou corrida para juntar dinheiro 🙂`, 2600); return true; }
-    G.addMoney ? G.addMoney(-price) : (G.save.money -= price); s.orders++; G.persist && G.persist();
+    const W = G.moedas; // t490: cardápios em moedas 🪙 (mesma economia da barbearia e dos prêmios)
+    if (!W) { G.ui.toast(`${s.icon} Um instante, o caixa está abrindo…`, 1600); return true; }
+    if (W.count < price) { G.ui.toast(`${s.icon} ${name} custa ${ESTAB.money}${price} — pegue moedas e prêmios 🎁 dentro das lojas 🙂`, 2600); return true; }
+    if (price > 0 && !W.add(-price)) return true; s.orders++; G.persist && G.persist();
     const t = G.t || 0; if (s.npcs) for (const p of s.npcs) if (p.staff) p.waveT = t + 2.2;
     G.ui.toast(`${s.icon} ${name} (${ESTAB.money}${price}) · “${ESTAB.thanks[s.orders % ESTAB.thanks.length]}”`, 2600); G.audio && G.audio.chime && G.audio.chime('coin'); this.card._k = null; return true;
   }

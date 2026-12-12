@@ -23,10 +23,10 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
   ck('moeda (+1) e prêmio (+10) dentro da loja, salvos', c1.a === 1 && c1.b === 11 && c1.saved === 11 && c1.got === 2 && !c1.vis, c1);
   await shot(out + '-loja-moedas');
   // energia: zera → cansado; comer no café → recarrega
-  const en = await ev(() => { const G = window.__G, V = MBD.nov().get('vida'); V.st.e = 0; MBD.sim(0.3, 1 / 20); const tired = G.tired; G.save.money = 500; const E = G.estab || G.estabs; const s = E.shops.find(s => s.id === 'cafe'); E.cool = 0; E.order(s); MBD.sim(0.3, 1 / 20); return { tired, e: Math.round(V.st.e), after: G.tired, bar: document.querySelector('#vida489Hud .ve i').style.width }; });
+  const en = await ev(() => { const G = window.__G, V = MBD.nov().get('vida'); V.st.e = 0; MBD.sim(0.3, 1 / 20); const tired = G.tired; G.save.money = 500; V.st.c = 300; const E = G.estab || G.estabs; const s = E.shops.find(s => s.id === 'cafe'); E.cool = 0; E.order(s); MBD.sim(0.3, 1 / 20); return { tired, e: Math.round(V.st.e), after: G.tired, bar: document.querySelector('#vida489Hud .ve i').style.width }; });
   ck('energia zerada = sem correr; comida recarrega a barra', en.tired === true && en.e >= 29 && en.after === false, en);
   // lanchonete energia + barbearia existem e entram
-  const bb = await ev(() => { const G = window.__G, V = MBD.nov().get('vida'); const E = G.estab || G.estabs; const s = E.shops.find(s => s.id === 'energia'); E.cool = 0; E.enter(s); MBD.sim(0.5, 1 / 20); V.st.e = 10; E.cool = 0; E.order(s); const e2 = Math.round(V.st.e);
+  const bb = await ev(() => { const G = window.__G, V = MBD.nov().get('vida'); const E = G.estab || G.estabs; const s = E.shops.find(s => s.id === 'energia'); E.cool = 0; E.enter(s); MBD.sim(0.5, 1 / 20); V.st.e = 10; V.st.c = 300; E.cool = 0; E.order(s); const e2 = Math.round(V.st.e);
     const b = E.shops.find(s => s.id === 'barbearia'); E.enter(b); MBD.sim(0.6, 1 / 20); const here = E.here && E.here.id; E.act(); const open = !document.getElementById('vida489Card').hidden; const n = document.querySelectorAll('#vida489Card button[data-k="hair"]').length;
     V.st.c = 50; V.cool = 0; const c0 = V.count; document.querySelector('#vida489Card button[data-k="hair"][data-i="2"]').click(); const hc = V.st.hc; V.cool = 0; document.querySelector('#vida489Card button[data-k="beard"]').click();
     return { e2, here, open, n, hc, spent: c0 - V.count, bd: V.st.bd, beard: !!(V.beard && V.beard.parent), saved: JSON.parse(localStorage.getItem('mbd-moedas-v1')).hc }; });

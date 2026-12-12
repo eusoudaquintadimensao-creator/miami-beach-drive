@@ -54,7 +54,14 @@ export class Vida489 {
     this.cEl = el('span', 'vc'); const eb = el('span', 've'); this.eBar = el('i'); eb.appendChild(this.eBar); box.append(this.cEl, eb); h.appendChild(box);
     const card = this.card = el('div'); card.id = 'vida489Card'; card.hidden = true; h.appendChild(card);
     card.addEventListener('pointerdown', e => e.stopPropagation()); card.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); this.click(b.dataset.k || '', clampInt(b.dataset.i, -1, 99)); });
-    this.draw();
+    this.draw(); this.layout(); addEventListener('resize', () => this.layout());
+  }
+  layout() { // t490: fica sempre ABAIXO do relógio/dinheiro e do botão de pausa (sem sobrepor), em qualquer tela
+    const box = this.box; if (!box) return; const W = innerWidth; let y = 0;
+    for (const id of ['topR', 'bPause', 'bBack']) { const e = document.getElementById(id); if (!e || e.hidden || !e.offsetParent) continue; const r = e.getBoundingClientRect(); if (r.width && r.right > W - 130) y = Math.max(y, r.bottom); }
+    let top = Math.round((y || 100) + 8) + 'px', right = '';
+    const pb = document.getElementById('bPause'); if (W < 700 && pb && pb.offsetParent) { const r = pb.getBoundingClientRect(); top = Math.round(r.top) + 'px'; right = Math.round(W - r.left + 8) + 'px'; } // celular: ao lado do botão de pausa (que desce com os recados)
+    if (box.style.top !== top) box.style.top = top; if (box.style.right !== right) box.style.right = right;
   }
   draw() { this.cEl.textContent = VIDA.coin + ' ' + this.st.c.toLocaleString('pt-BR'); this.eBar.style.width = Math.round(this.st.e) + '%'; this.eBar.style.background = this.st.e < 20 ? '#ff6b5c' : '#4dffa0'; }
   toast(t, ms = 2200) { this.G.ui && this.G.ui.toast && this.G.ui.toast(t, ms); } // textos fixos do jogo (sem dado do usuário)
@@ -126,7 +133,7 @@ export class Vida489 {
     // energia: correr a pé gasta, andar/parado recupera devagar; sem energia = sem correr até recuperar 20%
     if (!p.vehicle) { const sp = Math.hypot(p.vx || 0, p.vz || 0); if (sp > 5.2) this.st.e = Math.max(0, this.st.e - dt * 2.2); else this.st.e = Math.min(100, this.st.e + dt * 0.35); }
     if (this.st.e <= 1 && !G.tired) { G.tired = true; this.toast('😮‍💨 Sem energia para correr — coma algo nas lanchonetes da orla ⚡', 3000); } else if (G.tired && this.st.e > 20) G.tired = false;
-    this._et = (this._et || 0) + dt; if (this._et > 1) { this._et = 0; this.draw(); this.applyLook(false); }
+    this._lt = (this._lt || 0) + dt; if (this._lt > 0.2) { this._lt = 0; this.layout(); } this._et = (this._et || 0) + dt; if (this._et > 1) { this._et = 0; this.draw(); this.applyLook(false); this.layout(); }
     this._sv = (this._sv || 0) + dt; if (this._sv > 10) { this._sv = 0; this.save(); }
     // moedas das lojas: giram, aparecem só perto, voltam depois de 10 min
     const now = Date.now(), cx = camera.position.x, cz = camera.position.z; const near = Math.abs(cx - 277) < 140 && cz > -200 && cz < 360; this.g.visible = near;

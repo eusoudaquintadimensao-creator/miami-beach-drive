@@ -1,0 +1,40 @@
+// t490: calçada viva (mesas/cadeiras quebram, figurantes fogem sem se machucar), cardápio em moedas, vagão mais alto
+const puppeteer = require('puppeteer-core');
+const PORT = process.env.PORT || 8795, KEY = process.env.KEYP || 'mbd', BASE = 'http://localhost:' + PORT + '/';
+const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new Promise(r => setTimeout(r, ms)); const SHOTS = process.env.SHOTS || '';
+(async () => {
+  const fail = []; const ck = (n, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + n + (info !== undefined ? ' ' + JSON.stringify(info).slice(0, 300) : '')); if (!ok) fail.push(n); };
+  const mobile = Math.min(+W, +H) < 600;
+  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 600000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader'] });
+  const page = await browser.newPage(); await page.setViewport({ width: +W, height: +H, isMobile: mobile, hasTouch: mobile });
+  const errs = []; page.on('console', m => { if (m.type() === 'error' && !/404|favicon/.test(m.text())) errs.push(m.text()); }); page.on('pageerror', e => errs.push('PAGE: ' + e.message));
+  await page.goto(BASE + '?q=' + (process.env.Q || 'medium'), { waitUntil: 'load', timeout: 180000 });
+  await page.evaluate((K) => { localStorage.setItem(K + '-casa-v1', JSON.stringify({ intro: true, visits: 1 })); localStorage.removeItem('mbd-moedas-v1'); }, KEY);
+  await page.waitForFunction('window.MBD_READY === true', { timeout: 300000 });
+  await page.evaluate(() => { MBD.home().data.intro = true; }); await page.click('#play'); await sleep(1500);
+  const ev = (f, ...a) => page.evaluate(f, ...a);
+  const shot = async (name) => { if (!SHOTS) return; await sleep(600); await page.screenshot({ path: SHOTS + '/' + name + '.jpg', type: 'jpeg', quality: 82 }); };
+  await page.waitForFunction('MBD.nov() && MBD.nov().loaded && MBD.nov().get("calcada") && MBD.nov().get("vida")', { timeout: 120000 });
+  const c0 = await ev(() => { const C = MBD.nov().get('calcada'); return { t: C.tables.length, c: C.chairs.length, n: C.npcs.length, reg: C.registered, sit: C.npcs.filter(p => p.mode === 'sit').length, errs: MBD.nov().errs }; });
+  ck('calçada: mesas, cadeiras e figurantes registrados no Breakables', c0.t >= 15 && c0.c === c0.t * 2 && c0.reg && c0.sit >= 8 && !c0.errs.length, c0);
+  await ev(() => { const C = MBD.nov().get('calcada'); const t = C.tables[3]; MBD.teleport(t.x + 9, t.z + 6, -Math.PI / 2); window.__G.camYaw = -Math.PI / 2 - 0.4; MBD.sim(1.5, 1 / 20); });
+  await shot(out + '-calcada');
+  const dr = await ev(() => { const G = window.__G, B = G.breaks, C = MBD.nov().get('calcada'); const t = C.tables[3];
+    MBD.teleport(300, -150, 0); MBD.sim(2, 1 / 30); MBD.onActTap(1); for (let i = 0; i < 150 && G.carCall; i++) MBD.sim(1, 1 / 30); MBD.onActTap(1); MBD.sim(3, 1 / 30); const v = G.player.vehicle; if (!v) return { car: null };
+    const k0 = (B.count.mesa || 0) + (B.count.cadeira || 0), f0 = C.flees; v.place(t.x, t.z - 16, 0); MBD.sim(1, 1 / 30); let minD = 99;
+    for (let i = 0; i < 70; i++) { v.vx = 0; v.vz = 13; v.vf = 13; v.h = 0; MBD.sim(1 / 30 * 2, 1 / 30); for (const p of C.npcs) minD = Math.min(minD, Math.hypot(p.x - v.x, p.z - v.z)); }
+    const cs = C.cars().map(c => [Math.round(c.x), Math.round(c.z), Math.round(Math.hypot(c.vx || 0, c.vz || 0))]); return { dead: !!C.dead, nerr: MBD.nov().errs, cs, vis: C.g.visible, broke: (B.count.mesa || 0) + (B.count.cadeira || 0) - k0, flees: C.flees - f0, minD: +minD.toFixed(2), down: C.tables.filter(o => o.down).length + C.chairs.filter(o => o.down).length }; });
+  ck('carro na calçada: mesas/cadeiras quebram e figurantes fogem sem ser atingidos', dr.broke >= 2 && dr.flees >= 2 && dr.minD >= 1.5, dr);
+  await shot(out + '-calcada-carro');
+  const rs = await ev(() => { const G = window.__G, C = MBD.nov().get('calcada'); const v = G.player.vehicle; if (v) { v.vx = v.vz = v.vf = 0; G.leaveCar(true); v.place(250, -450, 0); } MBD.teleport(-400, 0, 0); MBD.sim(1, 1 / 10); for (let i = 0; i < 120; i++) G.breaks.update(0.5, { x: -400, z: 0 }); return { down: C.tables.filter(o => o.down).length + C.chairs.filter(o => o.down).length }; });
+  ck('mesas e cadeiras voltam depois', rs.down === 0, rs);
+  const me = await ev(() => { const G = window.__G, V = MBD.nov().get('vida'), E = G.estab || G.estabs; const s = E.shops.find(s => s.id === 'cafe'); E.enter(s); MBD.sim(0.5, 1 / 20); V.st.c = 2; E.cool = 0; const o0 = s.orders; E.order(s); const poor = s.orders === o0; V.st.c = 30; const m0 = G.save.money; E.cool = 0; E.order(s); return { poor, paid: 30 - V.count, money: G.save.money - m0, card: document.getElementById('estabCard').textContent }; });
+  ck('cardápio em moedas: sem moedas não compra; compra desconta moedas (não dólares)', me.poor && me.paid > 0 && me.money === 0, me);
+  const mt = await ev(async () => { const G = window.__G, Mo = MBD.nov().get('metro'); const m = await import(new URL('src/metro.js', location.href)); const E = G.estab || G.estabs; if (E.here) E.exit(E.here);
+    MBD.teleport(m.METRO.kioskA[0] + 1, m.METRO.kioskA[1] - 4, 0); MBD.sim(0.5, 1 / 10); Mo.act(); let g = 0; while (!Mo.ride && g++ < 3000) MBD.sim(1, 1 / 10); MBD.sim(0.5, 1 / 20); Mo.ride.lx = 3; Mo.ride.lz = 0; MBD.sim(0.5, 1 / 20);
+    let top = 0; Mo.train.traverse(o => { if (o.isMesh && o.geometry && !o.isInstancedMesh) { o.geometry.computeBoundingBox(); top = Math.max(top, o.geometry.boundingBox.max.y); } }); const cy = G.camera ? G.camera.position.y - Mo.train.position.y : null; return { rode: !!Mo.ride, top: +top.toFixed(2), camY: cy && +cy.toFixed(2) }; });
+  ck('vagão da Linha Branca mais alto (teto > 3,2 m) e câmera alta dentro', mt.rode && mt.top > 3.9 && (mt.camY == null || mt.camY > 2.6), mt);
+  await shot(out + '-vagao-alto');
+  ck('sem erros de página', errs.length === 0, errs.slice(0, 4));
+  console.log(fail.length ? 'FAILED: ' + fail.join(' | ') : 'ALL PASS'); await browser.close(); process.exit(fail.length ? 1 : 0);
+})().catch(e => { console.log('FATAL', e.message); process.exit(2); });
