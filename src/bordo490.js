@@ -108,10 +108,10 @@ export class Bordo490 {
   updRide(dt, t) {
     const pano = this.pano(), r = pano.ride; if (!r) { if (this.mis) { this.mis = null; this.render(); } this.cim.visible = false; this.bear.visible = false; return; }
     if (!this.mis) this.startMissions(); const st = pano.stateOf(r.k); const y = PANO_GEOM.FLOOR + 0.95; const M = this._m, Z = new THREE.Matrix4().makeScale(0, 0, 0); this.cim.visible = true;
-    this.coins.forEach((c, i) => { if (c.got) { this.cim.setMatrixAt(i, Z); return; } const [x, z] = pano.toWorld(st, c.lx, c.lz); M.makeRotationY(t * 3 + i).setPosition(x, y + Math.sin(t * 2 + i) * 0.06, z); this.cim.setMatrixAt(i, M);
+    this.coins.forEach((c, i) => { if (c.got) { this.cim.setMatrixAt(i, Z); return; } const [x, z, , fy] = pano.toWorld(st, c.lx, c.lz); M.makeRotationY(t * 3 + i).setPosition(x, (fy != null ? fy + 0.95 : y) + Math.sin(t * 2 + i) * 0.06, z); this.cim.setMatrixAt(i, M);
       if (Math.abs(c.lx - r.lx) < 0.9 && Math.abs(c.lz - r.lz) < 0.9) { c.got = true; if (this.pay(1, 'trem-pano')) { if (this.stepName === 'coins') { this.mis.coins++; if (this.mis.coins >= 10) this.next(20, '10 moedas no trem!'); else this.render(); } this.G.audio && this.G.audio.chime && this.G.audio.chime('coin'); } } });
     this.cim.instanceMatrix.needsUpdate = true;
-    const b = this.mis.bear; this.bear.visible = this.stepName === 'bear'; if (this.bear.visible) { const [x, z] = pano.toWorld(st, b.lx, b.lz); this.bear.position.set(x, PANO_GEOM.FLOOR + 0.02, z); this.bear.rotation.y = t; if (Math.abs(b.lx - r.lx) < 1.1 && Math.abs(b.lz - r.lz) < 1.1) this.next(15, 'Achou o ursinho perdido!'); }
+    const b = this.mis.bear; this.bear.visible = this.stepName === 'bear'; if (this.bear.visible) { const [x, z, , fy] = pano.toWorld(st, b.lx, b.lz); this.bear.position.set(x, (fy != null ? fy : PANO_GEOM.FLOOR) + 0.02, z); this.bear.rotation.y = t; if (Math.abs(b.lx - r.lx) < 1.1 && Math.abs(b.lz - r.lz) < 1.1) this.next(15, 'Achou o ursinho perdido!'); }
   }
   update(dt, t, camera) { if (this.dead) return; this.updRide(dt, t); this.updNpcs(Math.min(dt, 0.1), t, camera); }
 }

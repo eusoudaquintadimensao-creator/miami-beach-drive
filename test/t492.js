@@ -65,6 +65,27 @@ const UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, 
     const cams = await ev(() => { const Me = MBD.nov().get('metro'); return Me.camModes ? Me.camModes.length : 0; });
     for (let c = 1; c < cams; c++) { await scene('metro-cam' + c, () => { const Me = MBD.nov().get('metro'); Me.cycleCam(); for (let i = 0; i < 30; i++) MBD.sim(1, 1 / 30); }, 1200, c === 2); }
   }
+  // 5) Linha Panorâmica (t493): viaduto alto, 3 câmeras
+  const hasPano = await ev(() => !!(MBD.nov().get('panoramico')));
+  if (hasPano) {
+    await ev(() => { const Me = MBD.nov().get('metro'); if (Me && Me.ride) { Me.ride = null; } MBD.teleport(300, 0, 0); MBD.sim(5, 1 / 30); });
+    const hi = await ev(async () => { const Pn = MBD.nov().get('panoramico'), G = window.__G; Pn.build(); const m = await import(new URL('src/panoramico.js', location.href)); let k = Pn.trainAtStation(1, 0); if (k < 0) { Pn.call(1); for (let i = 0; i < 80 && Pn.trainAtStation(1, 0) < 0; i++) MBD.sim(2, 1 / 20); k = Pn.trainAtStation(1, 0); }
+      if (k < 0) return { err: 'sem trem' }; Pn.board(1, k); const st0 = Pn.stateOf(k); let best = 0, bs = 0; for (let u = 0; u < 400; u += 4) { const st = Pn.stateOf(k); } // procura o trecho mais alto adiante
+      let maxH = 0, maxS = 0; for (let d = 0; d < m.PANO_INFO.len; d += 20) { const h = m.deckH(st0.s + d); if (h > maxH) { maxH = h; maxS = d; } }
+      for (let e = 0; e < 1800; e += 2) { G.t += 2; const st = Pn.stateOf(k); if (st.at == null && m.deckH(st.s) > maxH * 0.9) break; } MBD.sim(10, 1 / 30);
+      const st = Pn.stateOf(k); return { ride: !!Pn.ride, y: +G.player.y.toFixed(1), floor: m.PANO_GEOM.FLOOR, h: +m.deckH(st.s).toFixed(1), maxH: +maxH.toFixed(1), errs: MBD.nov().errs }; });
+    ck('Panorâmica: no alto do viaduto (sobe bem acima das estações de 30 m) e a personagem vai junto', hi.ride && hi.h > 15 && Math.abs(hi.y - (hi.floor + hi.h)) < 2.5 && !hi.errs.length, hi);
+    await scene('pano-cam1', () => { MBD.sim(10, 1 / 30); });
+    await scene('pano-cam2', () => { MBD.nov().get('panoramico').cycleCam(); for (let i = 0; i < 40; i++) MBD.sim(1, 1 / 30); }, 1200);
+    await scene('pano-cam3', () => { MBD.nov().get('panoramico').cycleCam(); for (let i = 0; i < 40; i++) MBD.sim(1, 1 / 30); }, 1200, true);
+    if (SHOTS && out === 'd') { await ev(async () => { const m = await import(new URL('src/panoramico.js', location.href)); const c = document.createElement('canvas'); c.id = 't492map'; c.width = 1000; c.height = 800; Object.assign(c.style, { position: 'fixed', inset: '0', zIndex: 99, background: '#0d2a3d', width: '1000px', height: '800px' }); document.body.appendChild(c);
+      const g = c.getContext('2d'), x0 = -1000, x1 = 1460, z0 = -1040, z1 = 930, k = Math.min(960 / (x1 - x0), 700 / (z1 - z0)), X = x => 20 + (x - x0) * k, Z = z => 80 + (z - z0) * k; g.fillStyle = '#d9c9a0'; g.fillRect(X(-681), Z(-719), 420 * k, 1435 * k); g.fillRect(X(30), Z(-681), 360 * k, 1360 * k); g.fillStyle = '#5c7a45'; g.fillRect(X(-1000), Z(-719), 319 * k, 1435 * k);
+      const L = m.PANO_INFO.len; g.lineWidth = 6; for (let s = 0; s < L; s += 6) { const a = m.pathAt(s), b2 = m.pathAt(s + 6), h = m.deckH(s); g.strokeStyle = 'hsl(' + (200 - h * 5) + ',90%,' + (55 + h * 0.6) + '%)'; g.beginPath(); g.moveTo(X(a.x), Z(a.z)); g.lineTo(X(b2.x), Z(b2.z)); g.stroke(); }
+      g.font = '700 15px sans-serif'; for (const st of m.PANO_GEOM.ST) { const q = m.pathAt(st.s); g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(X(q.x), Z(q.z), 8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(st.name + ' (30 m)', X(q.x) + 10, Z(q.z) - 8); }
+      g.fillStyle = '#fff'; g.font = '800 26px sans-serif'; g.fillText('🚞 Linha Panorâmica · volta da cidade e ilhas · ' + (L / 1000).toFixed(1) + ' km', 20, 40); g.font = '600 17px sans-serif'; g.fillText('cor = altura do viaduto: azul 30 m (estações) → laranja ~66 m (mar e ilhas)', 20, 66); });
+      await page.setViewport({ width: 1000, height: 800 }); await sleep(500); await page.screenshot({ path: SHOTS + '/' + out + '-pano-mapa.jpg', type: 'jpeg', quality: 85 }); await page.setViewport({ width: +W, height: +H }); await ev(() => document.getElementById('t492map').remove()); }
+    const back = await ev(() => { const Pn = MBD.nov().get('panoramico'); Pn.cycleCam(); return Pn.view; }); ck('ciclo das 3 câmeras volta para dentro do vagão', back === 'corpo', back);
+  }
   ck('sem erros de página', errs.length === 0, errs.slice(0, 4));
   console.log(fail.length ? 'FAILED: ' + fail.join(' | ') : 'ALL PASS'); await browser.close(); process.exit(fail.length ? 1 : 0);
 })().catch(e => { console.log('FATAL', e.message); process.exit(2); });

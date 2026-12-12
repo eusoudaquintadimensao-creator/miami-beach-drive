@@ -7,7 +7,7 @@
 //  • botões fixos nunca vão para cima do rosto: se algum cruzar, a imagem é deslocada até sair.
 // Dentro de carro/moto/barco quem cuida é o msgguard (zona do veículo); aqui é a pé, no metrô e na Linha Panorâmica.
 const MSG = ['toast', 'big', 'note', 'say', 'prompt', 'radio', 'radioSub', 'mis', 'misTime', 'area', 'metroCard', 'panoCard', 'bordoCard', 'giftHud', 'stTip', 'lojaCard', 'orlaCard', 'adCard', 'megaCard', 'pintCard', 'lojaReact', 'dsHint', 'gymGame', 'trainCam492'];
-const FIXED = ['btns', 'touch', 'mapw', 'topR', 'topBar', 'icons', 'quick', 'bPause', 'bEye2', 'bEye3', 'eyeMenu', 'edgeCol', 'bClean', 'drvRightBox', 'trainCamBtn'];
+const FIXED = ['btns', 'touch', 'mapw', 'topR', 'topBar', 'icons', 'quick', 'bPause', 'bEye2', 'bEye3', 'eyeMenu', 'edgeCol', 'bClean', 'drvRightBox', 'trainCamBtn', 'panoCamBtn'];
 export class Hud492 {
   constructor(G) {
     this.G = G; this.off = [0, 0]; this.tgt = [0, 0]; this.moved = 0; this.stats = { ticks: 0, shifts: 0 };
