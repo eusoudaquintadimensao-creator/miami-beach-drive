@@ -124,12 +124,12 @@ export class Panoramico {
     HOOKS.map.push((g, X, Z) => { g.save(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(42,26,5,.85)'; g.lineWidth = 7; const line = () => { g.beginPath(); PATH.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))); g.closePath(); }; line(); g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 3.5; line(); g.stroke(); g.font = '16px sans-serif'; g.textAlign = 'center'; for (const s of ST) { g.fillStyle = '#2a1a05'; g.beginPath(); g.arc(X(s.kx), Z(s.kz), 11, 0, 7); g.fill(); g.strokeStyle = '#ffd27a'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.fillText(P.icon, X(s.kx), Z(s.kz) + 6); } g.restore(); });
     try { G.ui && G.ui.refreshMap && G.ui.refreshMap(); } catch (e) { }
     for (const s of ST) addBox(s.kx - 1.5, s.kz - 1.5, s.kx + 1.5, s.kz + 1.5, FLOOR + 3);
-    const card = this.card = document.createElement('div'); card.id = 'panoCard'; card.hidden = true; (document.getElementById('hud') || document.body).appendChild(card);
+    const card = this.card = document.createElement('div'); card.id = 'panoCard'; card.style.zIndex = '10' /* t500: o cartão do metrô fica acima da barra de ícones (z 9), senão o botão do mapa cobria "Sentar" no desktop */; card.hidden = true; (document.getElementById('hud') || document.body).appendChild(card);
     card.addEventListener('pointerdown', e => e.stopPropagation()); card.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); this.button(b.dataset.a); });
     { const cb = this.camBtn = document.createElement('button'); cb.id = 'panoCamBtn'; cb.type = 'button'; cb.hidden = true; cb.textContent = '🎥 1/3'; cb.title = 'Trocar câmera do trem (N)'; cb.setAttribute('aria-label', 'Trocar câmera do trem');
       Object.assign(cb.style, { position: 'fixed', right: 'calc(env(safe-area-inset-right,0px) + 12px)', top: '50%', transform: 'translateY(-50%)', zIndex: 8, padding: '10px 12px', borderRadius: '14px', border: '2px solid #ffd27a', background: 'rgba(24,16,4,.62)', color: '#fff', font: '700 15px system-ui,sans-serif', pointerEvents: 'auto' });
       document.body.appendChild(cb); cb.addEventListener('pointerdown', e => e.stopPropagation()); cb.addEventListener('click', e => { e.stopPropagation(); if (this.ride) this.cycleCam(); });
-      addEventListener('keydown', e => { if (e.code === 'KeyN' && this.ride && !this.G.paused) { this.cycleCam(); e.preventDefault(); } }); }
+      addEventListener('keydown', e => { if (e.code === 'KeyN' && this.ride && !this.G.paused) { this.cycleCam(); e.preventDefault(); } }); this.mkExit(); }
     const pn = this.panel = document.createElement('div'); pn.id = 'panoPanel'; pn.hidden = true; document.body.appendChild(pn);
     for (const ev of ['pointerdown', 'touchstart', 'wheel', 'keydown']) pn.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     pn.addEventListener('click', e => this.panelClick(e));
@@ -406,6 +406,12 @@ export class Panoramico {
     G.ui && G.ui.toast(`${P.icon} Bem-vindo(a) à <b>${P.line}</b>! Volta completa ~${Math.round(CYCLE / 60)} min. 5 vagões: ${P.cars.map(c => c.e).join(' ')} — ande pelo trem, faça lições e visite a loja de armaduras.`, 4600);
     if (G.audio && G.audio.chime) G.audio.chime('coin');
   }
+  // t500: sair a qualquer hora — na estação (ou a ≤ 15 s dela) desce nela; senão, na estação mais perto (com transição)
+  exitTarget() { const k = this.ride.k, st = this.stateOf(k); if (st.at != null) return { i: st.at, adv: 0, now: true }; if (st.eta != null && st.eta <= 15) return { i: st.next, adv: 0, now: false };
+    const q = pathAt(st.s); let bd = 1e9, bi = 0; ST.forEach((s, i) => { const d = Math.hypot(q.x - s.kx, q.z - s.kz); if (d < bd) { bd = d; bi = i; } }); return { i: bi, adv: Math.max(0, this.arrivalIn(k, bi, true) - 0.3), now: false }; }
+  exitRide() { const r = this.ride; if (!r || this._exiting) return false; const G = this.G; if (r.sit) this.stand(); if (this.panel && !this.panel.hidden) this.closePanel(); const tg = this.exitTarget(), k = r.k; this.exits = (this.exits || 0) + 1; this.lastExit = tg;
+    const go = () => { this._exiting = false; if (!this.ride) return; if (!tg.now) this.tOff += tg.adv; this.leave(tg.i); const B = G.nov && G.nov.get('bordo'); if (B && !B.dead && !B.plat) { try { B.enterPlat(tg.i); } catch (e) { } } this.lastExitPos = [G.player.x, G.player.z]; this.lastExitPlat = !!(B && B.plat); };
+    if (tg.now) go(); else { this._exiting = true; this.fade(go); } return true; }
   leave(i) { const G = this.G, st = ST[i]; this.closePanel(); this.ride = null; this.view = 'corpo'; if (G.hero) G.hero.g.visible = true; const q = pathAt(st.s), a = Math.atan2(st.kx - q.x, st.kz - q.z); G.teleport ? G.teleport(st.kx + Math.sin(a) * 2.6, st.kz + Math.cos(a) * 2.6, a) : Object.assign(G.player, { x: st.kx, z: st.kz + 2.6 }); this.trips++; this.data.trips++; this.saveData(); G.snapCam && G.snapCam(); this.syncInteriors(); G.ui && G.ui.toast(`${P.icon} <b>${st.name}</b> · ${st.tag}. Desceu pelo elevador — bom passeio!`, 2600); }
   // pular: o trem chega na próxima estação em 2 s (o jogador vai junto, dentro do vagão)
   skipNext() { if (!this.ride) return; const k = this.ride.k, st = this.stateOf(k); if (st.at != null && st.left > 1) { this.tOff += st.left - 0.2; return; } const i = st.next; const e = this.arrivalIn(k, i, true); if (e > 2) this.tOff += e - 2; this.ride.ann = -1; }
@@ -458,6 +464,13 @@ export class Panoramico {
     const e = b * b * (3 - 2 * b), lp = (a, q) => a.map((v, i) => v + (q[i] - v) * e); const Tp = lp(c.T, T), Lp = lp(c.L, L); camera.position.set(Tp[0], Tp[1], Tp[2]); camera.lookAt(Lp[0], Lp[1], Lp[2]);
   }
   // t493: 3 câmeras — ① corpo inteiro dentro do vagão, ② o trem por fora no alto do viaduto, ③ janela (olhar a cidade, arraste)
+
+  // t500: transição curta (escurece e clareia) ao sair do metrô
+  fade(fn) { let f = this._fade; if (!f) { f = this._fade = document.createElement('div'); f.id = 'sairFade'; f.setAttribute('aria-hidden', 'true'); Object.assign(f.style, { position: 'fixed', inset: '0', background: '#000', opacity: '0', pointerEvents: 'none', zIndex: 40, transition: 'opacity .22s ease' }); document.body.appendChild(f); } f.style.opacity = '1'; setTimeout(() => { try { fn(); } catch (e) { } setTimeout(() => { f.style.opacity = '0'; }, 140); }, 240); }
+  mkExit() { const b = this.exitBtn = document.createElement('button'); b.id = 'panoExitBtn'; b.type = 'button'; b.hidden = true; b.textContent = '🚪 Sair'; b.title = 'Sair do metrô a qualquer hora (Q)'; b.setAttribute('aria-label', 'Sair do metrô');
+    Object.assign(b.style, { position: 'fixed', right: 'calc(env(safe-area-inset-right,0px) + 12px)', top: 'calc(50% + 52px)', transform: 'translateY(-50%)', zIndex: 8, padding: '10px 12px', borderRadius: '14px', border: '2px solid #ffd27a', background: 'rgba(10,14,24,.62)', color: '#fff', font: '700 15px system-ui,sans-serif', pointerEvents: 'auto' });
+    document.body.appendChild(b); b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); this.exitRide(); });
+    addEventListener('keydown', e => { if (e.code === 'KeyQ' && this.ride && !this.G.paused && !e.repeat) { this.exitRide(); e.preventDefault(); } }); }
   cycleCam() { const V = ['corpo', 'fora', 'vista'], G = this.G; const i = (V.indexOf(this.view) + 1) % 3; if (this._cpp) { this._cb = 0; } this.view = V[i]; if (G.hero) G.hero.g.visible = this.view !== 'vista'; if (this.camBtn) this.camBtn.textContent = '🎥 ' + (i + 1) + '/3'; G.ui && G.ui.toast(['🧍 Câmera 1 · dentro do vagão', '🚞 Câmera 2 · o trem lá no alto, por fora (arraste para girar)', '🪟 Câmera 3 · janela — arraste para olhar a cidade'][i], 1700); return i; }
   get camModes() { return ['corpo', 'fora', 'vista']; }
   // ------------------------------------------------------------ coisas para fazer a bordo
@@ -495,6 +508,7 @@ export class Panoramico {
   }
   // ------------------------------------------------------------ quadro a quadro
   update(dt, t, camera) {
+    if (this.exitBtn && this.exitBtn.hidden === !!this.ride) this.exitBtn.hidden = !this.ride; // t500
     if (this.camBtn && this.camBtn.hidden === !!this.ride) { this.camBtn.hidden = !this.ride; if (!this.ride) this._cpp = null; this.camBtn.textContent = '🎥 ' + (['corpo', 'fora', 'vista'].indexOf(this.view) + 1) + '/3'; } // t493
     const G = this.G, p = G.player; if (!p || !G.started) return; const cx = camera.position.x, cz = camera.position.z;
     if (!this.built) this.build();
