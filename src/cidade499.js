@@ -38,7 +38,7 @@ const HOLO_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projecti
 const HOLO_FS = 'uniform sampler2D map; uniform float uT; uniform float uA; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vUv); float sl = 0.72 + 0.28 * step(0.5, fract(vUv.y * 90.0 - uT * 3.0)); float sw = smoothstep(0.06, 0.0, abs(fract(uT * 0.25) - vUv.y)) * 0.6; float fl = 0.88 + 0.12 * sin(uT * 17.0); gl_FragColor = vec4(c.rgb * sl * fl + vec3(0.2, 0.9, 1.0) * sw, (c.a * 0.85 + sw) * uA); }';
 
 export class Cidade499 {
-  constructor(G) { this.G = G; this.t = 0; this.built = false; this.wait = 0; this.holos = []; this.chunks = []; this.trees = 0; }
+  constructor(G) { this.G = G; this.t = 0; this.built = false; this.wait = 0; this.holos = []; this.chunks = []; this.trees = 0; this.inst = []; this.grid = new Map(); this.falling = []; this.broken = 0; this.sfxN = 0; }
   ok(x, z, m = 3, sand = false) { // lugar livre: terra firme, fora de vias/trilhos/píer/ponte, longe de prédios e estações
     if (!(x > BOUNDS.x0 + 10 && x < BOUNDS.x1 - 10 && z > BOUNDS.z0 + 10 && z < BOUNDS.z1 - 10)) return false;
     if (surfaceY(x, z) < WATER_Y + (sand ? 0.08 : 0.5)) return false; if (inTrackZone(x, z, 6) || inSerpZone(x, z, 8) || inKeep(x, z, 3)) return false;
@@ -98,7 +98,8 @@ export class Cidade499 {
     for (const [x, z, sp] of beach.concat(items.filter(q => !(q[0] > 322 && q[0] < 392)).slice(0, cap))) { const key = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = cells.get(key); if (!c) cells.set(key, c = { x: (Math.floor(x / CH) + 0.5) * CH, z: (Math.floor(z / CH) + 0.5) * CH, palm: [], tree: [], planter: [] }); c[sp].push([x, z]); n++; }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) { c.meshes = []; for (const sp of ['palm', 'tree', 'planter']) { const L = c[sp]; if (!L.length) continue; const im = new THREE.InstancedMesh(geos[sp], mat, L.length); im.castShadow = false; im.receiveShadow = false; im.name = 'verde499';
-        L.forEach(([x, z], i) => { const k = 0.8 + r() * 0.5; q.setFromAxisAngle(up, r() * 6.28); v.set(x, surfaceY(x, z) - 0.05, z); s.set(k, k * (sp === 'palm' ? 0.9 + r() * 0.4 : 1), k); m4.compose(v, q, s); im.setMatrixAt(i, m4); }); im.computeBoundingSphere(); this.g.add(im); c.meshes.push(im); }
+        L.forEach(([x, z], i) => { const k = 0.8 + r() * 0.5; q.setFromAxisAngle(up, r() * 6.28); v.set(x, surfaceY(x, z) - 0.05, z); s.set(k, k * (sp === 'palm' ? 0.9 + r() * 0.4 : 1), k); m4.compose(v, q, s); im.setMatrixAt(i, m4);
+          if (sp !== 'planter') { const it = { x, z, sp, im, i, m: m4.clone(), k, down: false, back: 0 }; this.inst.push(it); const gk = Math.floor(x / 8) + ',' + Math.floor(z / 8); let gl = this.grid.get(gk); if (!gl) this.grid.set(gk, gl = []); gl.push(it); } }); im.computeBoundingSphere(); this.g.add(im); c.meshes.push(im); }
       this.chunks.push(c); }
     this.trees = n;
   }
@@ -106,8 +107,55 @@ export class Cidade499 {
     const G = this.G; if (!G.started) return; if (!this.built) { this.wait += dt; if (this.wait > 2.5) this.build(); return; } // espera os outros módulos (estações/colunas) existirem
     const cx = camera.position.x, cz = camera.position.z; this.t += dt;
     if (this.rotor) { this.rotor.rotation.z -= dt * 0.35; this.lamp.visible = Math.sin(t * 3) > 0; }
+    this.breakUpdate(dt, camera);
     const vd = this.lo ? 300 : 460; for (const c of this.chunks) { const vis = Math.hypot(c.x - cx, c.z - cz) < vd; for (const m of c.meshes) m.visible = vis; }
     for (const h of this.holos) { const d = Math.hypot(h.x - cx, h.z - cz), vis = d < 300; h.grp.visible = vis; if (!vis) continue; h.mat.uniforms.uT.value = t + h.ph; h.pan.position.y = 5.6 + Math.sin(t * 1.2 + h.ph) * 0.25; h.pan.rotation.y = Math.atan2(cx - h.x, cz - h.z); }
   }
-  info() { return { built: this.built, holos: this.holos.length, trees: this.trees, chunks: this.chunks.length, turbine: !!this.rotor, turbTop: this.turbTop && Math.round(this.turbTop) }; }
+  // ---- t502: árvores e palmeiras quebram quando o carro passa: o tronco estala, cai rolando, some devagar e volta depois fora da tela
+  breakUpdate(dt, camera) { this._cam = camera;
+    const G = this.G, v = G.player && G.player.vehicle;
+    if (v && !G.paused && !(v.spec && (v.spec.air || v.spec.boat)) && this.inst.length) {
+      const px = this._vx, pz = this._vz; this._vx = v.x; this._vz = v.z;
+      if (px != null && Math.hypot(v.vx || 0, v.vz || 0) > 2.5 && (v.y == null || v.y - surfaceY(v.x, v.z) < 2.5)) {
+        const dx = v.x - px, dz = v.z - pz, L2 = dx * dx + dz * dz; if (L2 < 900) { // ignora teleporte
+          const x0 = Math.min(px, v.x) - 3, x1 = Math.max(px, v.x) + 3, z0 = Math.min(pz, v.z) - 3, z1 = Math.max(pz, v.z) + 3;
+          for (let gx = Math.floor(x0 / 8); gx <= Math.floor(x1 / 8); gx++) for (let gz = Math.floor(z0 / 8); gz <= Math.floor(z1 / 8); gz++) { const gl = this.grid.get(gx + ',' + gz); if (!gl) continue;
+            for (const it of gl) { if (it.down) continue; let u = L2 > 1e-6 ? ((it.x - px) * dx + (it.z - pz) * dz) / L2 : 1; u = Math.max(0, Math.min(1, u)); const ex = px + dx * u - it.x, ez = pz + dz * u - it.z;
+              if (ex * ex + ez * ez < 2.1 * 2.1) { const sp = Math.hypot(v.vx || 0, v.vz || 0); this.breakTree(it, sp > 0.1 ? v.vx : dx, sp > 0.1 ? v.vz : dz, sp); if (v.vx != null) { v.vx *= 0.84; v.vz *= 0.84; } } /* speed é só leitura (hypot de vx/vz) */ } }
+        }
+      }
+    } else { this._vx = this._vz = null; }
+    const cx = camera.position.x, cz = camera.position.z;
+    for (let n = this.falling.length - 1; n >= 0; n--) { const f = this.falling[n]; f.t += dt;
+      if (f.ang < 1.48) { f.w += dt * (2.2 + 4.5 * Math.sin(f.ang + 0.15)); f.ang = Math.min(1.48, f.ang + f.w * dt); if (f.ang >= 1.48) { f.w = 0; f.land = f.t; } }
+      f.slide = Math.max(0, f.slide - dt * 3); f.mesh.position.x += f.dx * f.slide * dt; f.mesh.position.z += f.dz * f.slide * dt;
+      f.mesh.quaternion.setFromAxisAngle(f.axis, f.ang + (f.land ? Math.sin(Math.min(1, (f.t - f.land) * 4) * Math.PI) * 0.06 : 0)).multiply(f.q0);
+      const fade = f.land ? Math.max(0, 1 - Math.max(0, f.t - f.land - 2.2) / 1.0) : 1; f.mat.opacity = fade; f.stump.material.opacity = fade;
+      if (fade <= 0) { this.g.remove(f.mesh, f.stump); f.mat.dispose(); f.stump.material.dispose(); this.falling.splice(n, 1); } }
+    this._rb = (this._rb || 0) + dt; if (this._rb > 1) { this._rb = 0; const now = this.t; // volta a árvore depois de ~40 s, só longe da câmera
+      for (const it of this.inst) if (it.down && now > it.back && Math.hypot(it.x - cx, it.z - cz) > 70) { it.down = false; it.im.setMatrixAt(it.i, it.m); it.im.instanceMatrix.needsUpdate = true; } }
+  }
+  breakTree(it, dx, dz, spd) {
+    it.down = true; it.back = this.t + 40; this.broken++;
+    const Z = new THREE.Matrix4().makeScale(0, 0, 0); it.im.setMatrixAt(it.i, Z); it.im.instanceMatrix.needsUpdate = true;
+    if (this.falling.length >= 8) { const o = this.falling.shift(); this.g.remove(o.mesh, o.stump); o.mat.dispose(); o.stump.material.dispose(); }
+    const mat = this.greenM.clone(); mat.transparent = true; mat.depthWrite = true;
+    const mesh = new THREE.Mesh(this.geos[it.sp], mat); const p = new THREE.Vector3(), q0 = new THREE.Quaternion(), sc = new THREE.Vector3(); it.m.decompose(p, q0, sc);
+    const cut = it.sp === 'palm' ? 0.5 : 0.4; mesh.position.set(p.x, p.y + cut * sc.y, p.z); mesh.scale.copy(sc); mesh.position.y -= 0; // tronco estala logo acima do chão
+    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; const axis = new THREE.Vector3(dz, 0, -dx); // cai para a frente do carro
+    if (!this.stumpG) { this.stumpG = paint(new THREE.CylinderGeometry(0.2, 0.3, 0.55, 6).translate(0, 0.27, 0), C.trunk); }
+    const stump = new THREE.Mesh(this.stumpG, mat.clone()); stump.position.copy(p); stump.scale.copy(sc);
+    this.g.add(mesh, stump); this.falling.push({ mesh, stump, mat, axis, q0: q0.clone(), ang: 0.08, w: 0.6 + Math.min(2.5, spd * 0.06), t: 0, land: 0, dx, dz, slide: Math.min(4, spd * 0.12) });
+    this.crack(it.x, it.z);
+  }
+  crack(x, z) { // estalo de madeira + folhas balançando, tudo sintetizado (WebAudio, sem arquivo de som)
+    const A = this.G.audio; this.sfxN++; if (!A || !A.ok || !A.ctx || A.hold) return; const c = A.ctx, t = c.currentTime, out = A.bus || A.master; if (!out) return;
+    const cam = this._cam || null; const d = cam ? Math.hypot(cam.position.x - x, cam.position.z - z) : 0; const vol = Math.max(0.15, Math.min(1, 14 / (d + 6)));
+    const nz = (t0, dur, g, type, f, Q) => { const s = c.createBufferSource(); s.buffer = A.noiseBuf; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = Q || 1; const gn = c.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(g * vol, t0 + 0.004); gn.gain.exponentialRampToValueAtTime(0.0008, t0 + dur); s.connect(fl); fl.connect(gn); gn.connect(out); s.start(t0, Math.random()); s.stop(t0 + dur + 0.05); };
+    for (let i = 0; i < 6; i++) nz(t + i * (0.025 + Math.random() * 0.03), 0.05 + Math.random() * 0.05, 0.5 - i * 0.05, 'bandpass', 900 + Math.random() * 1600, 3); // estalos secos
+    const o = c.createOscillator(), og = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.25); og.gain.setValueAtTime(0.25 * vol, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.32); // tronco
+    nz(t + 0.05, 0.9, 0.22, 'highpass', 3200, 0.7); nz(t + 0.25, 0.7, 0.16, 'bandpass', 5200, 0.8); // folhas
+    nz(t + 0.75, 0.35, 0.3, 'lowpass', 260, 1); // baque na grama
+  }
+  info() { return { built: this.built, broken: this.broken, falling: this.falling.length, breakable: this.inst.length, holos: this.holos.length, trees: this.trees, chunks: this.chunks.length, turbine: !!this.rotor, turbTop: this.turbTop && Math.round(this.turbTop) }; }
 }
