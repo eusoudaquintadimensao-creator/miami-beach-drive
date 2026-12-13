@@ -221,7 +221,7 @@ export class Panoramico {
   // ------------------------------------------------------------ trem: 5 vagões de 19,2 m ligados por passagens (~100 m)
   carGeo(kind) { // kind: 'f' frente (nariz de vidro), 'm' meio, 'b' fundo (nariz branco)
     this._cg = this._cg || {}; if (this._cg[kind]) return this._cg[kind];
-    const shell = [], glass = [], led = [], dark = [], acc = [], nose = [];
+    const shell = [], glass = [], led = [], dark = [], acc = [], nose = [], gang = [];
     shell.push(bx(2.4, 1.0, CL, 0, -0.6, 0), bx(W, 0.16, CL, 0, -0.08, 0));
     for (const s of [-1, 1]) { shell.push(bx(0.12, 0.9, CL, s * (W / 2 - 0.06), 0.45, 0)); for (let z = -HC + 0.8; z <= HC - 0.79; z += (CL - 1.6) / 6) shell.push(bx(0.12, CEIL - 1.4, 0.16, s * (W / 2 - 0.06), 0.9 + (CEIL - 1.4) / 2, z));
       shell.push(bx(1.05, 0.5, CL, s * (W / 2 - 0.52), CEIL - 0.25, 0)); glass.push(bx(0.03, CEIL - 1.4, CL - 0.2, s * (W / 2 - 0.03), 0.9 + (CEIL - 1.4) / 2, 0));
@@ -232,29 +232,38 @@ export class Panoramico {
       if (kind === 'f' && e > 0) { glass.push(bx(W - 0.2, CEIL - 0.3, 0.04, 0, CEIL / 2, z)); shell.push(bx(W, 0.3, 0.14, 0, CEIL - 0.15, z)); continue; } // frente toda de vidro (mirante)
       for (const s of [-1, 1]) shell.push(bx(1.1, CEIL, 0.14, s * 1.35, CEIL / 2, z)); shell.push(bx(1.6, CEIL - 2.5, 0.14, 0, 2.5 + (CEIL - 2.5) / 2, z));
       if (outer) glass.push(bx(1.6, 2.5, 0.04, 0, 1.25, z)); }
-    if (kind !== 'b') { dark.push(bx(2.0, 2.9, GAP + 0.4, 0, 1.45, -HC - GAP / 2)); for (const s of [-1, 1]) dark.push(bx(0.1, 2.9, GAP + 0.4, s * 0.85, 1.45, -HC - GAP / 2)); shell.push(bx(1.8, 0.16, GAP + 0.4, 0, -0.08, -HC - GAP / 2)); }
+    if (kind !== 'b') { gang.push(bx(1.9, 0.1, GAP + 0.4, 0, 2.9, -HC - GAP / 2)); for (const s of [-1, 1]) gang.push(bx(0.1, 2.9, GAP + 0.4, s * 0.9, 1.45, -HC - GAP / 2)); // t499: passagem clara e aberta (antes era um bloco escuro = porta preta)
+ shell.push(bx(1.8, 0.16, GAP + 0.4, 0, -0.08, -HC - GAP / 2)); }
     const NOSE = 4.6;
     if (kind === 'f') { nose.push(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(W / 2, CEIL / 2, NOSE).translate(0, CEIL / 2, HC)); shell.push(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1.25, 0.6, NOSE * 0.8).translate(0, -0.45, HC)); }
     if (kind === 'b') { shell.push(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(W / 2, CEIL / 2, NOSE).translate(0, CEIL / 2 - 0.2, -HC)); dark.push(new THREE.SphereGeometry(1.01, 20, 8, 0, Math.PI * 2, 0.15, 0.9).rotateX(-Math.PI / 2).scale(W / 2 * 0.97, CEIL / 2 * 0.8, NOSE).translate(0, CEIL / 2 + 0.2, -HC)); }
-    const o = { shell: merged(shell), glass: merged(glass), led: merged(led), dark: dark.length ? merged(dark) : null, acc: merged(acc), nose: nose.length ? merged(nose) : null };
+    const o = { shell: merged(shell), glass: merged(glass), led: merged(led), dark: dark.length ? merged(dark) : null, acc: merged(acc), nose: nose.length ? merged(nose) : null, gang: gang.length ? merged(gang) : null };
     return (this._cg[kind] = o);
   }
   // t498: trens "de fundo": 1 InstancedMesh por vagão (cada posição = 1 trem), só casca + cores por vértice (sem interior, vidro opaco)
   buildLod() {
     const cl = (g, c, n = 1) => { const k = g.attributes.position.count, a = new Float32Array(k * 3), col = new THREE.Color(c).multiplyScalar(n); for (let i = 0; i < k; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } return a; };
     const lm = this.lodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.15, emissive: 0x16202a }); this.lod = [];
-    for (let i = 0; i < NC; i++) { const G0 = this.carGeo(i === 0 ? 'f' : i === NC - 1 ? 'b' : 'm'); const parts = [[G0.shell, P.body, 1], [G0.glass, P.glass, 0.45], [G0.led, P.led, 1], [G0.acc, P.cars[i].col, 1], [G0.dark, 0x0b1620, 1], [G0.nose, 0x0b1620, 1]].filter(q => q[0]);
+    for (let i = 0; i < NC; i++) { const G0 = this.carGeo(i === 0 ? 'f' : i === NC - 1 ? 'b' : 'm'); const parts = [[G0.shell, P.body, 1], [G0.glass, P.glass, 0.45], [G0.led, P.led, 1], [G0.acc, P.cars[i].col, 1], [G0.dark, 0x0b1620, 1], [G0.nose, 0x0b1620, 1], [G0.gang, 0xdfe6ee, 1]].filter(q => q[0]);
       const pos = [], nor = [], col = []; for (const [g, c, n] of parts) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); col.push(...cl(g, c, n)); }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeBoundingSphere();
       const im = new THREE.InstancedMesh(geo, lm, P.trains); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.name = 'panoLod' + i; this.g.add(im); this.lod.push(im); }
   }
-  ensureFull(T) { if (!T.cars) T.cars = this.buildTrain(T.k).cars; return T; }
+  ensureFull(T) { if (!T.cars) { const B = this.buildTrain(T.k); T.cars = B.cars; T.doors = B.doors; } return T; }
   buildTrain(k) {
-    const M = this.mats, cars = [];
+    const M = this.mats, cars = [], doors = [];
     for (let i = 0; i < NC; i++) { const G0 = this.carGeo(i === 0 ? 'f' : i === NC - 1 ? 'b' : 'm'), cg = new THREE.Group(); this.g.add(cg);
       const body = new THREE.Mesh(G0.shell, M.white); body.castShadow = !this.lo; cg.add(body, new THREE.Mesh(G0.glass, M.glassM), new THREE.Mesh(G0.led, M.ledM), new THREE.Mesh(G0.acc, M.carM[i]));
-      if (G0.dark) cg.add(new THREE.Mesh(G0.dark, M.darkM)); if (G0.nose) cg.add(new THREE.Mesh(G0.nose, M.noseGlass)); cars.push(cg); }
-    return { k, cars, st: null, vis: true };
+      if (G0.dark) cg.add(new THREE.Mesh(G0.dark, M.darkM)); if (G0.nose) cg.add(new THREE.Mesh(G0.nose, M.noseGlass));
+      if (G0.gang) cg.add(new THREE.Mesh(G0.gang, M.gangM || (M.gangM = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.6, side: THREE.DoubleSide }))));
+      // t499: portas automáticas de vidro com contorno neon nas passagens entre vagões (abrem sozinhas a ~1,9 m; só visual, nunca bloqueiam)
+      for (const e of [-1, 1]) { if ((i === 0 && e > 0) || (i === NC - 1 && e < 0)) continue; const dg = new THREE.Group(); dg.position.z = e * (HC - 0.12); cg.add(dg);
+        dg.add(new THREE.Mesh(this.doorFrameGeo || (this.doorFrameGeo = merged([bx(0.06, 2.5, 0.06, 0.82, 1.25, 0), bx(0.06, 2.5, 0.06, -0.82, 1.25, 0), bx(1.7, 0.06, 0.06, 0, 2.5, 0), bx(1.7, 0.04, 0.06, 0, 0.03, 0)])), M.neonC || (M.neonC = new THREE.MeshBasicMaterial({ color: 0x29f0ff, toneMapped: false }))));
+        const leaves = [-1, 1].map(s => { const lg = new THREE.Group(); lg.add(new THREE.Mesh(this.leafGeo || (this.leafGeo = bx(0.8, 2.44, 0.03, 0, 1.24, 0)), M.doorGlass || (M.doorGlass = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, emissive: 0x0a3040 }))));
+          lg.add(new THREE.Mesh(this.leafEdge || (this.leafEdge = merged([bx(0.03, 2.44, 0.05, 0.385, 1.24, 0), bx(0.8, 0.03, 0.05, 0, 2.45, 0), bx(0.8, 0.03, 0.05, 0, 0.04, 0)])), M.neonM || (M.neonM = new THREE.MeshBasicMaterial({ color: 0xff3fa8, toneMapped: false })))); lg.scale.x = -s; lg.position.x = s * 0.4; lg.userData.s = s; dg.add(lg); return lg; });
+        doors.push({ i, lz: CAR_OFF[i] + e * HC, leaves, o: 0 }); }
+      cars.push(cg); }
+    return { k, cars, doors, st: null, vis: true };
   }
   placeTrains(cx, cz) {
     let nearK = -1, nd = 1e9; const riding = this.ride ? this.ride.k : -1, lo = this.lo, m4 = this._m4 || (this._m4 = new THREE.Matrix4()), eu = this._eu || (this._eu = new THREE.Euler(0, 0, 0, 'YXZ')), qq = this._qq || (this._qq = new THREE.Quaternion()), vv = this._vv || (this._vv = new THREE.Vector3()), sc1 = this._sc1 || (this._sc1 = new THREE.Vector3(1, 1, 1)), cnt = this._cnt || (this._cnt = new Array(NC).fill(0)); cnt.fill(0);
@@ -274,7 +283,7 @@ export class Panoramico {
     const add = (geoList, m) => { if (!geoList.length) return; const ms = new THREE.Mesh(merged(geoList), m); g.add(ms); own.push(ms.geometry); return ms; };
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.25, CL - 0.2).rotateX(-Math.PI / 2).translate(0, 0.01, 0), std(C.floor, { roughness: 0.75 })); g.add(fl); own.push(fl.geometry);
     const barM = std(0xc9ced4, { roughness: 0.3, metalness: 0.8 }), seatM = std(C.seat, { roughness: 0.7 }), seats = [], bars = [], props = [], glow = [];
-    const seatAt = (s, z, len = 2.4) => seats.push(bx(0.55, 0.45, len, s * (W / 2 - 0.42), 0.22, z), bx(0.1, 0.45, len, s * (W / 2 - 0.17), 0.68, z));
+    const bl = (this.benches || (this.benches = {}))[i] = []; const seatAt = (s, z, len = 2.4) => bl.push({ s, z, len }) && seats.push(bx(0.55, 0.45, len, s * (W / 2 - 0.42), 0.22, z), bx(0.1, 0.45, len, s * (W / 2 - 0.17), 0.68, z));
     const npcs = []; let ni = i * 31; const sitNpc = (s, z) => { if (R(ni++ + 3) < 0.55) npcs.push({ x: s * (W / 2 - 0.48), z: z + (R(ni) - 0.5) * 1.2, h: s > 0 ? Math.PI / 2 : -Math.PI / 2, mode: 'sit', ph: R(ni) * 6, man: R(ni + 7) < 0.5 }); };
     for (const z of [-HC + 2, HC - 2]) bars.push(new THREE.CylinderGeometry(0.03, 0.03, CEIL - 0.6, 8).translate(0.9, (CEIL - 0.6) / 2, z), new THREE.CylinderGeometry(0.03, 0.03, CEIL - 0.6, 8).translate(-0.9, (CEIL - 0.6) / 2, z));
     bars.push(bx(0.04, 0.04, CL - 2, 0.6, 2.25, 0), bx(0.04, 0.04, CL - 2, -0.6, 2.25, 0)); for (let z = -HC + 3; z < HC - 2; z += 3) for (const s of [-1, 1]) bars.push(bx(0.04, CEIL - 2.25, 0.04, s * 0.6, 2.25 + (CEIL - 2.25) / 2, z));
@@ -378,14 +387,14 @@ export class Panoramico {
   button(a) {
     const G = this.G;
     if (a === 'view') { return this.cycleCam(); G.ui && G.ui.toast(this.view === 'vista' ? '👀 Olhando a paisagem — arraste para olhar para os lados' : '🧍 Câmera de corpo inteiro', 1600); return; }
-    if (a === 'skip') return this.skipNext();
+    if (a === 'skip') return this.skipNext(); if (a === 'sit') return this.sit(); if (a === 'stand') return this.stand();
     if (a === 'lesson') return this.openLesson('en'); if (a === 'quiz') return this.openLesson('quiz'); if (a === 'aguia') { try { window.open(AGUIA, '_blank', 'noopener,noreferrer'); } catch (e) { } return; }
     if (a === 'shop') return this.openShop(); if (a === 'coco') return this.snack(); if (a === 'tel') return this.telescope(); if (a === 'map') { G.ui && G.ui.toast(`🗺️ Volta completa: <b>${(PATH.len / 1000).toFixed(1)} km</b> em ~${Math.round(CYCLE / 60)} min · ${ST.length} estações · praia, ilhas, pontes e Glades`, 3200); return; }
     this.act();
   }
   act() {
     const G = this.G, p = G.player; if (!p) return false;
-    if (this.ride) { const st = this.stateOf(this.ride.k); if (st.at != null) { this.leave(st.at); return true; } G.ui && G.ui.toast(`${P.icon} Próxima: <b>${ST[st.next].name}</b> em ${Math.ceil(st.eta || 0)} s — toque ⏩ para chegar já`, 1800); return true; }
+    if (this.ride) { const st = this.stateOf(this.ride.k); if (this.ride.sit) { this.stand(); return true; } if (st.at != null) { this.leave(st.at); return true; } if (this.sit()) return true; G.ui && G.ui.toast(`${P.icon} Próxima: <b>${ST[st.next].name}</b> em ${Math.ceil(st.eta || 0)} s — toque ⏩ para chegar já`, 1800); return true; }
     const i = this.nearStation(); if (i == null) return false;
     if (p.vehicle && G.leaveCar) G.leaveCar(true);
     const k = this.trainAtStation(i, 0.5); if (k >= 0) { this.board(i, k); return true; }
@@ -407,6 +416,7 @@ export class Panoramico {
     if (this._exp && Math.hypot(p.x - this._exp[0], p.z - this._exp[1]) > 6) { this.ride = null; this.closePanel(); if (hero) hero.g.visible = true; return false; } // teleportado: sai da viagem
     if (p.vehicle) { this.ride = null; return false; }
     const st = this.stateOf(r.k), ci = this.carOf(r.lz), hC = this.carPose(st, ci).h; if (r.set != null) r.cy += Math.atan2(Math.sin(G.camYaw - r.set), Math.cos(G.camYaw - r.set)); G.camYaw = hC + r.cy; r.set = G.camYaw; // a câmera gira junto com o vagão nas curvas
+    if (r.sit) { if (Math.hypot(mx, my) > 0.3) this.stand(); else { r.lx = r.sit.lx; r.lz = r.sit.lz; this.syncPlayer(); p.h = r.hC + (r.sit.s > 0 ? -Math.PI / 2 : Math.PI / 2); r.ci = this.carOf(r.lz); if (hero) { hero.g.visible = this.view !== 'vista'; hero.g.position.set(p.x, p.y + 0.02, p.z); hero.g.rotation.y = p.h; hero.pose('drive', 0, dt); } G.engine = null; G.skid = 0; return true; } } // t499: sentado
     let moving = false; const fx = Math.sin(r.cy), fz = Math.cos(r.cy); let dx = fx * my - fz * mx, dz = fz * my + fx * mx; const l = Math.hypot(dx, dz);
     if (l > 0.08) { dx /= l; dz /= l; const run = input && (input.run || input.boost); const sp = (run ? 5 : 3.2) * Math.min(1, l); this.step(r, dx * sp * dt, dz * sp * dt); r.ph = Math.atan2(dx, dz); moving = true; r.idle = 0; } else r.idle += dt;
     if (!moving) { const want = r.cy + Math.PI; if (r.idle > 0.6) r.ph = (r.ph ?? want) + Math.atan2(Math.sin(want - (r.ph ?? want)), Math.cos(want - (r.ph ?? want))) * Math.min(1, dt * 3); } // parado: vira de frente para a câmera
@@ -414,9 +424,13 @@ export class Panoramico {
     if (hero) { hero.g.visible = this.view !== 'vista'; hero.g.position.set(p.x, p.y, p.z); hero.g.rotation.y = p.h; hero.pose(moving ? 'walk' : 'idle', moving ? 0.5 : 0, dt); }
     G.engine = null; G.skid = 0; return true;
   }
+  // t499: bancos — chegar perto mostra "Sentar"; mexer o controle ou "Levantar" fica de pé
+  nearBench(r = this.ride) { if (!r || r.sit || !this.benches) return null; const ci = this.carOf(r.lz), al = r.lz - CAR_OFF[ci]; for (const b of this.benches[ci] || []) { const bx0 = b.s * (W / 2 - 0.42); if (Math.abs(al - b.z) < b.len / 2 + 0.4 && Math.abs(r.lx - bx0) < 1.3) return { ci, b, z: Math.max(b.z - b.len / 2 + 0.3, Math.min(b.z + b.len / 2 - 0.3, al)) }; } return null; }
+  sit() { const r = this.ride, nb = this.nearBench(r); if (!nb) return false; r.sit = { lx: nb.b.s * (W / 2 - 0.55), lz: CAR_OFF[nb.ci] + nb.z, s: nb.b.s }; r.cy = nb.b.s * Math.PI / 2; this.G.camYaw = this.carPose(this.stateOf(r.k), nb.ci).h + r.cy; r.set = this.G.camYaw; this._cb = 0; this.sits = (this.sits || 0) + 1; this.G.ui && this.G.ui.toast('🪑 Sentado(a) — aproveite a vista! Mexa o controle ou toque 🧍 Levantar', 1800); return true; }
+  stand() { const r = this.ride; if (!r || !r.sit) return false; r.lx = r.sit.s * (W / 2 - 0.8); r.lz = r.sit.lz; r.sit = null; return true; }
   // passo dentro do trem: corredor livre, portas de passagem de 1,6 m entre vagões, pontas fechadas
   step(r, ddx, ddz) {
-    const LIM = W / 2 - 0.75, DOOR = 0.5, END = TL / 2 - 0.7;
+    const LIM = W / 2 - 0.75, DOOR = 0.62, END = TL / 2 - 0.7;
     let nx = Math.max(-LIM, Math.min(LIM, r.lx + ddx)), nz = Math.max(-END, Math.min(END, r.lz + ddz));
     { const i = this.carOf(nz), al = nz - CAR_OFF[i], toGap = HC - Math.abs(al); if (toGap < 1.6 && Math.abs(ddz) > Math.abs(ddx) * 0.5 && Math.abs(nx) > DOOR - 0.05 && Math.sign(al) === Math.sign(ddz)) nx -= Math.sign(nx) * Math.min(Math.abs(nx) - (DOOR - 0.05), Math.abs(ddz) * 1.2); } // afunila para a porta
     const inGap = (lz) => { const i = this.carOf(lz), al = lz - CAR_OFF[i]; return Math.abs(al) > HC - 0.45; };
@@ -491,6 +505,7 @@ export class Panoramico {
     // chegando perto do elevador o trem já é chamado (chega em até 3 s); com o botão, embarca sozinho quando encosta
     const ns = this.ride ? null : this.nearStation(); if (ns !== this._near) { this._near = ns; if (ns != null) this.call(ns); }
     if (this.wait != null && !this.ride) { if (ns !== this.wait) this.wait = null; else { const k = this.trainAtStation(this.wait, 0.3); if (k >= 0) this.board(this.wait, k); } }
+    if (this.ride) { const T = this.trains[this.ride.k], r = this.ride; if (T && T.doors) for (const d of T.doors) { const want = Math.abs(r.lz - d.lz) < 1.9 && Math.abs(r.lx) < 1.7 ? 1 : 0; d.o += (want - d.o) * Math.min(1, dt * 6); if (Math.abs(want - d.o) < 0.01) d.o = want; for (const lg of d.leaves) lg.position.x = lg.userData.s * (0.4 + d.o * 0.78); } } // t499
     G.onMetro = !!this.ride; if (this.ride) this.announce();
     this.renderCard(ns);
   }
@@ -506,7 +521,7 @@ export class Panoramico {
     const G = this.G;
     if (this.ride) { const r = this.ride, st = this.stateOf(r.k), C = P.cars[this.carOf(r.lz)], at = st.at != null; const acts = { mapa: '<button data-a="map">🗺️ Rota</button>', ilhas: '<button data-a="map">🗺️ Rota</button>', espaco: '<button data-a="tel">🔭 Telescópio</button>', licoes: '<button data-a="lesson">📚 Inglês</button><button data-a="quiz">🧠 Quiz</button>', loja: '<button data-a="shop" class="big2">🛡️ Armaduras</button><button data-a="coco">🥥</button>' };
       const z = (C && ({ mirante: 'mapa', ilhas: 'ilhas', espaco: 'espaco', licoes: 'licoes', lojas: 'loja' })[C.id]) || 'mapa';
-      return `<div class="pcT">${C.e} Vagão ${this.carOf(r.lz) + 1}/${NC} · <b>${C.n}</b></div><div class="pcS">${at ? `<b>${ST[st.at].name}</b> · portas abertas` : `Próxima: <b>${ST[st.next].name}</b> · ${Math.ceil(st.eta)} s`}</div><div class="pcB">${acts[z]}<button data-a="view">${this.view === 'vista' ? '🧍 Corpo' : '👀 Paisagem'}</button>${at ? `<button data-a="act" class="big">🚪 Descer${G.touch ? '' : ' (E)'}</button>` : '<button data-a="skip">⏩ Próx.</button>'}</div>`; }
+      return `<div class="pcT">${C.e} Vagão ${this.carOf(r.lz) + 1}/${NC} · <b>${C.n}</b></div><div class="pcS">${at ? `<b>${ST[st.at].name}</b> · portas abertas` : `Próxima: <b>${ST[st.next].name}</b> · ${Math.ceil(st.eta)} s`}</div><div class="pcB">${r.sit ? '<button data-a="stand" class="big">🧍 Levantar</button>' : this.nearBench(r) ? '<button data-a="sit" class="big">🪑 Sentar</button>' : ''}${acts[z]}<button data-a="view">${this.view === 'vista' ? '🧍 Corpo' : '👀 Paisagem'}</button>${at ? `<button data-a="act" class="big">🚪 Descer${G.touch ? '' : ' (E)'}</button>` : '<button data-a="skip">⏩ Próx.</button>'}</div>`; }
     if (ns != null) { const k = this.trainAtStation(ns, 0.3); return `<div class="pcT">${P.icon} <b>${ST[ns].name}</b> · ${ST[ns].tag}</div><div class="pcS">${k >= 0 ? 'Metrô na plataforma — portas abertas!' : this.wait === ns ? `Metrô chegando… ${this.etaTo(ns)} s` : `${P.line} · chega em ${Math.min(P.callT, this.etaTo(ns))} s`}</div><div class="pcB"><button data-a="act" class="big">${k >= 0 ? '🚞 Entrar no metrô' : '🚆 Chamar trem'}${G.touch ? '' : ' (E)'}</button></div>`; }
     return null;
   }
