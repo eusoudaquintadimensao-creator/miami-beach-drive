@@ -140,7 +140,7 @@ export class Metro {
     for (const s of [-1, 1]) { shell.push(bx(LEN, 1.0, 0.12, 0, 0.5, s * (W / 2 - 0.06))); for (let x = -HL + 1; x <= HL - 1; x += 2.5) if (!DOORS.some(d => Math.abs(x - d) < 1.2)) shell.push(bx(0.12, 1.6, 0.1, x, 1.8, s * (W / 2 - 0.05))); for (const d of DOORS) for (const e of [-1, 1]) shell.push(bx(0.16, 2.2, 0.12, d + e * 0.95, 1.1, s * (W / 2 - 0.05))); }
     shell.push(new THREE.CylinderGeometry(W / 2, W / 2, LEN, 24, 1, true, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.42, 1).translate(0, 2.6, 0));
     shell.push(bx(LEN, 0.16, W - 0.1, 0, -0.08, 0), bx(LEN, 0.6, 0.1, 0, -0.35, W / 2 - 0.1), bx(LEN, 0.6, 0.1, 0, -0.35, -W / 2 + 0.1));
-    shell.push(bx(0.3, 2.6, W, 0, 1.3, 0).scale(1, 1, 1)); // anel da articulação (no meio)
+    for (const s of [-1, 1]) shell.push(bx(0.3, 2.6, W / 2 - 0.75, 0, 1.3, s * (0.75 + (W / 2 - 0.75) / 2))); shell.push(bx(0.3, 0.42, 1.5, 0, 2.39, 0)); // t499: anel da articulação com vão de porta (1,5 m)
     // narizes aerodinâmicos nas duas pontas (meia-elipsoide) + viseira escura
     for (const s of [1, -1]) { const n = new THREE.SphereGeometry(1, 28, 16, Math.PI / 2, Math.PI, 0, Math.PI).scale(NOSE, 1.62, W / 2); if (s < 0) n.rotateY(Math.PI); n.translate(s * HL, 1.25, 0); shell.push(n);
       const v = new THREE.SphereGeometry(1.01, 24, 10, Math.PI / 2, Math.PI, 0.45, 0.62).scale(NOSE, 1.62, W / 2 * 0.98); if (s < 0) v.rotateY(Math.PI); v.translate(s * HL, 1.25, 0); dark.push(v);
@@ -154,6 +154,11 @@ export class Metro {
     const gw = []; for (const s of [-1, 1]) gw.push(bx(LEN, 1.6, 0.03, 0, 1.8, s * (W / 2 - 0.02))); const glass = new THREE.Mesh(merged(gw).scale(1, TK, 1), glassM); tg.add(glass);
     // portas: faixa de LED verde (aberta) / âmbar (fechando)
     const dl = []; for (const d of DOORS) for (const s of [-1, 1]) dl.push(bx(1.8, 0.05, 0.03, d, 2.25, s * (W / 2 + 0.02))); this.doorM = new THREE.MeshBasicMaterial({ color: M.ledDoor, toneMapped: false }); tg.add(new THREE.Mesh(merged(dl).scale(1, TK, 1), this.doorM));
+    // t499: porta automática de vidro com contorno neon no meio do trem (abre sozinha quando a personagem chega perto; nunca bloqueia)
+    { const dg = this.midDoor = new THREE.Group(); dg.scale.y = TK; tg.add(dg); const gm = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, emissive: 0x0a3040 });
+      const nc = new THREE.MeshBasicMaterial({ color: M.doorNeon || 0x29f0ff, toneMapped: false }), nm = new THREE.MeshBasicMaterial({ color: M.doorNeon2 || 0xff3fa8, toneMapped: false });
+      dg.add(new THREE.Mesh(merged([bx(0.06, 2.2, 0.05, 0, 1.1, 0.77), bx(0.06, 2.2, 0.05, 0, 1.1, -0.77), bx(0.06, 0.05, 1.6, 0, 2.2, 0), bx(0.06, 0.04, 1.6, 0, 0.02, 0)]), nc));
+      this.leaves = [-1, 1].map(s => { const lg = new THREE.Group(); lg.add(new THREE.Mesh(bx(0.03, 2.14, 0.74, 0, 1.08, 0), gm), new THREE.Mesh(merged([bx(0.05, 2.14, 0.03, 0, 1.08, -s * 0.36), bx(0.05, 0.03, 0.74, 0, 2.14, 0), bx(0.05, 0.03, 0.74, 0, 0.03, 0)]), nm)); lg.position.z = s * 0.375; lg.userData.s = s; dg.add(lg); return lg; }); this.midOpen = 0; }
     this.inner = new THREE.Group(); tg.add(this.inner); this.innerBuilt = false;
     // farol / lanterna
     this.headM = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }); this.tailM = new THREE.MeshBasicMaterial({ color: 0xff3344, toneMapped: false });
@@ -211,6 +216,7 @@ export class Metro {
   board(at) { const G = this.G; if (!this.built) this.build(); this.buildInner(); const tr = trainAt(G.t); const d = DOORS[1]; this.ride = { lx: d, lz: 0, sit: null, from: at, h0: tr.h }; this.wait = null; this.boards++; G.camYaw = tr.h; /* olhando ao longo do vagão: câmera atrás da personagem, longe do rosto */ this.ride.h0 = tr.h; if (G.ui) G.ui.toast(M.icon + ' Bem-vindo(a) ao ' + M.line + '! A linha dá a volta na cidade. Ande pelo trem, sente perto da janela e desça em qualquer estação.', 3400); if (G.audio && G.audio.chime) G.audio.chime('coin'); this.syncPlayer(0); }
   leave() { const G = this.G, tr = trainAt(G.t); const st = stById(tr.at) || ST[0]; this.ride = null; if (G.hero) G.hero.g.rotation.x = 0; const k = st.ring || st.kiosk; G.teleport ? G.teleport(k[0], k[1], Math.PI) : Object.assign(G.player, { x: k[0], z: k[1] }); this.trips++; if (G.ui) G.ui.toast(M.icon + ' ' + st.name + ' · desceu pelo elevador. Boa visita!', 2400); }
   syncPlayer(dt) { const G = this.G, p = G.player, r = this.ride, tr = trainAt(G.t); const [x, z] = this.toWorld(tr, r.lx, r.lz); p.x = x; p.z = z; p.y = FLOOR; p.vx = p.vz = p.vy = 0; this._exp = [p.x, p.z]; }
+  nearSeat(r) { if (!this.seats || !r || r.sit != null) return -1; let best = -1, bd = 1.1; this.seats.forEach((s, i) => { if (s.taken) return; const d = Math.hypot(s.x - r.lx, s.z - r.lz); if (d < bd) { bd = d; best = i; } }); return best; } // t499
   doorAt(lx) { return DOORS.find(d => Math.abs(lx - d) < 1.0); }
   drive(dt, mx, my) {
     const r = this.ride; if (!r) return false; const G = this.G, p = G.player, hero = G.hero;
@@ -253,7 +259,7 @@ export class Metro {
     if (r) { const tr = trainAt(G.t); const nx = stById(tr.to);
       if (r.sit != null) { const s = this.seats[r.sit]; s.taken = false; r.lz = s.s * 0.45; r.lx = s.x; r.sit = null; return true; }
       if (this.doorAt(r.lx) != null && Math.abs(r.lz) > 0.5) { if (tr.at) { this.leave(); return true; } G.ui && G.ui.toast(M.icon + ' Espere o metrô parar na ' + nx.name + ' (' + Math.ceil(tr.eta || 0) + ' s)', 1600); return true; }
-      if (this.seats) { let best = -1, bd = 1.1; this.seats.forEach((s, i) => { if (s.taken) return; const d = Math.hypot(s.x - r.lx, s.z - r.lz); if (d < bd) { bd = d; best = i; } }); if (best >= 0) { r.sit = best; this.seats[best].taken = true; G.ui && G.ui.toast('🪟 Sentado(a) de frente para a janela — aproveite a vista!', 1600); return true; } }
+      { const best = this.nearSeat(r); if (best >= 0) { r.sit = best; this.seats[best].taken = true; G.ui && G.ui.toast('🪟 Sentado(a) de frente para a janela — aproveite a vista!', 1600); return true; } }
       if (tr.at) { this.leave(); return true; } G.ui && G.ui.toast(M.icon + ' Próxima: ' + nx.name + ' em ' + Math.ceil(tr.eta || 0) + ' s · vá até uma porta para descer', 1600); return true; }
     const k = this.nearKiosk(); if (!k) return false; const tr = trainAt(G.t);
     if (tr.at === k) { this.board(k); return true; }
@@ -272,6 +278,7 @@ export class Metro {
     const dT = Math.hypot(cx - tr.x, cz - tr.z); const near = this.ride || dT < 140; if (near) this.buildInner(); else if (this.innerBuilt && dT > 220) this.dropInner();
     const at = stById(tr.at), nx = stById(tr.to);
     if (this.innerBuilt) { this.inner.visible = !!this.ride || dT < 160; if (this.inner.visible && dT < 60) this.poseNpcs(t); this.drawDest(at ? at.name + ' · portas abertas' : '→ ' + nx.name); }
+    { const r = this.ride, want = r && Math.abs((r.sit != null && this.seats ? this.seats[r.sit].x : r.lx)) < 1.9 ? 1 : 0; this.midOpen += (want - this.midOpen) * Math.min(1, dt * 6); if (Math.abs(want - this.midOpen) < 0.01) this.midOpen = want; for (const lg of this.leaves) lg.position.z = lg.userData.s * (0.375 + this.midOpen * 0.72); } // t499
     const closing = tr.at && tr.left < 3; this.doorM.color.setHex(tr.at ? (closing ? M.ledWarn : M.ledDoor) : 0x4a6670);
     for (const l of this.lamps) l.material = l.userData.s > 0 ? this.headM : this.tailM;
     if (this.boats) for (const b of this.boats) { const q = this.boatPos(b, t); b.g.position.set(q.x, WATER_Y + 0.1 + Math.sin(t * 1.3 + b.ph * 9) * 0.06, q.z); b.g.rotation.y = q.h - Math.PI / 2; b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.03; }
@@ -283,7 +290,7 @@ export class Metro {
     if (this.camBtn && this.camBtn.hidden === !!this.ride) { this.camBtn.hidden = !this.ride; if (!this.ride) { this.camMode = 0; this._cp = null; this.camBtn.textContent = '🎥 1/3'; } }
     // cartão (perto do elevador ou dentro do trem) — só texto do próprio jogo (nomes fixos do tema), sem dados de fora
     const k = this.nearKiosk(); let html = null; const sfx = G.touch ? '' : ' (E)';
-    if (this.ride) { const r = this.ride; const head = at ? at.name + ' · portas abertas' : 'Próxima: ' + nx.name + ' · ' + Math.ceil(tr.eta) + ' s'; html = M.icon + ' <b>' + head + '</b><div class="stAsk"><button>' + (r.sit != null ? '🧍 Levantar' : at ? '🚪 Descer' : '🪑 Sentar / porta') + sfx + '</button></div>'; }
+    if (this.ride) { const r = this.ride; const head = at ? at.name + ' · portas abertas' : 'Próxima: ' + nx.name + ' · ' + Math.ceil(tr.eta) + ' s'; const ns = this.nearSeat(r), dr = this.doorAt(r.lx) != null && Math.abs(r.lz) > 0.5; html = M.icon + ' <b>' + head + '</b><div class="stAsk"><button>' + (r.sit != null ? '🧍 Levantar' : dr && at ? '🚪 Descer' : ns >= 0 ? '🪑 Sentar' : at ? '🚪 Descer' : dr ? '🚪 Porta · espere a estação' : '🚶 Vá até um banco ou porta') + sfx + '</button></div>'; }
     else if (k) { const st = stById(k); html = M.icon + ' <b>' + st.name + '</b> · ' + (tr.at === k ? 'metrô na plataforma' : this.wait ? 'o metrô está chegando…' : 'elevador para a plataforma') + '<div class="stAsk"><button>⬆️ ' + (tr.at === k ? 'Embarcar' : '🚆 Chamar trem (chega em ~' + M.callT + ' s)') + sfx + '</button></div>'; }
     if (!!html === this.card.hidden) this.card.hidden = !html; if (html && this.card._h !== html) { this.card._h = html; this.card.innerHTML = html; }
   }
