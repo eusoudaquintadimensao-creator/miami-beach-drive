@@ -88,12 +88,12 @@ export class Metro {
       addBox(st.kiosk[0] - 1.4, st.kiosk[1] - 1.4, st.kiosk[0] + 1.4, st.kiosk[1] + 1.4, FLOOR); } // torre do elevador é sólida
     HOOKS.map.push((g, X, Z) => { g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); PATH.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))); g.closePath(); g.stroke(); g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffffff'; for (const st of ST) g.fillText(M.icon, X(st.kiosk[0]), Z(st.kiosk[1]) + 6); g.restore(); });
     try { G.ui && G.ui.refreshMap && G.ui.refreshMap(); } catch (e) { }
-    const card = this.card = document.createElement('div'); card.id = 'metroCard'; card.hidden = true; (document.getElementById('hud') || document.body).appendChild(card);
+    const card = this.card = document.createElement('div'); card.id = 'metroCard'; card.style.zIndex = '10' /* t500: o cartão do metrô fica acima da barra de ícones (z 9), senão o botão do mapa cobria "Sentar" no desktop */; card.hidden = true; (document.getElementById('hud') || document.body).appendChild(card);
     card.addEventListener('pointerdown', e => e.stopPropagation()); card.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); this.act(); });
     this.camModes = ['dentro', 'fora', 'janela']; this.camMode = 0; // t492
     const cb = this.camBtn = document.createElement('button'); cb.id = 'trainCamBtn'; cb.type = 'button'; cb.hidden = true; cb.textContent = '🎥 1/3'; cb.title = 'Trocar câmera do trem (N)'; cb.setAttribute('aria-label', 'Trocar câmera do trem');
     Object.assign(cb.style, { position: 'fixed', right: 'calc(env(safe-area-inset-right,0px) + 12px)', top: '50%', transform: 'translateY(-50%)', zIndex: 8, padding: '10px 12px', borderRadius: '14px', border: '2px solid ' + '#' + M.led.toString(16).padStart(6, '0'), background: 'rgba(10,14,24,.62)', color: '#fff', font: '700 15px system-ui,sans-serif', pointerEvents: 'auto' });
-    document.body.appendChild(cb); cb.addEventListener('pointerdown', e => e.stopPropagation()); cb.addEventListener('click', e => { e.stopPropagation(); if (this.ride) this.cycleCam(); });
+    document.body.appendChild(cb); cb.addEventListener('pointerdown', e => e.stopPropagation()); cb.addEventListener('click', e => { e.stopPropagation(); if (this.ride) this.cycleCam(); }); this.mkExit();
     addEventListener('keydown', e => { if (e.code === 'KeyN' && this.ride && !this.G.paused) { this.cycleCam(); e.preventDefault(); } });
   }
   // local do trem (lx ao longo, lz de lado) → mundo
@@ -214,6 +214,12 @@ export class Metro {
   call(id) { if (this.ride) return 0; const tr = trainAt(this.G.t); if (tr.at === id && tr.left > 2) return 0; let e = 0, bk = 0; found: for (; e < SPACE + M.dwell + 1; e += 0.5) for (let k = 0; k < NSETS; k++) if (trainAt(this.G.t + e + k * SPACE).at === id) { bk = k; break found; } // t497: o trem mais perto vem (troca de papel com o principal)
     if (bk) T_OFF += bk * SPACE; if (e > M.callT) T_OFF += e - M.callT; this.calls++; this.lastCall = { id, eta: Math.min(e, M.callT), k: bk }; return Math.min(e, M.callT); }
   board(at) { const G = this.G; if (!this.built) this.build(); this.buildInner(); const tr = trainAt(G.t); const d = DOORS[1]; this.ride = { lx: d, lz: 0, sit: null, from: at, h0: tr.h }; this.wait = null; this.boards++; G.camYaw = tr.h; /* olhando ao longo do vagão: câmera atrás da personagem, longe do rosto */ this.ride.h0 = tr.h; if (G.ui) G.ui.toast(M.icon + ' Bem-vindo(a) ao ' + M.line + '! A linha dá a volta na cidade. Ande pelo trem, sente perto da janela e desça em qualquer estação.', 3400); if (G.audio && G.audio.chime) G.audio.chime('coin'); this.syncPlayer(0); }
+  // t500: sair a qualquer hora — na estação (ou a ≤ 15 s dela) desce nela; senão, na estação mais perto (com transição)
+  exitTarget() { const G = this.G, tr = trainAt(G.t); if (tr.at) return { id: tr.at, adv: 0, now: true }; if (tr.eta != null && tr.eta <= 15) return { id: tr.to, adv: Math.max(0, tr.eta - 0.3), now: false };
+    let bd = 1e9, bi = 0; ST.forEach((s, i) => { const d = Math.hypot(tr.x - s.kiosk[0], tr.z - s.kiosk[1]); if (d < bd) { bd = d; bi = i; } }); const id = ST[bi].id; let adv = 0, g = 0; while (trainAt(G.t + adv).at !== id && g++ < 4000) adv += 0.5; return { id, adv, now: false }; }
+  exitRide() { const r = this.ride; if (!r || this._exiting) return false; const G = this.G; if (r.sit != null) { const s = this.seats && this.seats[r.sit]; if (s) s.taken = false; r.sit = null; } const tg = this.exitTarget(); this.exits = (this.exits || 0) + 1; this.lastExit = tg;
+    const go = () => { this._exiting = false; if (!this.ride) return; if (!tg.now) T_OFF += tg.adv; this.leave(); G.snapCam && G.snapCam(); this.lastExitPos = [G.player.x, G.player.z]; };
+    if (tg.now) go(); else { this._exiting = true; this.fade(go); } return true; }
   leave() { const G = this.G, tr = trainAt(G.t); const st = stById(tr.at) || ST[0]; this.ride = null; if (G.hero) G.hero.g.rotation.x = 0; const k = st.ring || st.kiosk; G.teleport ? G.teleport(k[0], k[1], Math.PI) : Object.assign(G.player, { x: k[0], z: k[1] }); this.trips++; if (G.ui) G.ui.toast(M.icon + ' ' + st.name + ' · desceu pelo elevador. Boa visita!', 2400); }
   syncPlayer(dt) { const G = this.G, p = G.player, r = this.ride, tr = trainAt(G.t); const [x, z] = this.toWorld(tr, r.lx, r.lz); p.x = x; p.z = z; p.y = FLOOR; p.vx = p.vz = p.vy = 0; this._exp = [p.x, p.z]; }
   nearSeat(r) { if (!this.seats || !r || r.sit != null) return -1; let best = -1, bd = 1.1; this.seats.forEach((s, i) => { if (s.taken) return; const d = Math.hypot(s.x - r.lx, s.z - r.lz); if (d < bd) { bd = d; best = i; } }); return best; } // t499
@@ -234,6 +240,13 @@ export class Metro {
   }
   // t492: 3 câmeras no trem — ① dentro do vagão (segue a personagem andando), ② fora em 3ª pessoa (o trem inteiro passando
   // pela paisagem, arraste para girar em volta), ③ janela (vista da janela para a cidade, arraste para olhar em volta).
+
+  // t500: transição curta (escurece e clareia) ao sair do metrô
+  fade(fn) { let f = this._fade; if (!f) { f = this._fade = document.createElement('div'); f.id = 'sairFade'; f.setAttribute('aria-hidden', 'true'); Object.assign(f.style, { position: 'fixed', inset: '0', background: '#000', opacity: '0', pointerEvents: 'none', zIndex: 40, transition: 'opacity .22s ease' }); document.body.appendChild(f); } f.style.opacity = '1'; setTimeout(() => { try { fn(); } catch (e) { } setTimeout(() => { f.style.opacity = '0'; }, 140); }, 240); }
+  mkExit() { const b = this.exitBtn = document.createElement('button'); b.id = 'metroExitBtn'; b.type = 'button'; b.hidden = true; b.textContent = '🚪 Sair'; b.title = 'Sair do metrô a qualquer hora (Q)'; b.setAttribute('aria-label', 'Sair do metrô');
+    Object.assign(b.style, { position: 'fixed', right: 'calc(env(safe-area-inset-right,0px) + 12px)', top: 'calc(50% + 52px)', transform: 'translateY(-50%)', zIndex: 8, padding: '10px 12px', borderRadius: '14px', border: '2px solid ' + '#' + M.led.toString(16).padStart(6, '0') + '', background: 'rgba(10,14,24,.62)', color: '#fff', font: '700 15px system-ui,sans-serif', pointerEvents: 'auto' });
+    document.body.appendChild(b); b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); this.exitRide(); });
+    addEventListener('keydown', e => { if (e.code === 'KeyQ' && this.ride && !this.G.paused && !e.repeat) { this.exitRide(); e.preventDefault(); } }); }
   cycleCam() { this.camMode = ((this.camMode || 0) + 1) % this.camModes.length; const G = this.G; this._camBlend = 0; const tr = trainAt(G.t); if (this.camMode === 1) G.camYaw = tr.h + Math.PI * 0.62; if (this.camMode === 2) G.camYaw = tr.h + (this.ride && this.ride.lz < 0 ? -Math.PI / 2 : Math.PI / 2) * -1; if (G.ui) G.ui.toast(['🧍 Câmera 1 · dentro do vagão', '🚝 Câmera 2 · o trem por fora (arraste para girar)', '🪟 Câmera 3 · janela (arraste para olhar em volta)'][this.camMode], 1600); this.camBtn && (this.camBtn.textContent = '🎥 ' + (this.camMode + 1) + '/3'); return this.camMode; }
   camTarget(r, tr, yaw, p) {
     const m = this.camMode || 0, sh = Math.sin(tr.h), ch = Math.cos(tr.h); const L2W = (lx, lz) => this.toWorld(tr, lx, lz);
@@ -287,6 +300,7 @@ export class Metro {
     else if (!this.ride && !this.wait) { const rs = ST.find(st => st.ring && Math.hypot(p.x - st.ring[0], p.z - st.ring[1]) < 2.8 && !p.vehicle); const k = rs && rs.id; if (k && this._autoK !== k && tr.at !== k) { this._autoK = k; this.wait = k; this.call(k); } else if (!k) this._autoK = null; } // t489/t494: chegar no anel já chama o trem
     // passou por baixo da travessia da baía (de barco / jet ski)?
     const pv = p.vehicle; if (pv && pv.spec.boat) { const s = Math.sign(pv.z - 215); if (this._ps && s !== this._ps && pv.x < 20 && pv.x > -250) { this.passUnder++; G.ui && G.ui.toast('🌉 Passou por baixo do viaduto do metrô!', 1400); } this._ps = s; } else this._ps = 0;
+    if (this.exitBtn && this.exitBtn.hidden === !!this.ride) this.exitBtn.hidden = !this.ride; // t500
     if (this.camBtn && this.camBtn.hidden === !!this.ride) { this.camBtn.hidden = !this.ride; if (!this.ride) { this.camMode = 0; this._cp = null; this.camBtn.textContent = '🎥 1/3'; } }
     // cartão (perto do elevador ou dentro do trem) — só texto do próprio jogo (nomes fixos do tema), sem dados de fora
     const k = this.nearKiosk(); let html = null; const sfx = G.touch ? '' : ' (E)';
