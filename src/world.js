@@ -65,6 +65,7 @@ export function lightState(n, t, axis) {
 
 // ---------------------------------------------------------------- regiões
 export const BLOCKS = [];
+export const DECO = []; // t503: prédios art déco (posição, tamanho, giro e cor) para as janelas 3D da orla
 {
   const IX = [60, 180, 300];
   for (let i = 0; i < 2; i++) for (let j = 0; j < 8; j++)
@@ -512,7 +513,7 @@ export function buildWorld(scene, Q) {
   // mesmos sorteios que decoBuilding faz (sem desenhar nada)
   function decoSkip() { pick(R, pastel); pick(R, decoAccent); R(); if (R() < 0.75) R(); R(); R(); if (R() < 0.7) R(); }
   function decoBuilding(cx, cz, w, d, h, ry, front) {
-    const ch = chunk(cx, cz); const col = C(pick(R, pastel)), acc = C(pick(R, decoAccent)); const ni = Math.floor(R() * NEON_COLS.length);
+    const ch = chunk(cx, cz); const colHex = pick(R, pastel), col = C(colHex), acc = C(pick(R, decoAccent)); DECO.push({ cx, cz, w, d, h, ry, col: colHex }); const ni = Math.floor(R() * NEON_COLS.length);
     ch.deco.box(cx, h / 2, cz, w, h, d, col, { u: 16, v: 14, ry, v0: 0.02, ao: 0.62 });
     const fx = Math.sin(ry), fz = Math.cos(ry); // frente local +z
     const px = (a, b) => [cx + a * Math.cos(ry) + b * fx, cz - a * Math.sin(ry) + b * fz];
