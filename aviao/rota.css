@@ -1,0 +1,486 @@
+/* Solara Rota 5D · visual: vidro escuro, ouro e azul-noite (tema Lourdes / Conhecimento Solar), celular primeiro (360–430 px) */
+:root{--ouro:#f1c75b;--ouro2:#ffd977;--noite:#0b0a1f;--vidro:rgba(12,10,34,.72);--borda:rgba(241,199,91,.55);--txt:#fff7ec;--sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--noite);color:var(--txt);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+#mapa{position:fixed;inset:0;background:#0d1530}
+.maplibregl-ctrl-bottom-right{bottom:auto;top:calc(var(--sat) + 104px);right:0}
+.maplibregl-ctrl-attrib{font-size:9px;opacity:.75}
+/* abertura */
+.abertura{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;background:#05040f;overflow:auto;touch-action:pan-y}
+.ab-capa{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
+.abertura::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,4,15,0) 25%,rgba(5,4,15,.75) 58%,#05040f 92%)}
+.ab-caixa{position:relative;z-index:1;padding:20px 20px calc(22px + var(--sab));max-width:520px;margin:0 auto;width:100%;text-align:center}
+.ab-selo{margin:0;color:var(--ouro);letter-spacing:.18em;font-size:.72rem;font-weight:700}
+.abertura h1{margin:6px 0 4px;font-size:2.1rem;font-weight:800;letter-spacing:.01em}
+.abertura h1 b{color:var(--ouro);background:linear-gradient(90deg,#ffe8a3,#f1c75b 50%,#d79a2b);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.ab-sub{margin:0 0 16px;color:#e9e1f7;font-size:.95rem}
+.ab-botoes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ab-b{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:18px;border:1px solid var(--borda);background:linear-gradient(160deg,rgba(40,28,80,.9),rgba(20,14,44,.92));box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+.ab-b span{font-size:2rem}.ab-b b{font-size:1.05rem;color:var(--ouro2)}
+.ab-b:active{transform:scale(.97)}
+.ab-onde{margin:14px 0 0;font-size:.85rem;color:#d9d0f0;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.ab-onde select{max-width:100%;padding:8px 10px;border-radius:12px;border:1px solid var(--borda);background:#151030;color:var(--txt);font:inherit}
+.ab-status{min-height:1.2em;margin:10px 0 0;color:var(--ouro2);font-size:.85rem}
+.ab-voltar{display:inline-block;margin-top:6px;color:#cfc6ea;font-size:.85rem}
+/* topo */
+.topo{position:fixed;z-index:20;top:calc(var(--sat) + 8px);left:8px;right:8px;display:flex;align-items:center;gap:6px}
+.t-b,.t-modo{min-width:42px;height:42px;border-radius:14px;border:1px solid var(--borda);background:var(--vidro);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:inline-flex;align-items:center;justify-content:center;font-size:1.15rem;text-decoration:none;color:var(--txt);position:relative;padding:0 8px}
+.t-modos{display:flex;gap:0;border-radius:14px;overflow:hidden;border:1px solid var(--borda)}
+.t-modo{border:0;border-radius:0;min-width:46px}
+.t-modo[aria-pressed=true]{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}
+.t-marca{flex:1;min-width:0;text-align:center;font-weight:700;font-size:.82rem;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
+.t-marca b{color:var(--ouro)}
+.t-b.on{animation:pulso 1s infinite alternate;border-color:var(--ouro2)}
+@keyframes pulso{to{box-shadow:0 0 0 4px rgba(241,199,91,.35)}}
+.t-chat i{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e5484d;color:#fff;font:700 11px/18px system-ui;font-style:normal;text-align:center;padding:0 4px}
+/* narradora */
+.narra{position:fixed;z-index:19;top:calc(var(--sat) + 58px);left:8px;right:8px;display:flex;gap:8px;align-items:flex-start;padding:7px 8px 7px 10px;border-radius:14px;background:var(--vidro);border:1px solid rgba(241,199,91,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);max-width:560px;margin:0 auto;cursor:pointer}
+.narra p{margin:0;flex:1;font-size:.82rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.n-ico{font-size:1rem;line-height:1.3}
+.n-voz{border:0;background:none;font-size:1rem;padding:0 2px;min-width:30px;min-height:30px}
+/* chat: gaveta pequena embaixo do topo, à direita; não cobre os controles de baixo */
+.chat{position:fixed;z-index:30;top:calc(var(--sat) + 56px);right:8px;width:min(92vw,380px);max-height:min(46vh,380px);display:flex;flex-direction:column;border-radius:16px;background:rgba(12,10,34,.9);border:1px solid var(--borda);box-shadow:0 14px 40px rgba(0,0,0,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:pan-y}
+.c-topo{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid rgba(241,199,91,.25)}
+.c-topo b{color:var(--ouro);font-size:.9rem}
+.c-x{border:0;background:none;font-size:1.2rem;min-width:36px;min-height:32px}
+.c-msgs{flex:1;overflow:auto;padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-height:60px}
+.c-m{margin:0;padding:7px 10px;border-radius:12px;font-size:.84rem;max-width:88%;white-space:pre-wrap}
+.c-eu{align-self:flex-end;background:linear-gradient(180deg,#f1c75b,#d39b33);color:#1a1205}
+.c-ia{align-self:flex-start;background:rgba(255,255,255,.08)}
+.c-esp{opacity:.7}
+.c-sug{display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;scrollbar-width:none}
+.c-s{flex:0 0 auto;border:1px solid rgba(241,199,91,.4);background:rgba(241,199,91,.08);border-radius:999px;padding:5px 10px;font-size:.75rem;white-space:nowrap}
+.c-form{display:flex;gap:6px;padding:8px;border-top:1px solid rgba(241,199,91,.25)}
+.c-form input{flex:1;min-width:0;border-radius:12px;border:1px solid rgba(241,199,91,.4);background:#0e0b26;color:var(--txt);padding:9px 10px;font:inherit;font-size:16px}
+.c-form button{min-width:44px;border-radius:12px;border:0;background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205;font-weight:800}
+body.chat-on .narra{visibility:hidden}
+/* menu */
+.menu{position:fixed;z-index:40;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;padding:12px 14px calc(16px + var(--sab));border-radius:20px 20px 0 0;background:rgba(12,10,34,.96);border-top:1px solid var(--borda);box-shadow:0 -14px 40px rgba(0,0,0,.55);touch-action:pan-y;max-width:640px;margin:0 auto}
+.mn-topo{display:flex;align-items:center;justify-content:space-between}
+.mn-topo h2{margin:0;font-size:1.05rem;color:var(--ouro)}
+.mn-x{border:0;background:none;font-size:1.2rem;min-width:40px;min-height:40px}
+.mn-l{margin:10px 0}
+.mn-l>b{display:block;font-size:.78rem;color:#d9d0f0;margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.mn-g{display:flex;flex-wrap:wrap;gap:6px}
+.mn-b{border:1px solid rgba(241,199,91,.45);background:rgba(255,255,255,.05);border-radius:12px;padding:8px 11px;font-size:.84rem;min-height:40px}
+.mn-b[aria-pressed=true]{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205;font-weight:700}
+.mn-n,.mn-teclas,.mn-cred{display:block;color:#bfb6dc;font-size:.72rem;margin:6px 0 0}
+.mn-pass p{margin:0 0 8px;font-size:.86rem}
+/* carro */
+.hud-carro{position:fixed;inset:0;pointer-events:none;z-index:10}
+.hud-carro>*{pointer-events:auto}
+.hc-rua{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 174px);max-width:70vw;padding:5px 12px;border-radius:999px;background:var(--vidro);border:1px solid rgba(241,199,91,.35);font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.hc-rua:empty{display:none}
+.hc-int{position:fixed;right:14px;bottom:calc(var(--sab) + 276px);padding:6px 10px;border-radius:12px;background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205;font-weight:800;font-size:.95rem;pointer-events:none}
+.hc-vel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 216px);display:flex;align-items:center;gap:6px;padding:4px;border-radius:16px;background:var(--vidro);border:1px solid var(--borda)}
+.hc-vel button{width:42px;height:42px;border-radius:12px;border:1px solid rgba(241,199,91,.45);background:rgba(255,255,255,.06);font-size:1.4rem;font-weight:700}
+.hc-vel-v{min-width:86px;text-align:center;line-height:1}
+.hc-vel-v b{font-size:1.5rem}.hc-vel-v small{font-size:.7rem;margin-left:2px;color:#d9d0f0}
+.hc-vel-v i{display:block;font-style:normal;font-size:.62rem;color:var(--ouro);margin-top:3px;white-space:nowrap}
+.hc-setas{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 158px);width:218px;height:50px;display:grid;grid-template-columns:repeat(4,50px);grid-template-rows:50px;gap:6px}
+.hc-s{border-radius:16px;border:1px solid var(--borda);background:linear-gradient(160deg,rgba(40,28,80,.88),rgba(16,12,38,.9));font-size:1.7rem;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,.4);touch-action:manipulation}
+.hc-s:active,.hc-s.on{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}
+.hc-esq{grid-column:1;grid-row:1}.hc-frente{grid-column:2;grid-row:1}.hc-dir{grid-column:3;grid-row:1}.hc-volta{grid-column:4;grid-row:1}
+.hc-s{font-size:1.45rem}
+/* joystick */
+.joy{position:fixed;z-index:12;left:10px;bottom:calc(var(--sab) + 14px);width:136px;height:136px;touch-action:none}
+.joy-base{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(60,46,110,.55),rgba(12,10,34,.78) 70%);border:2px solid var(--borda);box-shadow:inset 0 0 22px rgba(0,0,0,.6),0 8px 22px rgba(0,0,0,.45)}
+.joy-base::before{content:"";position:absolute;inset:18%;border-radius:50%;border:1px dashed rgba(241,199,91,.3)}
+.joy-pino{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3c8,#f1c75b 45%,#a8701a);box-shadow:0 6px 14px rgba(0,0,0,.55),inset 0 -3px 6px rgba(0,0,0,.25);transition:transform .12s ease-out}
+.joy.on .joy-pino{transition:none}
+/* avião */
+.hud{position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none}
+.aviao-img{position:fixed;z-index:8;left:50%;top:53%;width:min(64vw,330px);height:auto;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
+.hud-aviao{position:fixed;inset:0;pointer-events:none;z-index:10}
+.hud-aviao>*{pointer-events:auto}
+.ha-acel{position:fixed;right:10px;bottom:calc(var(--sab) + 14px);width:54px;height:182px;display:flex;flex-direction:column;align-items:center;gap:4px;touch-action:none}
+.ha-trilho{position:relative;flex:1;width:40px;border-radius:14px;background:rgba(12,10,34,.78);border:1px solid var(--borda);overflow:visible}
+.ha-cheio{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:14px;background:linear-gradient(0deg,#c98d22,#ffd977)}
+.ha-alavanca{position:absolute;left:-7px;right:-7px;height:28px;bottom:-14px;border-radius:10px;background:linear-gradient(180deg,#fff3c8,#f1c75b);border:2px solid #7a5310;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+.ha-acel b{font-size:.72rem;color:var(--ouro)}
+.ha-bts{position:fixed;right:70px;bottom:calc(var(--sab) + 14px);display:flex;flex-direction:column;gap:5px;width:62px}
+.ha-bts button{height:38px;border-radius:12px;border:1px solid var(--borda);background:var(--vidro);font-size:.68rem;font-weight:800;letter-spacing:.02em;padding:0 2px;touch-action:manipulation}
+.ha-bts button.on{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}
+.ha-leme{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 14px);display:flex;gap:6px}
+.ha-leme button{width:44px;height:40px;border-radius:12px;border:1px solid var(--borda);background:var(--vidro);font-size:1.05rem;touch-action:none}
+.ha-leme button:active{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}
+.m-carro{width:30px;height:70px}
+.m-carro img{width:100%;height:100%;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55))}
+.m-sombra{width:64px;height:64px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.4),rgba(0,0,0,0) 65%);transition:opacity .4s}
+.m-sombra.longe{opacity:0}
+/* avisos */
+.aviso{position:fixed;z-index:25;left:50%;top:42%;transform:translate(-50%,-50%);padding:8px 16px;border-radius:12px;background:rgba(200,30,40,.88);color:#fff;font-weight:900;font-size:1.1rem;letter-spacing:.08em;text-align:center;max-width:86vw;pointer-events:none;animation:pisca .6s infinite alternate}
+@keyframes pisca{to{opacity:.65}}
+.toast{position:fixed;z-index:35;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 206px);padding:8px 14px;border-radius:12px;background:rgba(12,10,34,.92);border:1px solid var(--borda);font-size:.84rem;max-width:90vw;text-align:center;pointer-events:none}
+/* telas largas */
+@media (min-width:800px){.narra{left:50%;right:auto;transform:translateX(-50%);width:560px}.joy{width:160px;height:160px;left:24px;bottom:24px}.hc-setas{bottom:calc(var(--sab) + 40px)}.joy-olhar{right:24px;bottom:24px}.hc-cam{right:24px}.ha-acel{right:24px;bottom:24px}.ha-bts{right:86px;bottom:24px}}
+@media (max-width:370px){.joy{width:120px;height:120px}.joy-pino{width:50px;height:50px;margin:-25px 0 0 -25px}.hc-setas{width:200px;height:46px;grid-template-columns:repeat(4,46px);grid-template-rows:46px}.joy-olhar{width:108px;height:108px}.t-marca{display:none}.ha-bts{right:66px;width:58px}.ha-acel{width:50px}}
+@media (prefers-reduced-motion:reduce){.aviso,.t-b.on{animation:none}.joy-pino{transition:none}}
+.cred{position:fixed;z-index:11;right:8px;top:calc(var(--sat) + 153px);border:0;background:rgba(0,0,0,.35);color:#eee;font-size:9px;padding:1px 6px;border-radius:6px;opacity:.8}
+body.chat-on .cred{visibility:hidden}
+.m-carro{width:40px;height:92px}
+.mn-g a.mn-b{text-decoration:none;color:var(--txt);display:inline-flex;align-items:center}
+/* bússola de cidades */
+.bussola{position:fixed;z-index:18;top:calc(var(--sat) + 108px);left:8px;right:8px;max-width:560px;margin:0 auto;height:42px;display:flex;align-items:center;gap:4px;padding:0 4px;border-radius:14px;background:rgba(12,10,34,.62);border:1px solid rgba(241,199,91,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.bus-cv{flex:1;min-width:0;height:40px;display:block}
+.bus-b{flex:0 0 auto;width:36px;height:34px;border:0;border-radius:10px;background:rgba(255,255,255,.06);font-size:1.05rem;touch-action:manipulation}
+.bus-b.on{background:linear-gradient(180deg,#f1c75b,#c98d22)}
+body.chat-on .bussola{visibility:hidden}
+/* carro: direção livre / seguir ruas */
+.hc-modo{position:fixed;left:10px;bottom:calc(var(--sab) + 160px);width:48px;height:44px;border-radius:14px;border:1px solid var(--borda);background:var(--vidro);font-size:1.3rem;touch-action:manipulation}
+.hc-modo[aria-pressed=true]{background:linear-gradient(180deg,#f1c75b,#c98d22)}
+/* avião: altitude ▲▼, velocidade −/+ e piloto automático */
+.ha-alt{position:fixed;right:10px;bottom:calc(var(--sab) + 206px);width:54px;display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.ha-alt button,.ha-spd button{height:46px;border-radius:14px;border:1px solid var(--borda);background:linear-gradient(160deg,rgba(40,28,80,.88),rgba(16,12,38,.9));font-size:1.25rem;font-weight:800;touch-action:none;box-shadow:0 6px 14px rgba(0,0,0,.4)}
+.ha-alt button:active,.ha-spd button:active,.ha-alt button.on,.ha-spd button.on{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}
+.ha-alt b,.ha-spd b{font-size:.62rem;color:#e6d2ff;text-align:center;line-height:1.1;white-space:nowrap;text-shadow:0 1px 3px #000}
+.ha-spd{position:fixed;left:10px;bottom:calc(var(--sab) + 158px);width:136px;display:flex;align-items:center;gap:4px}
+.ha-spd button{width:44px;flex:0 0 44px}
+.ha-spd b{flex:1}
+.ha-leme .ha-ap{width:50px;font-size:.8rem;font-weight:900;touch-action:manipulation}
+.ha-leme .ha-ap[aria-pressed=true]{background:linear-gradient(180deg,#c58bff,#7d3fd0);color:#fff}
+@media (max-width:370px){.ha-spd{width:120px}.ha-alt{width:50px}.bus-b{width:32px}}
+@media (min-width:800px){.ha-alt{right:24px;bottom:calc(var(--sab) + 220px)}.ha-spd{left:24px;bottom:calc(var(--sab) + 194px);width:160px}.hc-modo{left:24px;bottom:calc(var(--sab) + 194px)}}
+/* noite: brilho suave nos vidros */
+body.noite .bussola,body.noite .narra{border-color:rgba(197,139,255,.45)}
+.m-alvo{font-size:30px;line-height:1;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6));pointer-events:none}
+/* dentro/fora + Olho de Lourdes */
+.ha-vis{position:fixed;left:10px;bottom:calc(var(--sab) + 210px);display:flex;gap:6px}
+.ha-vis button{min-width:52px;height:44px;border-radius:14px;border:1px solid var(--borda);background:var(--vidro);font-size:1.05rem;font-weight:800;padding:0 8px;touch-action:manipulation;white-space:nowrap}
+.ha-vis .ha-olho[aria-pressed=true]{background:radial-gradient(circle at 50% 40%,#fff3c8,#f1c75b 55%,#a8701a);color:#1a1205;box-shadow:0 0 14px rgba(241,199,91,.7)}
+.olho{position:fixed;z-index:11;left:0;top:0;width:min(38vw,150px);height:min(38vw,150px);border-radius:50%;touch-action:none;cursor:grab;will-change:transform}
+.olho.arrastando{cursor:grabbing}
+.olho-mapa{position:absolute;inset:0;border-radius:50%;overflow:hidden;clip-path:circle(50% at 50% 50%);background:#0d1530}
+.olho-mapa canvas{border-radius:50%}
+.olho-anel{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;background:conic-gradient(from 210deg,#7a5310,#ffe8a3,#f1c75b,#a8701a,#ffe8a3,#c98d22,#7a5310);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 8px),#000 calc(100% - 7px));mask:radial-gradient(closest-side,transparent calc(100% - 8px),#000 calc(100% - 7px));box-shadow:0 0 22px rgba(241,199,91,.55),0 10px 30px rgba(0,0,0,.55)}
+.olho::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 26px rgba(8,6,24,.65),inset 0 0 0 1px rgba(255,240,200,.5);background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.22),rgba(255,255,255,0) 38%)}
+.olho-anel span{position:absolute;left:50%;top:-3px;transform:translateX(-50%);font:900 7px/1 system-ui,sans-serif;letter-spacing:.2em;color:#1a1205;white-space:nowrap}
+.olho-mira{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;border-radius:50%;border:1.5px solid rgba(255,217,119,.9);box-shadow:0 0 6px rgba(0,0,0,.6)}
+.olho-mira::before,.olho-mira::after{content:"";position:absolute;background:rgba(255,217,119,.9)}
+.olho-mira::before{left:50%;top:-8px;bottom:-8px;width:1.5px;margin-left:-.75px}
+.olho-mira::after{top:50%;left:-8px;right:-8px;height:1.5px;margin-top:-.75px}
+.olho-esc{position:absolute;right:14%;bottom:12%;font:800 9px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+.olho-nome{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);margin:0;max-width:72vw;padding:4px 10px;border-radius:999px;background:rgba(12,10,34,.86);border:1px solid var(--borda);font-size:.74rem;font-weight:700;color:var(--ouro2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.olho-nome:empty{display:none}
+@media (min-width:800px){.olho{width:240px;height:240px}.ha-vis{left:24px;bottom:calc(var(--sab) + 250px)}}
+/* cabine G1000: ALT ▲▼ sobe para a janela (as telas ocupam o painel) */
+body.cabine .ha-alt{top:calc(var(--sat) + 164px);bottom:auto}
+body.cabine .cred{visibility:hidden}
+/* abertura: escolha de veículo e lugar */
+.abertura{justify-content:flex-start}
+.abertura .ab-caixa{margin-top:auto;padding-top:34vh}
+.ab-h{margin:14px 0 8px;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ouro);text-align:left}
+.ab-veics{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.ab-v{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;border-radius:14px;border:1px solid rgba(241,199,91,.4);background:linear-gradient(160deg,rgba(40,28,80,.85),rgba(20,14,44,.9));min-height:66px}
+.ab-v span{font-size:1.5rem}.ab-v b{font-size:.66rem;color:#efe6ff;font-weight:700;line-height:1.1}
+.ab-v[aria-checked=true]{border-color:var(--ouro2);background:linear-gradient(180deg,#f1c75b,#c98d22);box-shadow:0 0 16px rgba(241,199,91,.5)}
+.ab-v[aria-checked=true] b{color:#1a1205}
+.ab-aeros{display:flex;flex-wrap:wrap;gap:6px}
+.ab-a{border:1px solid rgba(241,199,91,.4);background:rgba(255,255,255,.06);border-radius:999px;padding:6px 10px;font-size:.78rem;color:var(--txt);min-height:34px}
+.ab-a b{color:var(--ouro2);margin-right:4px}
+.ab-a[aria-checked=true]{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}.ab-a[aria-checked=true] b{color:#1a1205}
+.ab-linha{margin:8px 0 0;display:flex}
+.ab-linha select{flex:1;min-width:0;padding:9px 10px;border-radius:12px;border:1px solid var(--borda);background:#151030;color:var(--txt);font:inherit;font-size:.85rem}
+.ab-busca{display:flex;gap:6px;margin:8px 0 0}
+.ab-busca input{flex:1;min-width:0;border-radius:12px;border:1px solid rgba(241,199,91,.45);background:#0e0b26;color:var(--txt);padding:9px 10px;font:inherit;font-size:16px}
+.ab-busca button{min-width:46px;border-radius:12px;border:0;background:linear-gradient(180deg,#f1c75b,#c98d22);font-size:1.1rem}
+.ab-res{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto;text-align:left}
+.ab-r{border:1px solid rgba(241,199,91,.3);background:rgba(12,10,34,.85);border-radius:10px;padding:7px 10px;font-size:.8rem;color:var(--txt);text-align:left}
+.ab-r[aria-selected=true]{border-color:var(--ouro2);background:rgba(241,199,91,.18)}
+.ab-pos{display:flex;gap:6px;margin:10px 0 0}
+.ab-p{flex:1;border:1px solid rgba(241,199,91,.4);background:rgba(255,255,255,.06);border-radius:12px;padding:8px;font-size:.84rem;color:var(--txt)}
+.ab-p[aria-checked=true]{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205;font-weight:700}
+.ab-esc{margin:10px 0 0;font-size:.82rem;color:#e6dcff;min-height:1.2em}
+.ab-ir{margin:10px 0 0;width:100%;padding:14px;border-radius:16px;border:0;background:linear-gradient(180deg,#ffe08a,#e0a634 60%,#b97a16);color:#1a1205;font-size:1.1rem;font-weight:900;letter-spacing:.04em;box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 22px rgba(241,199,91,.35)}
+.ab-ir:active{transform:scale(.98)}
+.aviao-img.heli{width:min(52vw,250px)}
+.aviao-img.caca{width:min(60vw,300px)}
+body.heli #ha-flap,body.heli #ha-trem,body.heli #ha-freio{visibility:hidden}
+@media (max-width:370px){.ab-v b{font-size:.6rem}.ab-v span{font-size:1.3rem}}
+.ab-ir{position:sticky;bottom:calc(var(--sab) + 10px);z-index:2}
+.abertura{scroll-padding-bottom:calc(var(--sab) + 84px)}
+
+/* t203u · câmeras do carro: 1ª pessoa (cabine), 3ª pessoa baixa, alta; analógico direito para olhar */
+.joy-olhar{left:auto;right:10px;width:120px;height:120px}
+.joy-pino-olhar{width:50px;height:50px;margin:-25px 0 0 -25px;background:radial-gradient(circle at 38% 32%,#e8f4ff,#8fc4ff 45%,#2d5f9a)}
+.olhar-r{position:absolute;left:50%;top:-4px;transform:translate(-50%,-100%);font-size:.7rem;pointer-events:none;opacity:.85}
+.hc-cam{position:fixed;right:10px;bottom:calc(var(--sab) + 158px);min-width:52px;height:46px;border-radius:14px;border:1px solid var(--borda);background:var(--vidro);font-size:1.1rem;display:flex;align-items:center;justify-content:center;gap:2px;padding:0 6px;touch-action:manipulation}
+.hc-cam small{font-size:.66rem;font-weight:800;color:var(--ouro)}
+.cab-carro{position:fixed;inset:0;pointer-events:none;z-index:4;display:none}
+body.carro1p .cab-carro{display:block}
+.cab-carro i{position:absolute;display:block}
+.cc-teto{left:0;right:0;top:0;height:calc(var(--sat) + 96px);background:linear-gradient(180deg,rgba(8,7,16,.92),rgba(8,7,16,.55) 70%,rgba(8,7,16,0))}
+.cc-col{top:0;bottom:30%;width:16%;background:linear-gradient(180deg,rgba(10,9,20,.95),rgba(14,12,28,.85))}
+.cc-e{left:0;clip-path:polygon(0 0,62% 0,8% 100%,0 100%)}
+.cc-d{right:0;clip-path:polygon(38% 0,100% 0,100% 100%,92% 100%)}
+.cc-painel{left:-6%;right:-6%;bottom:0;height:30%;border-radius:50% 50% 0 0/26% 26% 0 0;background:linear-gradient(180deg,rgba(26,22,44,.96),rgba(9,8,18,.98) 40%);border-top:2px solid rgba(241,199,91,.45);box-shadow:0 -10px 30px rgba(0,0,0,.45)}
+.carro-img{position:fixed;left:0;top:0;z-index:3;pointer-events:none;transform-origin:50% 100%;filter:drop-shadow(0 6px 6px rgba(0,0,0,.55));will-change:transform}
+.m-carro.esconde{visibility:hidden}
+.ha-dirigir small{font-size:.7rem;margin-left:1px}
+body.fade-dirigir::after{content:"";position:fixed;inset:0;z-index:60;background:#05040f;pointer-events:none;animation:fadeDir 1.2s ease-out both}
+@keyframes fadeDir{0%{opacity:0}35%{opacity:1}100%{opacity:0}}
+/* t204u · celular: nada de seleção de texto nem menu "copiar/colar" ao segurar os botões do jogo */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+button,canvas,img,.joy,.ha-acel{-webkit-user-drag:none}
+/* manobras do avião: decolagem rápida, teto, órbita, radical (coluna à direita da fita de velocidade) */
+.ha-acoes{position:fixed;left:68px;top:calc(var(--sat) + 214px);display:flex;flex-direction:column;gap:6px;z-index:13}
+.ha-acoes button{width:42px;height:40px;border-radius:12px;border:1px solid var(--borda);background:rgba(16,12,38,.72);font-size:1.05rem;font-weight:900;touch-action:manipulation;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.ha-acoes button[aria-pressed=true]{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}
+body.gps-on .ha-acoes{top:calc(var(--sat) + 262px)}
+@media (min-width:800px){.ha-acoes{left:92px}}
+/* GPS */
+.bus-gps{font-size:.66rem!important;font-weight:900;letter-spacing:.02em;color:#bfe3ff}
+.bus-gps.on{color:#1a1205}
+.gps{position:fixed;z-index:40;left:8px;right:8px;top:calc(var(--sat) + 156px);max-width:520px;margin:0 auto;max-height:calc(100vh - var(--sat) - 180px);overflow:auto;padding:12px;border-radius:18px;background:rgba(10,8,28,.96);border:1px solid var(--borda);box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.gps-cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.gps-cab b{color:var(--ouro);font-size:1rem}
+.gps-x{width:36px;height:36px;border-radius:10px;border:1px solid var(--borda);background:rgba(255,255,255,.06)}
+.gps-l{display:block;font-size:.72rem;color:#cfc6ea;margin:8px 0 4px;text-transform:uppercase;letter-spacing:.06em}
+.gps-lin{display:flex;gap:6px}
+.gps-lin input{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--borda);background:#120f2c;color:#fff;padding:0 10px;font-size:1rem}
+.gps-aqui{flex:0 0 auto;height:42px;padding:0 10px;border-radius:12px;border:1px solid var(--borda);background:rgba(255,255,255,.06);font-size:.8rem;font-weight:700}
+.gps-aqui.on{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}
+.gps-lupa{width:46px;height:42px;border-radius:12px;border:0;background:linear-gradient(180deg,#ffe08a,#e0a634);font-size:1.1rem}
+.gps-res{margin-top:6px;display:flex;flex-direction:column;gap:4px}
+.gps-r{display:block;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}
+.gps-r b{display:block;font-size:.9rem}.gps-r small{color:#bdb3dc;font-size:.72rem}
+.gps-esc{margin:10px 0 6px;font-size:.85rem;color:#efe8ff;text-align:center}
+.gps-bts{display:flex;gap:8px}
+.gps-ir{flex:1;height:46px;border-radius:14px;border:0;background:linear-gradient(180deg,#8fd0ff,#2f86d6);color:#061224;font-weight:900;font-size:1.05rem}
+.gps-ir:disabled{opacity:.45}
+.gps-parar{flex:0 0 auto;height:46px;padding:0 12px;border-radius:14px;border:1px solid rgba(255,120,120,.5);background:rgba(120,20,30,.4);font-weight:800}
+.gps-ban{position:fixed;z-index:17;left:8px;right:8px;top:calc(var(--sat) + 156px);max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:14px;background:linear-gradient(180deg,rgba(18,70,130,.94),rgba(10,40,84,.94));border:1px solid rgba(143,208,255,.55);box-shadow:0 8px 20px rgba(0,0,0,.45);pointer-events:none}
+.gps-seta-b{flex:0 0 auto;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:#fff;color:#0b3b74;font-size:1.6rem;font-weight:900}
+.gps-ban-t{flex:1;min-width:0;line-height:1.15}
+.gps-ban-t strong{display:block;font-size:1.05rem}
+.gps-ban-t span{display:block;font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dbeeff}
+.gps-ban small{flex:0 0 auto;font-size:.72rem;color:#bfe3ff;font-weight:700}
+body.gps-on .hc-rua{top:calc(var(--sat) + 210px)}
+.gps-seta{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#2f86d6;border:3px solid #fff;color:#fff;font-size:1.05rem;font-weight:900;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+body.orbita .hud-aviao>*:not(.ha-acoes),body.orbita #hud,body.orbita #aviao-img,body.orbita #joy,body.orbita #nitro-fogo,body.orbita #nitro-tela{visibility:hidden}
+.c-msgs{-webkit-user-select:text;user-select:text}
+
+/* t205u · cabine: os botões 🚀⤒🌍⚡ viram uma fileira na parte de cima do para-brisa (nunca em cima do G1000) */
+body.cabine .ha-acoes{flex-direction:row;left:10px;top:calc(var(--sat) + 166px);gap:6px}
+body.cabine .ha-acoes button{width:40px;height:38px;background:rgba(16,12,38,.6)}
+body.cabine.gps-on .ha-acoes{top:calc(var(--sat) + 222px)}
+body.cabine .ha-alt{top:calc(var(--sat) + 166px)}
+body.cabine.gps-on .ha-alt{top:calc(var(--sat) + 222px)}
+/* painel de comandos de baixo: o botão 🎥 não encosta nos pedais/AP em telas estreitas */
+.ha-leme button{width:40px}.ha-leme .ha-ap{width:46px}.ha-leme{gap:4px}
+.ha-bts{right:64px;width:56px}
+@media (max-width:370px){.ha-bts{right:60px;width:52px}.ha-leme button{width:36px}.ha-leme .ha-ap{width:42px}}
+
+/* t205u · sensação de velocidade: riscos radiais que pulsam, mais rápidos e fortes com a velocidade (só 1ª/3ª pessoa) */
+.vel-fx{position:fixed;inset:-20%;z-index:5;pointer-events:none;opacity:0;visibility:hidden;background:repeating-conic-gradient(from 0deg at 50% 54%,rgba(255,255,255,.0) 0deg,rgba(255,255,255,.0) 5deg,rgba(255,255,255,.55) 5.4deg,rgba(255,255,255,0) 5.9deg,rgba(255,255,255,0) 11deg);-webkit-mask-image:radial-gradient(circle at 50% 54%,transparent 34%,#000 78%);mask-image:radial-gradient(circle at 50% 54%,transparent 34%,#000 78%);animation:velFx .6s linear infinite;will-change:transform}
+.vel-fx.on{visibility:visible}
+body:not(.modo-carro) .vel-fx{display:none}
+@keyframes velFx{0%{transform:scale(1)}100%{transform:scale(1.28)}}
+@media (prefers-reduced-motion:reduce){.vel-fx{animation:none}}
+.hc-vel-v b.rapido{color:#ff9a52;text-shadow:0 0 10px rgba(255,120,40,.6)}
+/* telas baixas na cabine: ▲▼ mais compactos para não entrar no G1000 */
+@media (max-height:780px){body.cabine .ha-alt button{height:36px}body.cabine .ha-alt b{display:none}}
+
+/* Realidade (t206u): Street View de verdade, por trás do HUD */
+.realidade{position:fixed;inset:0;z-index:3;overflow:hidden;background:#111;display:none;pointer-events:none}
+body.carro-real .realidade{display:block}
+.realidade iframe{position:absolute;left:-15%;top:-84px;width:130%;height:calc(100% + 84px);border:0;opacity:0;transition:opacity .4s;pointer-events:none;background:#111}
+.realidade iframe.frente{opacity:1}
+.real-cred{position:absolute;left:8px;bottom:calc(var(--sab) + 4px);font-size:.62rem;color:#fff;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:6px}
+body.carro-real .vel-fx{display:none}
+.olho-cv{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;display:block}
+/* t213u: botões do jogo sem gesto de pinça/rolagem: o 2º dedo (com o 1º no analógico) vira toque, não zoom cancelado */
+body.jogando :is(.ha-nitro,.ha-bts,.ha-vis,.ha-acoes,.ha-alt,.ha-spd,.ha-leme,.hc-setas,.hc-vel,.hc-int,.topo) button,body.jogando .hc-cam,body.jogando .hc-modo,body.jogando .ha-dirigir{touch-action:none}
+.ha-decolar-g{position:fixed;z-index:13;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 172px);padding:12px 26px;border-radius:999px;border:0;font:900 1.08rem system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#ff7a3d,#ff2e88 60%,#8b5cff);box-shadow:0 0 22px rgba(255,46,136,.55);touch-action:none;animation:pulsoDec 1.6s ease-in-out infinite}
+@keyframes pulsoDec{50%{box-shadow:0 0 34px rgba(255,46,136,.85)}}
+@media (prefers-reduced-motion:reduce){.ha-decolar-g{animation:none}}
+/* ===== t213u: telefone deitado (paisagem): HUD em colunas nas laterais, mapa livre no meio ===== */
+@media (orientation:landscape) and (max-height:520px){
+  .t-marca{display:none}
+  .joy{width:136px;height:136px;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(var(--sab) + 12px)}
+  .joy-olhar{width:120px;height:120px;left:auto;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(var(--sab) + 12px)}
+  .ha-acel{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(var(--sab) + 12px)}
+  .ha-bts{right:calc(70px + env(safe-area-inset-right,0px));bottom:calc(var(--sab) + 12px)}
+  .hc-cam{right:calc(10px + env(safe-area-inset-right,0px))}
+  .topo{right:auto;left:calc(8px + env(safe-area-inset-left,0px))}
+  #t-offline,#t-menu,#t-chat{position:fixed;top:calc(var(--sat) + 8px)}
+  #t-chat{right:calc(8px + env(safe-area-inset-right,0px))}#t-menu{right:calc(56px + env(safe-area-inset-right,0px))}#t-offline{right:calc(104px + env(safe-area-inset-right,0px))}
+  .narra{top:calc(var(--sat) + 6px);left:172px;right:158px;width:auto;transform:none;max-width:none;margin:0;padding:4px 8px;font-size:.74rem;max-height:46px;overflow:hidden}
+  .bussola{top:calc(var(--sat) + 56px);left:116px;right:116px;height:38px}
+  .gps-ban{top:calc(var(--sat) + 100px);left:116px;right:116px}
+  .hc-rua{top:calc(var(--sat) + 102px)}
+  .cred{top:calc(var(--sat) + 98px);right:auto;left:118px}
+  .chat{top:calc(var(--sat) + 56px);max-height:calc(100vh - var(--sat) - 70px)}
+  .menu{max-height:92vh}
+  /* carro */
+  .hc-setas{bottom:calc(var(--sab) + 12px)}
+  .hc-vel{bottom:calc(var(--sab) + 70px)}
+  .hc-cam{bottom:calc(var(--sab) + 144px)}
+  .hc-modo{bottom:calc(var(--sab) + 158px)}
+  .hc-int{bottom:auto;top:calc(var(--sat) + 104px)}
+  /* avião */
+  .ha-acoes,body.cabine .ha-acoes{left:10px;top:calc(var(--sat) + 56px);flex-direction:row;flex-wrap:wrap;width:94px;gap:6px}
+  .ha-acoes button,body.cabine .ha-acoes button{width:44px;height:40px}
+  .ha-vis{left:10px;bottom:auto;top:calc(var(--sat) + 150px)}
+  .ha-spd{left:156px;bottom:calc(var(--sab) + 14px)}
+  .ha-alt,body.cabine .ha-alt,body.cabine.gps-on .ha-alt,body.cabine.gps-on .ha-acoes{top:calc(var(--sat) + 56px);bottom:auto}
+  body.cabine.gps-on .ha-acoes{left:10px}
+  .ha-alt button{height:40px}
+  .ha-decolar-g{bottom:auto;top:calc(var(--sat) + 104px)}
+  body.cabine .ha-spd{left:10px;bottom:auto;top:calc(var(--sat) + 196px)}
+  body.cabine .ha-leme{bottom:calc(var(--sab) + 150px)}
+  .olho{width:min(30vh,130px);height:min(30vh,130px)}
+}
+
+/* t222u · Olho da Águia em tela cheia: a camada cobre o mapa (e o avião/carro desenhados), mas fica ABAIXO de todos os controles (z 9+) */
+.olho{inset:0;width:auto!important;height:auto!important;border-radius:0;z-index:7}
+.olho-mapa{border-radius:0;clip-path:none}
+.olho-mapa canvas,.olho-cv{border-radius:0}
+.olho-anel{display:none}
+.olho::after{border-radius:0;box-shadow:inset 0 0 0 3px rgba(241,199,91,.55),inset 0 0 60px rgba(8,6,24,.35)}
+.olho-selo{position:fixed;z-index:16;left:8px;top:calc(var(--sat) + 204px);display:flex;align-items:center;gap:8px;max-width:min(78vw,420px);padding:3px 10px 3px 4px;border-radius:999px;background:rgba(12,10,34,.86);border:1px solid rgba(241,199,91,.55);color:var(--ouro2);font-size:.74rem;font-weight:700;pointer-events:none}
+.olho-selo[hidden]{display:none}
+.olho-selo .olho-nome{position:static;transform:none;margin:0;padding:0;border:0;background:none;max-width:60vw}
+.olho-selo .olho-esc{position:static;font:800 10px system-ui,sans-serif;color:#fff;opacity:.85}
+.olho-x{pointer-events:auto;flex:none;width:30px;height:30px;border-radius:50%;border:1px solid rgba(241,199,91,.6);background:rgba(30,24,60,.9);color:#ffe8a3;font:800 15px/1 system-ui,sans-serif;touch-action:none}
+body.olho-cheio #aviao-img,body.olho-cheio #carro-img,body.olho-cheio .cab-carro,body.olho-cheio .realidade,body.olho-cheio .vel-fx{visibility:hidden}
+.hc-olho{position:fixed;left:10px;bottom:calc(var(--sab) + 212px);width:48px;height:44px;border-radius:14px;border:1px solid var(--borda);background:var(--vidro);font-size:1.25rem;touch-action:none}
+.hc-olho[aria-pressed=true],.ha-olho[aria-pressed=true]{background:radial-gradient(circle at 50% 40%,#fff3c8,#f1c75b 55%,#a8701a);color:#1a1205}
+@media (orientation:landscape) and (max-height:520px){
+  .olho-selo{top:calc(var(--sat) + 100px);left:116px;right:auto;width:max-content;margin:0;max-width:calc(100vw - 340px)}
+  .hc-olho{left:10px;bottom:calc(var(--sab) + 208px)}
+}
+/* t223u: 💾 Salvar região */
+.regioes{z-index:41}
+.rg-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.rg-cab b{font-size:17px}
+.rg-x{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--borda);background:rgba(255,255,255,.06);color:inherit;font-size:18px}
+.rg-txt{margin:0 0 10px;font-size:13.5px;line-height:1.4;opacity:.9}
+.rg-tams{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rg-b{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px}
+.rg-b small{font-size:11px;opacity:.75}
+.rg-prog{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0}
+.rg-prog i{display:block;height:100%;background:linear-gradient(90deg,#f1c75b,#ffd977)}
+.rg-n{font-size:12.5px;opacity:.85;margin:8px 0}
+.rg-sub{display:block;margin-top:10px;font-size:14px}
+.rg-lista{list-style:none;margin:6px 0;padding:0}
+.rg-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:13px}
+.rg-del{min-width:44px;min-height:40px;border-radius:10px;border:1px solid var(--borda);background:rgba(255,80,80,.12);color:inherit}
+@media (orientation:landscape) and (max-height:500px){.rg-tams{grid-template-columns:repeat(3,1fr)}.rg-txt{font-size:12.5px}}
+
+/* t148u: tela limpa — ▣ no topo esconde os botões secundários (fica o essencial: joystick, velocidade, setas; no avião acelerador, ALT e SPD).
+   "Esconder botões parados": andando e sem tocar por 6 s, os mesmos botões somem devagar; qualquer toque na tela traz de volta. */
+body.limpa .t-modos,body.limpa .t-marca,body.limpa #t-offline,body.limpa #t-chat,body.limpa #t-voltar,body.limpa #narra,body.limpa #bussola,body.limpa #cred,
+body.limpa #hc-cam,body.limpa #olhar,body.limpa #hc-olho,body.limpa #hc-modo,body.limpa #hc-volta,
+body.limpa .ha-bts,body.limpa .ha-leme,body.limpa #ha-acoes,body.limpa #ha-vis{display:none!important}
+body.limpa .topo{justify-content:flex-end}
+.t-limpa{font-size:1.25rem}
+body.limpa .t-limpa{border-color:var(--ouro2);color:var(--ouro2);box-shadow:0 0 12px rgba(241,199,91,.45)}
+.t-modos,.t-marca,#t-offline,#t-chat,#t-voltar,#t-menu,#narra,#bussola,#cred,#hc-cam,#olhar,#hc-olho,#hc-modo,#hc-volta,#hc-setas,#hc-vel,.ha-bts,.ha-leme,#ha-acoes,#ha-vis,#ha-alt,#ha-spd,#ha-acel{transition:opacity .6s ease}
+body.ocioso .t-modos,body.ocioso .t-marca,body.ocioso #t-offline,body.ocioso #t-chat,body.ocioso #t-voltar,body.ocioso #t-menu,body.ocioso #narra,body.ocioso #bussola,body.ocioso #cred,
+body.ocioso #hc-cam,body.ocioso #olhar,body.ocioso #hc-olho,body.ocioso #hc-modo,body.ocioso #hc-volta,body.ocioso #hc-setas,
+body.ocioso .ha-bts,body.ocioso .ha-leme,body.ocioso #ha-acoes,body.ocioso #ha-vis{opacity:0;pointer-events:none}
+body.ocioso #hc-vel,body.ocioso #ha-alt,body.ocioso #ha-spd,body.ocioso #ha-acel,body.ocioso #joy2,body.ocioso #ha-nitro{opacity:.55}
+@media (prefers-reduced-motion:reduce){body.ocioso *{transition:none}}
+
+/* ===== t150u: segundo analógico (manobras radicais) + NITRO ===== */
+.joy-man{left:auto;right:10px;width:112px;height:112px;bottom:calc(var(--sab) + 14px)}
+.joy-man .joy-base{border-color:rgba(255,128,70,.75);background:radial-gradient(circle at 50% 45%,rgba(120,38,26,.55),rgba(12,10,34,.82) 70%)}
+.joy-man .joy-base::before{border-color:rgba(255,150,90,.4)}
+.joy-pino-man{width:48px;height:48px;margin:-24px 0 0 -24px;background:radial-gradient(circle at 38% 32%,#ffe9d6,#ff8a3d 45%,#b32a0a)}
+.joy-man.on .joy-base{box-shadow:inset 0 0 22px rgba(0,0,0,.6),0 0 18px rgba(255,100,40,.55)}
+.man-s{position:absolute;font-size:.55rem;font-style:normal;color:rgba(255,205,165,.8);font-weight:900;pointer-events:none;line-height:1}
+.man-s.n{left:50%;top:5px;transform:translateX(-50%)}.man-s.s{left:50%;bottom:5px;transform:translateX(-50%)}.man-s.e{left:7px;top:50%;transform:translateY(-50%)}.man-s.d{right:7px;top:50%;transform:translateY(-50%)}
+.ha-nitro{position:fixed;z-index:13;right:calc(10px + 112px + 8px);bottom:calc(var(--sab) + 62px);width:64px;height:64px;border-radius:50%;border:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;touch-action:none;background:conic-gradient(#ff5a1f calc(var(--c,100) * 1%),rgba(255,255,255,.16) 0);box-shadow:0 6px 14px rgba(0,0,0,.45)}
+.ha-nitro::before{content:"";position:absolute;inset:5px;border-radius:50%;background:radial-gradient(circle at 50% 30%,rgba(120,32,14,.95),rgba(14,8,28,.97) 75%)}
+.ha-nitro>*{position:relative}
+.nt-ic{font-size:1.3rem;line-height:1}
+.ha-nitro b{font-size:.5rem;letter-spacing:.1em;color:#ffcf9f;font-weight:900}
+.ha-nitro.on{box-shadow:0 0 20px rgba(255,90,30,.95),0 0 40px rgba(255,40,0,.5);animation:nt-pulso .3s ease-in-out infinite alternate}
+.ha-nitro.vazio{filter:grayscale(.75) brightness(.8)}
+@keyframes nt-pulso{from{transform:scale(1)}to{transform:scale(1.07)}}
+@media (max-width:370px){.joy-man{width:96px;height:96px}.joy-pino-man{width:42px;height:42px;margin:-21px 0 0 -21px}.ha-nitro{right:calc(10px + 96px + 6px);width:58px;height:58px}}
+/* retrato (e telas altas): o conjunto acelerador + FLAP/TREM/FREIO + ▲▼ sobe para dar o canto de baixo ao analógico de manobras */
+@media (orientation:portrait),(min-height:521px){
+  .ha-acel,.ha-bts{bottom:calc(var(--sab) + 134px)}
+  .ha-alt{bottom:calc(var(--sab) + 326px)}
+}
+@media (max-width:370px) and (orientation:portrait){.ha-acel,.ha-bts{bottom:calc(var(--sab) + 118px)}.ha-alt{bottom:calc(var(--sab) + 310px)}}
+@media (min-width:800px) and (min-height:521px){
+  .joy-man{width:160px;height:160px;right:24px;bottom:24px}.joy-pino-man{width:62px;height:62px;margin:-31px 0 0 -31px}
+  .ha-nitro{right:194px;bottom:60px}
+  .ha-acel,.ha-bts{bottom:196px}.ha-alt{bottom:390px}
+}
+/* telefone deitado: analógico de manobras e nitro entre o painel e a coluna de botões da direita */
+@media (orientation:landscape) and (max-height:520px){
+  .joy-man{width:104px;height:104px;right:calc(136px + env(safe-area-inset-right,0px));bottom:calc(var(--sab) + 12px)}
+  .ha-nitro{right:calc(250px + env(safe-area-inset-right,0px));bottom:calc(var(--sab) + 14px)}
+  .joy-pino-man{width:44px;height:44px;margin:-22px 0 0 -22px}
+}
+/* chama do nitro: acompanha o sprite do avião (mesma caixa e mesma transformação); % = posição do escapamento na imagem de trás */
+.nitro-fogo{position:fixed;z-index:11;left:50%;top:53%;pointer-events:none;--i:0}
+.nitro-fogo[hidden],.nitro-tela[hidden]{display:none}
+/* t151u: pós-combustor realista e barato: núcleo branco-azulado no bocal, pluma laranja/vermelha, diamantes de choque, tremulação só com
+   transform/opacity (compositor, sem repintar); o tamanho segue a intensidade do nitro (--i) */
+.nf{position:absolute;display:block;width:15%;aspect-ratio:1/3.4;transform-origin:50% 3%;margin-left:-7.5%;opacity:calc(.45 + .55 * var(--i));scale:calc(.55 + .75 * var(--i)) calc(.4 + 1.15 * var(--i));will-change:transform}
+.nf::before{content:"";position:absolute;left:50%;top:0;width:260%;aspect-ratio:1;transform:translate(-50%,-38%);border-radius:50%;background:radial-gradient(circle,rgba(235,245,255,.95) 0,rgba(170,215,255,.7) 12%,rgba(255,170,60,.55) 30%,rgba(255,80,20,.28) 50%,rgba(255,40,0,0) 70%);animation:nf-brilho .13s ease-in-out infinite alternate}
+.nf b,.nf u{position:absolute;display:block;transform-origin:50% 0;will-change:transform,opacity}
+.nf b{left:4%;right:4%;top:0;bottom:0;border-radius:50% 50% 50% 50%/10% 10% 90% 90%;background:linear-gradient(180deg,#fff 0,#d6ecff 5%,#ffe08a 14%,#ffa531 30%,#ff6a14 50%,#e3290a 72%,rgba(140,10,0,0) 100%);clip-path:polygon(26% 0,74% 0,100% 20%,80% 66%,56% 100%,44% 100%,20% 66%,0 20%);filter:blur(1.6px);animation:nf-pluma .09s ease-in-out infinite alternate}
+.nf u{left:30%;right:30%;top:0;height:46%;border-radius:50% 50% 50% 50%/14% 14% 86% 86%;background:linear-gradient(180deg,#fff 0,#f2f9ff 30%,#a9d6ff 62%,rgba(120,180,255,0) 100%);animation:nf-nucleo .06s linear infinite alternate}
+.nf::after{content:"";position:absolute;left:34%;right:34%;top:9%;height:56%;background:radial-gradient(ellipse 50% 42% at 50% 50%,rgba(255,255,255,.95),rgba(200,230,255,.55) 45%,rgba(255,255,255,0) 72%) 0 0/100% 25% repeat-y;opacity:.85;animation:nf-choque .11s steps(2,end) infinite alternate}
+@keyframes nf-pluma{from{transform:scale(1,1);opacity:1}to{transform:scale(.9,1.09);opacity:.88}}
+@keyframes nf-nucleo{from{transform:scale(1,1)}to{transform:scale(.86,.92)}}
+@keyframes nf-brilho{from{opacity:.85;transform:translate(-50%,-38%) scale(1)}to{opacity:1;transform:translate(-50%,-38%) scale(1.08)}}
+@keyframes nf-choque{from{opacity:.9;transform:translateY(0)}to{opacity:.6;transform:translateY(3%)}}
+.t-caca .nf1{left:49.7%;top:80%}.t-caca .nf2{display:none}.t-caca .nf{width:11%;margin-left:-5.5%}
+.t-jato .nf1{left:33.6%;top:87%}.t-jato .nf2{left:66.6%;top:87%}.t-jato .nf{width:7.5%;margin-left:-3.75%}
+.t-leve .nf1{left:33.6%;top:87%}.t-leve .nf2{left:66.6%;top:87%}.t-leve .nf{width:9.5%;margin-left:-4.75%}
+.t-heli .nf1{left:41%;top:62%}.t-heli .nf2{left:59%;top:62%}.t-heli .nf{width:8%;margin-left:-4%}
+@keyframes nf-tremula{from{transform:translate(-1px,0) scaleX(.93)}to{transform:translate(1px,3px) scaleX(1.07)}}
+.nitro-tela{position:fixed;inset:0;z-index:6;pointer-events:none;background:radial-gradient(ellipse 80% 70% at 50% 54%,rgba(255,60,0,0) 52%,rgba(255,70,10,.34) 100%),repeating-conic-gradient(from 0deg at 50% 54%,rgba(255,170,90,0) 0deg,rgba(255,170,90,0) 7deg,rgba(255,190,120,.16) 7.4deg,rgba(255,170,90,0) 8deg);-webkit-mask-image:radial-gradient(circle at 50% 54%,transparent 30%,#000 85%);mask-image:radial-gradient(circle at 50% 54%,transparent 30%,#000 85%)}
+@media (prefers-reduced-motion:reduce){.nf,.nf b,.nf u,.nf::before,.nf::after,.ha-nitro.on{animation:none}}
+
+/* t152u: acelerador (barra amarela comprida à direita) transparente: o mapa aparece por trás; contorno fino e alavanca continuam visíveis */
+.ha-trilho{background:rgba(255,217,119,.06);border:1px solid rgba(255,217,119,.45)}
+.ha-cheio{background:linear-gradient(0deg,rgba(201,141,34,.2),rgba(255,217,119,.24));box-shadow:inset 0 0 0 1px rgba(255,217,119,.18)}
+
+/* ---------- t153u: estudo de jogabilidade — tela limpa e botões por contexto ----------
+   Avião: sempre à mão só o essencial (analógico de voo à esquerda, manobras + NITRO + acelerador à direita, ALT e SPD).
+   O resto (FLAP/TREM/FREIO/🎥, leme e AP, ações 🚀⤒🌍⚡, vista/olho/descer) fica na gaveta ⋯; perto do chão FLAP/TREM/FREIO aparecem sozinhos.
+   Carro: 🚶 Sair (contextual, polegar direito). A pé: só analógico, 👀 e 🚗 Entrar. */
+.ha-mais{position:fixed;z-index:13;left:10px;bottom:calc(var(--sab) + 210px);width:48px;height:44px;border-radius:14px;border:1px solid var(--borda);background:var(--vidro);font-size:1.5rem;font-weight:900;line-height:1;touch-action:manipulation}
+.ha-mais[aria-expanded=true]{background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205}
+body.modo-aviao:not(.ha-aberto) :is(.ha-leme,#ha-acoes,#ha-vis),body.modo-aviao:not(.ha-aberto):not(.perto-chao) .ha-bts{display:none!important}
+body.modo-aviao .ha-vis{left:66px}
+body.orbita .ha-mais{visibility:hidden}
+body.limpa .ha-mais{display:none}
+.hc-sair{position:fixed;right:10px;bottom:calc(var(--sab) + 212px);min-width:52px;height:46px;border-radius:14px;border:1px solid rgba(120,220,255,.55);background:linear-gradient(160deg,rgba(18,60,90,.85),rgba(10,16,40,.9));color:#dff6ff;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 9px;font-size:1.05rem;touch-action:manipulation;box-shadow:0 6px 14px rgba(0,0,0,.4)}
+.hc-sair b,.pe-entrar b{font-size:.72rem;font-weight:800;letter-spacing:.02em}
+.pe-hud{display:none}
+body.ape .pe-hud{display:block}
+.pe-entrar{position:fixed;z-index:13;right:10px;bottom:calc(var(--sab) + 150px);min-width:64px;height:52px;border-radius:16px;border:1px solid var(--ouro);background:linear-gradient(180deg,#f1c75b,#c98d22);color:#1a1205;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 12px;font-size:1.2rem;touch-action:manipulation;box-shadow:0 0 16px rgba(241,199,91,.5)}
+.pe-entrar.longe{background:var(--vidro);color:#e6d2ff;border-color:var(--borda);box-shadow:none}
+.pe-img{position:fixed;left:0;top:0;z-index:2;pointer-events:none;transform-origin:0 0}
+body.ape :is(#hc-vel,#hc-setas,#hc-modo,#hc-cam,#hc-int,#hc-sair,#vel-fx){display:none!important}
+body.ocioso #hc-sair{opacity:.55}
+@media (orientation:landscape) and (max-height:520px){
+  .ha-mais{bottom:auto;top:calc(var(--sat) + 56px);left:calc(10px + env(safe-area-inset-left,0px))}
+  body.modo-aviao .ha-acoes,body.modo-aviao.cabine .ha-acoes{left:calc(10px + env(safe-area-inset-left,0px));top:calc(var(--sat) + 106px)}
+  body.modo-aviao .ha-vis{left:calc(10px + env(safe-area-inset-left,0px));top:calc(var(--sat) + 198px)}
+  .hc-sair{bottom:calc(var(--sab) + 198px);right:calc(10px + env(safe-area-inset-right,0px))}
+  .pe-entrar{bottom:calc(var(--sab) + 144px);right:calc(10px + env(safe-area-inset-right,0px))}
+}
+@media (min-width:800px) and (min-height:521px){.ha-mais{left:24px;bottom:calc(var(--sab) + 250px)}body.modo-aviao .ha-vis{left:80px}.hc-sair{right:24px;bottom:calc(var(--sab) + 250px)}.pe-entrar{right:24px;bottom:calc(var(--sab) + 196px)}}
+
+/* t155u: recolocar na rua (só na direção livre) */
+.hc-recolocar{position:fixed;right:10px;bottom:calc(var(--sab) + 266px);min-width:52px;height:42px;border-radius:14px;border:1px solid rgba(255,210,120,.55);background:linear-gradient(160deg,rgba(90,60,18,.85),rgba(40,16,10,.9));color:#fff3d8;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 9px;font-size:1rem;touch-action:manipulation;box-shadow:0 6px 14px rgba(0,0,0,.4)}
+.hc-recolocar[hidden],body.ape .hc-recolocar,body.modo-aviao .hc-recolocar{display:none}
+.hc-recolocar b{font-size:.72rem;font-weight:800}
+@media (max-height:520px) and (orientation:landscape){.hc-recolocar{bottom:calc(var(--sab) + 250px);right:calc(10px + env(safe-area-inset-right,0px))}}
+@media (min-width:800px) and (min-height:521px){.hc-recolocar{right:24px;bottom:calc(var(--sab) + 304px)}}
+
+/* t501 (Solara Bay): sem voltar para a Lourdes, sem chat com IA, sem modo offline e sem Street View dentro do jogo */
+#t-voltar,.ab-voltar,#t-chat,#chat,#t-offline,#regioes,#realidade{display:none!important}

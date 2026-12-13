@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0a1f">
+<title>Jogo de Avião · Solara Rota 5D · Solara Bay</title>
+<meta name="description" content="Solara Rota 5D: dirija pelas ruas reais e voe sobre o mundo em 3D, com narradora que fala a cidade, o que vem à frente e as cidades em volta. Do app Lourdes.">
+<link rel="icon" href="../icon-192.png">
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="dns-prefetch" href="https://s3.amazonaws.com">
+<link rel="stylesheet" href="lib/maplibre-gl.css?v=t501">
+<link rel="stylesheet" href="rota.css?v=t501">
+</head>
+<body class="rota-pt">
+<div id="mapa" aria-label="Mapa 3D"></div>
+
+<!-- abertura -->
+<section id="abertura" class="abertura" aria-labelledby="ab-t">
+  <img class="ab-capa" src="img/capa.webp" alt="" width="960" height="540" decoding="async">
+  <div class="ab-caixa">
+    <p class="ab-selo" data-t="selo">LOURDES · MAESTRIA 5D</p>
+    <h1 id="ab-t">Solara <b>Rota 5D</b></h1>
+    <p class="ab-sub" data-t="sub">Dirija pelas ruas reais e voe sobre o mundo em 3D.</p>
+    <h2 class="ab-h" data-t="escolhaVeic">Escolha o veículo</h2>
+    <div class="ab-veics" id="ab-veics" role="radiogroup" aria-label="Veículo">
+      <button type="button" class="ab-v" id="ab-carro" data-v="carro" role="radio" aria-checked="false"><span>🚗</span><b data-t="vCarro">Carro</b></button>
+      <button type="button" class="ab-v" id="ab-v-caca" data-v="caca" role="radio" aria-checked="false"><span>🛩️</span><b data-t="vCaca">Caça</b></button>
+      <button type="button" class="ab-v" id="ab-v-rapido" data-v="rapido" role="radio" aria-checked="false"><span>💨</span><b data-t="vRapido">Jato rápido</b></button>
+      <button type="button" class="ab-v" id="ab-aviao" data-v="jato" role="radio" aria-checked="false"><span>✈️</span><b data-t="vJato">Comercial</b></button>
+      <button type="button" class="ab-v" id="ab-v-heli" data-v="heli" role="radio" aria-checked="false"><span>🚁</span><b data-t="vHeli">Helicóptero</b></button>
+    </div>
+    <h2 class="ab-h" data-t="escolhaLugar">Onde começar</h2>
+    <div class="ab-aeros" id="ab-aeros" role="radiogroup" aria-label="Aeroportos"></div>
+    <div class="ab-linha">
+      <select id="ab-lugar" aria-label="Cidades"></select>
+    </div>
+    <form class="ab-busca" id="ab-busca" autocomplete="off" role="search"><input id="ab-q" maxlength="120" enterkeyhint="search" aria-label="Buscar lugar"><button type="submit" id="ab-buscar" aria-label="Buscar">🔎</button></form>
+    <div class="ab-res" id="ab-res" role="listbox" aria-label="Resultados" hidden></div>
+    <div class="ab-pos" id="ab-pos" role="radiogroup" aria-label="Posição no aeroporto" hidden>
+      <button type="button" class="ab-p" id="ab-pista" data-p="pista" role="radio" aria-checked="true">🛫 <span data-t="naPistaT">Na pista</span></button>
+      <button type="button" class="ab-p" id="ab-portao" data-p="portao" role="radio" aria-checked="false">🚪 <span data-t="noPortaoT">No portão</span></button>
+    </div>
+    <p class="ab-esc" id="ab-esc"></p>
+    <button type="button" class="ab-ir" id="ab-ir"><span data-t="comecarBtn">▶ Começar</span></button>
+    <p class="ab-status" id="ab-status" role="status"></p>
+    <a class="ab-voltar" href="/" data-t="voltarLourdes">← Voltar para a Lourdes</a>
+  </div>
+</section>
+
+<!-- topo -->
+<header class="topo" id="topo" hidden>
+  <a class="t-b" id="t-voltar" href="/" aria-label="Voltar para a Lourdes">←</a>
+  <div class="t-modos" role="group" aria-label="Modo">
+    <button type="button" id="t-carro" class="t-modo" aria-pressed="true">🚗</button>
+    <button type="button" id="t-aviao" class="t-modo" aria-pressed="false">✈️</button>
+  </div>
+  <span class="t-marca">Solara <b>Rota 5D</b></span>
+  <button type="button" class="t-b" id="t-offline" aria-label="Salvar região para jogar sem internet">💾</button>
+  <button type="button" class="t-b t-limpa" id="t-limpa" aria-label="Tela limpa: esconder botões" aria-pressed="false">▣</button>
+  <button type="button" class="t-b" id="t-menu" aria-label="Opções" aria-expanded="false">⚙</button>
+  <button type="button" class="t-b t-chat" id="t-chat" aria-label="Conversar com a IA" aria-expanded="false">💬<i id="t-chat-n" hidden></i></button>
+</header>
+
+<!-- narradora -->
+<div class="narra" id="narra" hidden aria-live="polite"><span class="n-ico" aria-hidden="true">☀️</span><p id="narra-t"></p><button type="button" id="narra-voz" class="n-voz" aria-label="Voz da narradora" aria-pressed="true">🔊</button></div>
+
+<!-- bússola de cidades: rumo e as cidades à frente e dos lados (atualiza andando); 🎯 missão; 🔊 liga/desliga a voz -->
+<div class="bussola" id="bussola" hidden>
+  <button type="button" id="bus-missao" class="bus-b" aria-label="Missão">🎯</button>
+  <button type="button" id="bus-gps" class="bus-b bus-gps" aria-label="GPS: rota até um destino">GPS</button>
+  <canvas id="bus-cv" class="bus-cv" aria-label="Bússola de cidades" role="img"></canvas>
+  <button type="button" id="bus-voz" class="bus-b" aria-label="Voz da narradora" aria-pressed="true">🔊</button>
+</div>
+
+<!-- chat (gaveta recolhível) -->
+<section class="chat" id="chat" hidden aria-label="Conversa com a IA">
+  <div class="c-topo"><b data-t="chatT">Copiloto Lourdes</b><button type="button" id="chat-fechar" class="c-x" aria-label="Recolher">▾</button></div>
+  <div class="c-msgs" id="chat-msgs"></div>
+  <div class="c-sug" id="chat-sug"></div>
+  <form class="c-form" id="chat-form" autocomplete="off"><input id="chat-in" maxlength="300" enterkeyhint="send" aria-label="Mensagem"><button type="submit" id="chat-env" aria-label="Enviar">➤</button></form>
+</section>
+
+<!-- menu -->
+<section class="menu" id="menu" hidden aria-label="Opções"></section>
+<section class="menu regioes" id="regioes" hidden aria-label="Salvar região"></section>
+
+<!-- carro -->
+<div class="gps-ban" id="gps-ban" hidden aria-live="polite"><b id="gps-seta" class="gps-seta-b">↑</b><div class="gps-ban-t"><strong id="gps-dist"></strong><span id="gps-txt"></span></div><small id="gps-resto"></small></div>
+<div class="gps" id="gps" hidden role="dialog" aria-labelledby="gps-t">
+  <div class="gps-cab"><b id="gps-t" data-t="gpsT">GPS · Navegação</b><button type="button" id="gps-x" class="gps-x" aria-label="Fechar">✕</button></div>
+  <label class="gps-l" data-t="gpsDe">De</label>
+  <div class="gps-lin"><button type="button" id="gps-o-aqui" class="gps-aqui on" data-t="gpsAqui">📍 Onde estou</button><input id="gps-oq" type="search" autocomplete="off" aria-label="Outra origem"><button type="button" id="gps-obusca" class="gps-lupa" aria-label="Buscar origem">🔎</button></div>
+  <div id="gps-ores" class="gps-res" hidden></div>
+  <label class="gps-l" data-t="gpsPara">Para</label>
+  <div class="gps-lin"><input id="gps-dq" type="search" autocomplete="off" aria-label="Destino"><button type="button" id="gps-dbusca" class="gps-lupa" aria-label="Buscar destino">🔎</button></div>
+  <div id="gps-dres" class="gps-res" hidden></div>
+  <p class="gps-esc" id="gps-esc"></p>
+  <div class="gps-bts"><button type="button" id="gps-ir" class="gps-ir" data-t="gpsIr">▶ Ir</button><button type="button" id="gps-parar" class="gps-parar" data-t="gpsParar">■ Parar GPS</button></div>
+</div>
+<div class="realidade" id="realidade" aria-hidden="true"><iframe id="sv1" title="Street View" tabindex="-1" loading="eager" referrerpolicy="no-referrer-when-downgrade" allow="fullscreen"></iframe><iframe id="sv2" title="Street View" tabindex="-1" loading="eager" referrerpolicy="no-referrer-when-downgrade" allow="fullscreen"></iframe><span class="real-cred" id="real-cred">Street View © Google</span></div>
+<div class="vel-fx" id="vel-fx" aria-hidden="true"></div>
+<div class="cab-carro" id="cab-carro" aria-hidden="true"><i class="cc-teto"></i><i class="cc-col cc-e"></i><i class="cc-col cc-d"></i><i class="cc-painel"></i></div>
+<img id="carro-img" loading="lazy" decoding="async" class="carro-img" src="img/carro-traseira.webp" alt="" width="420" height="404" hidden>
+<div class="hud-carro" id="hud-carro" hidden>
+  <div class="hc-rua" id="hc-rua"></div>
+  <div class="hc-int" id="hc-int" hidden></div>
+  <div class="hc-vel" id="hc-vel" role="group" aria-label="Velocidade">
+    <button type="button" id="hc-menos" aria-label="Mais devagar">−</button>
+    <div class="hc-vel-v"><b id="hc-kmh">0</b><small>km/h</small><i id="hc-nivel"></i></div>
+    <button type="button" id="hc-mais" aria-label="Mais rápido">+</button>
+  </div>
+  <button type="button" class="hc-recolocar" id="hc-recolocar" aria-label="Recolocar na rua" hidden><span aria-hidden="true">🛣️</span><b>Rua</b></button>
+  <button type="button" class="hc-sair" id="hc-sair" aria-label="Sair do carro"><span aria-hidden="true">🚶</span><b>Sair</b></button>
+  <button type="button" class="hc-cam" id="hc-cam" aria-label="Câmera do carro"><span aria-hidden="true">🎥</span><small id="hc-cam-n">3ª</small></button>
+  <div class="joy joy-olhar" id="olhar" aria-label="Olhar em volta"><div class="joy-base"><div class="joy-pino joy-pino-olhar" id="olhar-pino"></div></div><b class="olhar-r" aria-hidden="true">👀</b></div>
+  <button type="button" class="hc-olho" id="hc-olho" aria-label="Olho da Águia" data-aria="olhoCarro" aria-pressed="false">👁</button>
+  <button type="button" class="hc-modo" id="hc-modo" aria-label="Direção livre ou seguir ruas" aria-pressed="false">🛣️</button>
+  <div class="hc-setas" id="hc-setas" role="group" aria-label="Direção">
+    <button type="button" class="hc-s hc-frente" id="hc-frente" aria-label="Seguir em frente">↑</button>
+    <button type="button" class="hc-s hc-esq" id="hc-esq" aria-label="Virar à esquerda">↰</button>
+    <button type="button" class="hc-s hc-dir" id="hc-dir" aria-label="Virar à direita">↱</button>
+    <button type="button" class="hc-s hc-volta" id="hc-volta" aria-label="Voltar (retorno)">⟲</button>
+  </div>
+</div>
+
+<!-- t153u: a pé (Solara) -->
+<div class="pe-hud" id="pe-hud"><button type="button" class="pe-entrar" id="pe-entrar" aria-label="Entrar no carro"><span aria-hidden="true">🚗</span><b>Entrar</b></button></div>
+<img id="pe-img" class="pe-img" src="img/solara-impostor.webp" alt="" width="128" height="256" decoding="async" hidden>
+
+<!-- avião -->
+<canvas id="hud" class="hud" hidden></canvas>
+<img id="aviao-img" loading="lazy" decoding="async" class="aviao-img" src="img/aviao-traseira.webp" alt="" width="640" height="199" hidden>
+<div class="nitro-tela" id="nitro-tela" hidden aria-hidden="true"></div>
+<div class="nitro-fogo" id="nitro-fogo" hidden aria-hidden="true"><i class="nf nf1"><b></b><u></u></i><i class="nf nf2"><b></b><u></u></i></div>
+<div class="hud-aviao" id="hud-aviao" hidden>
+  <div class="ha-acel" id="ha-acel" role="slider" aria-label="Acelerador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="ha-trilho"><div class="ha-cheio" id="ha-cheio"></div><div class="ha-alavanca" id="ha-alavanca"></div></div><b id="ha-pct">0%</b></div>
+  <div class="joy joy-man" id="joy2" role="group" aria-label="Manobras radicais"><div class="joy-base"><div class="joy-pino joy-pino-man" id="joy2-pino"></div><i class="man-s n" aria-hidden="true">▲</i><i class="man-s s" aria-hidden="true">▼</i><i class="man-s e" aria-hidden="true">◀</i><i class="man-s d" aria-hidden="true">▶</i></div></div>
+  <button type="button" class="ha-nitro" id="ha-nitro" aria-label="Nitro" aria-pressed="false"><span class="nt-ic" aria-hidden="true">🔥</span><b id="ha-nitro-t">NITRO</b></button>
+  <button type="button" class="ha-mais" id="ha-mais" aria-label="Mais comandos" aria-expanded="false">⋯</button>
+  <div class="ha-bts">
+    <button type="button" id="ha-flap">FLAP 0</button>
+    <button type="button" id="ha-trem">TREM ▼</button>
+    <button type="button" id="ha-freio">FREIO</button>
+    <button type="button" id="ha-cam">🎥</button>
+  </div>
+  <div class="ha-leme" role="group" aria-label="Leme"><button type="button" id="ha-leme-e" aria-label="Leme à esquerda">◁</button><button type="button" id="ha-ap" class="ha-ap" aria-label="Piloto automático" aria-pressed="false">AP</button><button type="button" id="ha-leme-d" aria-label="Leme à direita">▷</button></div>
+  <button type="button" class="ha-decolar-g" id="ha-decolar-g" hidden><span aria-hidden="true">🚀</span> <b id="ha-decolar-g-t">Decolar</b></button>
+<div class="ha-acoes" id="ha-acoes" role="group" aria-label="Manobras"><button type="button" id="ha-decolar" aria-label="Decolagem rápida">🚀</button><button type="button" id="ha-teto" aria-label="Subir ao teto e cruzar">⤒</button><button type="button" id="ha-orbita" aria-label="Órbita: ver o mundo" aria-pressed="false">🌍</button><button type="button" id="ha-radical" aria-label="Manobras radicais" aria-pressed="false">⚡</button></div>
+  <div class="ha-vis" id="ha-vis" role="group" aria-label="Vista"><button type="button" id="ha-vista" aria-label="Dentro ou fora do avião">🧑‍✈️</button><button type="button" id="ha-olho" class="ha-olho" aria-label="Olho da Águia" aria-pressed="false">👁</button><button type="button" id="ha-dirigir" class="ha-dirigir" aria-label="Descer e dirigir">🚗<small id="ha-dirigir-t">⬇</small></button></div>
+  <div class="ha-alt" id="ha-alt" role="group" aria-label="Altitude"><button type="button" id="ha-subir" aria-label="Subir">▲</button><b id="ha-alt-v">ALT</b><button type="button" id="ha-descer" aria-label="Descer">▼</button></div>
+  <div class="ha-spd" id="ha-spd" role="group" aria-label="Velocidade"><button type="button" id="ha-vmenos" aria-label="Mais devagar">−</button><b id="ha-spd-v">SPD</b><button type="button" id="ha-vmais" aria-label="Mais rápido">+</button></div>
+</div>
+
+<!-- Olho da Águia: lupa sobre o chão (arraste para mirar; toque duplo volta a seguir o avião) -->
+<div class="olho" id="olho" hidden role="img" aria-label="Olho da Águia">
+  <div class="olho-mapa" id="olho-mapa"></div>
+  <div class="olho-mira" aria-hidden="true"></div>
+  <div class="olho-anel" aria-hidden="true"><span>OLHO DA ÁGUIA</span></div>
+</div>
+<!-- t222u: selo e ✕ do Olho da Águia em tela cheia (fora da camada do Olho para ficar acima dos controles) -->
+<div class="olho-selo" id="olho-selo" hidden><button type="button" class="olho-x" id="olho-x" aria-label="Fechar o Olho da Águia" data-aria="olhoFechar">✕</button><p class="olho-nome" id="olho-nome"></p><b class="olho-esc" id="olho-esc"></b></div>
+
+<!-- joystick -->
+<div class="joy" id="joy" hidden aria-label="Joystick"><div class="joy-base"><div class="joy-pino" id="joy-pino"></div></div></div>
+
+<button type="button" class="cred" id="cred" hidden>© OSM · OpenFreeMap · Esri · OSRM</button>
+<div class="aviso" id="aviso" role="alert" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="lib/maplibre-gl-csp.js?v=t501"></script>
+<script src="js/base.js?v=t501"></script>
+<script src="js/i18n.js?v=t501"></script>
+<script src="js/controles.js?v=t501"></script>
+<script src="js/carro.js?v=t501"></script>
+<script src="js/aviao.js?v=t501"></script>
+<script src="js/clima.js?v=t501"></script>
+<script src="js/som.js?v=t501"></script>
+<script src="js/narrador.js?v=t501"></script>
+<script src="js/chat.js?v=t501"></script>
+<script src="js/rota.js?v=t501"></script>
+<script src="js/gps.js?v=t501"></script>
+<script src="js/olho.js?v=t501"></script>
+<script src="js/mundo.js?v=t501"></script>
+<script src="js/pe.js?v=t501"></script>
+<script src="js/regioes.js?v=t501"></script>
+</body>
+</html>
