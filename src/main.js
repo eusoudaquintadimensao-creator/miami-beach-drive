@@ -931,6 +931,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) || 0; last = now;
   if (!G.ready) return;
+  if (G.rotaOpen) { realLast = now; fpsN = 0; fpsAcc = 0; return; } // t501: jogo de avião aberto em tela cheia — o Solara Bay não desenha nada (economiza GPU/bateria)
   if (G.started && !G.paused) { const t0 = performance.now(); step(dt); recordStep(performance.now() - t0); }
   else if (G.started && G.raceMenu) { G.t += dt; G.race.frame(dt, camera); G.env.update(dt * 0.3, G.t, camera.position); G.world.setNight(G.env.night, G.env.wet); updateAllLights(); G.world.update(G.t, dt); G.track.update(dt, G.t, G.env.night, camera.position, []); }
   else if (G.started && G.homeIntro) { G.t += dt; G.home.frame(dt, camera); G.env.update(dt * 0.3, G.t, camera.position); G.world.setNight(G.env.night, G.env.wet); updateAllLights(); G.world.update(G.t, dt); G.home.update(dt, G.t, G.env.night, camera); for (const c of G.home.cars) if (c && c.v) c.v.sync(0); }

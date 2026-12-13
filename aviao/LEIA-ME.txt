@@ -1,0 +1,3 @@
+Jogo de Avião (Solara Rota 5D) — cópia do app Lourdes (commit ed8d9a1, public/rota) instalada dentro do Solara Bay (t501).
+Abre pelo celular do jogo (app ✈️ Jogo de Avião). Bibliotecas: lib/LICENSE.txt (MapLibre GL JS, BSD-3), lib/three-LICENSE.txt (three.js, MIT).
+Mapas carregados ao vivo: OpenStreetMap/OpenFreeMap (ODbL), Esri World Imagery, relevo Mapzen/AWS Terrain Tiles, rotas OSRM, lugares Nominatim.
