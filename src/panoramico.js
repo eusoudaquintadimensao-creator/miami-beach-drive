@@ -284,7 +284,7 @@ export class Panoramico {
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.25, CL - 0.2).rotateX(-Math.PI / 2).translate(0, 0.01, 0), std(C.floor, { roughness: 0.75 })); g.add(fl); own.push(fl.geometry);
     const barM = std(0xc9ced4, { roughness: 0.3, metalness: 0.8 }), seatM = std(C.seat, { roughness: 0.7 }), seats = [], bars = [], props = [], glow = [];
     const bl = (this.benches || (this.benches = {}))[i] = []; const seatAt = (s, z, len = 2.4) => bl.push({ s, z, len }) && seats.push(bx(0.55, 0.45, len, s * (W / 2 - 0.42), 0.22, z), bx(0.1, 0.45, len, s * (W / 2 - 0.17), 0.68, z));
-    const npcs = []; let ni = i * 31; const sitNpc = (s, z) => { if (R(ni++ + 3) < 0.55) npcs.push({ x: s * (W / 2 - 0.48), z: z + (R(ni) - 0.5) * 1.2, h: s > 0 ? Math.PI / 2 : -Math.PI / 2, mode: 'sit', ph: R(ni) * 6, man: R(ni + 7) < 0.5 }); };
+    const npcs = []; let ni = i * 31; const sitNpc = (s, z) => { if (R(ni++ + 3) < 0.55) { const bn = bl.find(q => q.s === s && q.z === z); if (bn) bn.taken = true; } if (R(ni - 1 + 3) < 0.55) npcs.push({ x: s * (W / 2 - 0.48), z: z + (R(ni) - 0.5) * 1.2, h: s > 0 ? Math.PI / 2 : -Math.PI / 2, mode: 'sit', ph: R(ni) * 6, man: R(ni + 7) < 0.5 }); };
     for (const z of [-HC + 2, HC - 2]) bars.push(new THREE.CylinderGeometry(0.03, 0.03, CEIL - 0.6, 8).translate(0.9, (CEIL - 0.6) / 2, z), new THREE.CylinderGeometry(0.03, 0.03, CEIL - 0.6, 8).translate(-0.9, (CEIL - 0.6) / 2, z));
     bars.push(bx(0.04, 0.04, CL - 2, 0.6, 2.25, 0), bx(0.04, 0.04, CL - 2, -0.6, 2.25, 0)); for (let z = -HC + 3; z < HC - 2; z += 3) for (const s of [-1, 1]) bars.push(bx(0.04, CEIL - 2.25, 0.04, s * 0.6, 2.25 + (CEIL - 2.25) / 2, z));
     glow.push(bx(0.12, 0.03, CL - 1, W / 2 - 1.1, CEIL - 0.52, 0), bx(0.12, 0.03, CL - 1, -W / 2 + 1.1, CEIL - 0.52, 0));
@@ -425,8 +425,8 @@ export class Panoramico {
     G.engine = null; G.skid = 0; return true;
   }
   // t499: bancos — chegar perto mostra "Sentar"; mexer o controle ou "Levantar" fica de pé
-  nearBench(r = this.ride) { if (!r || r.sit || !this.benches) return null; const ci = this.carOf(r.lz), al = r.lz - CAR_OFF[ci]; for (const b of this.benches[ci] || []) { const bx0 = b.s * (W / 2 - 0.42); if (Math.abs(al - b.z) < b.len / 2 + 0.4 && Math.abs(r.lx - bx0) < 1.3) return { ci, b, z: Math.max(b.z - b.len / 2 + 0.3, Math.min(b.z + b.len / 2 - 0.3, al)) }; } return null; }
-  sit() { const r = this.ride, nb = this.nearBench(r); if (!nb) return false; r.sit = { lx: nb.b.s * (W / 2 - 0.55), lz: CAR_OFF[nb.ci] + nb.z, s: nb.b.s }; r.cy = nb.b.s * Math.PI / 2; this.G.camYaw = this.carPose(this.stateOf(r.k), nb.ci).h + r.cy; r.set = this.G.camYaw; this._cb = 0; this.sits = (this.sits || 0) + 1; this.G.ui && this.G.ui.toast('🪑 Sentado(a) — aproveite a vista! Mexa o controle ou toque 🧍 Levantar', 1800); return true; }
+  nearBench(r = this.ride) { if (!r || r.sit || !this.benches) return null; const ci = this.carOf(r.lz), al = r.lz - CAR_OFF[ci]; for (const b of this.benches[ci] || []) { if (b.taken) continue; const bx0 = b.s * (W / 2 - 0.42); if (Math.abs(al - b.z) < b.len / 2 + 0.4 && Math.abs(r.lx - bx0) < 1.3) return { ci, b, z: Math.max(b.z - b.len / 2 + 0.3, Math.min(b.z + b.len / 2 - 0.3, al)) }; } return null; }
+  sit() { const r = this.ride, nb = this.nearBench(r); if (!nb) return false; r.sit = { lx: nb.b.s * (W / 2 - 0.55), lz: CAR_OFF[nb.ci] + nb.z, s: nb.b.s }; this.sits = (this.sits || 0) + 1; this.G.ui && this.G.ui.toast('🪑 Sentado(a) — aproveite a vista! Mexa o controle ou toque 🧍 Levantar', 1800); return true; }
   stand() { const r = this.ride; if (!r || !r.sit) return false; r.lx = r.sit.s * (W / 2 - 0.8); r.lz = r.sit.lz; r.sit = null; return true; }
   // passo dentro do trem: corredor livre, portas de passagem de 1,6 m entre vagões, pontas fechadas
   step(r, ddx, ddz) {

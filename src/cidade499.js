@@ -39,9 +39,9 @@ const HOLO_FS = 'uniform sampler2D map; uniform float uT; uniform float uA; vary
 
 export class Cidade499 {
   constructor(G) { this.G = G; this.t = 0; this.built = false; this.wait = 0; this.holos = []; this.chunks = []; this.trees = 0; }
-  ok(x, z, m = 3) { // lugar livre: terra firme, fora de vias/trilhos/píer/ponte, longe de prédios e estações
+  ok(x, z, m = 3, sand = false) { // lugar livre: terra firme, fora de vias/trilhos/píer/ponte, longe de prédios e estações
     if (!(x > BOUNDS.x0 + 10 && x < BOUNDS.x1 - 10 && z > BOUNDS.z0 + 10 && z < BOUNDS.z1 - 10)) return false;
-    if (surfaceY(x, z) < WATER_Y + 0.5) return false; if (inTrackZone(x, z, 6) || inSerpZone(x, z, 8) || inKeep(x, z, 3)) return false;
+    if (surfaceY(x, z) < WATER_Y + (sand ? 0.08 : 0.5)) return false; if (inTrackZone(x, z, 6) || inSerpZone(x, z, 8) || inKeep(x, z, 3)) return false;
     for (const [dx, dz] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (isRoad(x + dx, z + dz) || onPier(x + dx, z + dz) || onBridge(x + dx, z + dz)) return false;
     const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (this.occ.has(k)) return false;
     for (const s of this.stations) if (Math.hypot(x - s[0], z - s[1]) < s[2]) return false; return true;
@@ -61,10 +61,10 @@ export class Cidade499 {
   buildTurbine() {
     const T = C.turbine, y0 = Math.max(WATER_Y, surfaceY(T.x, T.z)), H = 118, m = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.45, metalness: 0.1 }); this.turbM = m;
     const parts = [new THREE.CylinderGeometry(7, 8, 4, 16).translate(0, 2, 0), new THREE.CylinderGeometry(1.6, 3.2, H, 14).translate(0, 4 + H / 2, 0), new THREE.BoxGeometry(4, 4, 11).translate(0, 4 + H + 1.5, -2), new THREE.SphereGeometry(2.1, 12, 8).scale(1, 1, 1.4).translate(0, 4 + H + 1.5, 4.3)];
-    const tw = new THREE.Mesh(merge(parts.map(p => paint(p, 0xf7f8fa))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })); tw.position.set(T.x, y0, T.z); tw.name = 'turbina'; this.g.add(tw); this.tower = tw;
-    const bl = []; for (let i = 0; i < 3; i++) { const b = new THREE.BoxGeometry(3.2, 58, 0.6).translate(0, 31, 0); b.rotateZ(i * Math.PI * 2 / 3); bl.push(paint(b, 0xffffff)); }
-    const rot = this.rotor = new THREE.Mesh(merge(bl), tw.material); rot.position.set(T.x, y0 + 4 + H + 1.5, T.z + 5.8); this.g.add(rot);
-    const lamp = this.lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false })); lamp.position.set(T.x, y0 + 4 + H + 4, T.z - 2); this.g.add(lamp);
+    const tw = new THREE.Mesh(merge(parts.map(p => paint(p, 0xf7f8fa))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })); tw.position.set(T.x, y0, T.z); tw.rotation.y = -Math.PI / 2; tw.name = 'turbina'; this.g.add(tw); this.tower = tw;
+    const bl = []; for (let i = 0; i < 3; i++) { const b = new THREE.BoxGeometry(4.2, 50, 0.8).translate(0, 29, 0); b.rotateZ(i * Math.PI * 2 / 3); bl.push(paint(b, 0xffffff)); const t = new THREE.BoxGeometry(4.3, 8, 0.85).translate(0, 50, 0); t.rotateZ(i * Math.PI * 2 / 3); bl.push(paint(t, 0xe23b3b)); }
+    const rot = this.rotor = new THREE.Mesh(merge(bl), tw.material); rot.rotation.order = 'YXZ'; rot.rotation.y = -Math.PI / 2; rot.position.set(T.x - 5.8, y0 + 4 + H + 1.5, T.z); this.g.add(rot);
+    const lamp = this.lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false })); lamp.position.set(T.x + 2, y0 + 4 + H + 4, T.z); this.g.add(lamp);
     try { addBox(T.x - 4, T.z - 4, T.x + 4, T.z + 4, y0 + H + 6); } catch (e) { }
     this.turbTop = y0 + 4 + H;
   }
@@ -75,7 +75,7 @@ export class Cidade499 {
     const ped = new THREE.CylinderGeometry(1.7, 1.9, 0.5, 16).translate(0, 0.25, 0), pedM = new THREE.MeshStandardMaterial({ color: 0x1d2433, roughness: 0.3, metalness: 0.7, emissive: 0x0a2a3a });
     for (const [x0, z0, k] of C.holos) { let x = x0, z = z0, found = this.ok(x, z, 2); for (let a = 0; a < 40 && !found; a++) { x = x0 + Math.cos(a) * (3 + a * 0.6); z = z0 + Math.sin(a) * (3 + a * 0.6); found = this.ok(x, z, 2); } if (!found) continue;
       const y = surfaceY(x, z), grp = new THREE.Group(); grp.position.set(x, y, z); this.g.add(grp);
-      const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: texs[k % 4] }, uT: { value: 0 }, uA: { value: 0.7 } }, vertexShader: HOLO_VS, fragmentShader: HOLO_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: texs[k % 4] }, uT: { value: 0 }, uA: { value: 0.92 } }, vertexShader: HOLO_VS, fragmentShader: HOLO_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
       const pan = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), mat); pan.position.y = 5.6; grp.add(pan, new THREE.Mesh(baseG, baseM), new THREE.Mesh(ped, pedM)); this.holos.push({ x, z, grp, pan, mat, k, ph: x * 0.01 }); }
   }
   // ---- verde: palmeiras, árvores e floreiras instanciadas por pedaço de 250 m
@@ -93,8 +93,9 @@ export class Cidade499 {
       if (x > -680 && x < -260) { const near = isRoad(x + 5, z) || isRoad(x - 5, z) || isRoad(x, z + 5) || isRoad(x, z - 5); return near ? (r() < 0.35 ? (r() < 0.5 ? 'tree' : r() < 0.5 ? 'palm' : 'planter') : null) : (r() < 0.2 ? 'tree' : null); }
       return r() < 0.06 ? 'palm' : null; };
     const items = []; for (let x = BOUNDS.x0 + 20; x < 400; x += step) for (let z = BOUNDS.z0 + 20; z < BOUNDS.z1 - 20; z += step) { const jx = x + (r() - 0.5) * step * 0.8, jz = z + (r() - 0.5) * step * 0.8; const sp = pick(jx, jz); if (!sp || !this.ok(jx, jz, sp === 'planter' ? 1.6 : 2.6)) continue; items.push([jx, jz, sp]); }
+    const beach = []; for (let z = BOUNDS.z0 + 30; z < BOUNDS.z1 - 30; z += 11) for (let x = 330; x < 388; x += 12) { const jx = x + (r() - 0.5) * 9, jz = z + (r() - 0.5) * 9; if (r() < 0.55 && this.ok(jx, jz, 2.4, true)) beach.push([jx, jz, 'palm']); }
     for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
-    for (const [x, z, sp] of items.slice(0, cap)) { const key = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = cells.get(key); if (!c) cells.set(key, c = { x: (Math.floor(x / CH) + 0.5) * CH, z: (Math.floor(z / CH) + 0.5) * CH, palm: [], tree: [], planter: [] }); c[sp].push([x, z]); n++; }
+    for (const [x, z, sp] of beach.concat(items.filter(q => !(q[0] > 322 && q[0] < 392)).slice(0, cap))) { const key = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = cells.get(key); if (!c) cells.set(key, c = { x: (Math.floor(x / CH) + 0.5) * CH, z: (Math.floor(z / CH) + 0.5) * CH, palm: [], tree: [], planter: [] }); c[sp].push([x, z]); n++; }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) { c.meshes = []; for (const sp of ['palm', 'tree', 'planter']) { const L = c[sp]; if (!L.length) continue; const im = new THREE.InstancedMesh(geos[sp], mat, L.length); im.castShadow = false; im.receiveShadow = false; im.name = 'verde499';
         L.forEach(([x, z], i) => { const k = 0.8 + r() * 0.5; q.setFromAxisAngle(up, r() * 6.28); v.set(x, surfaceY(x, z) - 0.05, z); s.set(k, k * (sp === 'palm' ? 0.9 + r() * 0.4 : 1), k); m4.compose(v, q, s); im.setMatrixAt(i, m4); }); im.computeBoundingSphere(); this.g.add(im); c.meshes.push(im); }
@@ -105,8 +106,8 @@ export class Cidade499 {
     const G = this.G; if (!G.started) return; if (!this.built) { this.wait += dt; if (this.wait > 2.5) this.build(); return; } // espera os outros módulos (estações/colunas) existirem
     const cx = camera.position.x, cz = camera.position.z; this.t += dt;
     if (this.rotor) { this.rotor.rotation.z -= dt * 0.35; this.lamp.visible = Math.sin(t * 3) > 0; }
-    const vd = this.lo ? 380 : 520; for (const c of this.chunks) { const vis = Math.hypot(c.x - cx, c.z - cz) < vd; for (const m of c.meshes) m.visible = vis; }
-    for (const h of this.holos) { const d = Math.hypot(h.x - cx, h.z - cz), vis = d < 420; h.grp.visible = vis; if (!vis) continue; h.mat.uniforms.uT.value = t + h.ph; h.pan.position.y = 5.6 + Math.sin(t * 1.2 + h.ph) * 0.25; h.pan.rotation.y = t * 0.25 + h.ph; }
+    const vd = this.lo ? 300 : 460; for (const c of this.chunks) { const vis = Math.hypot(c.x - cx, c.z - cz) < vd; for (const m of c.meshes) m.visible = vis; }
+    for (const h of this.holos) { const d = Math.hypot(h.x - cx, h.z - cz), vis = d < 300; h.grp.visible = vis; if (!vis) continue; h.mat.uniforms.uT.value = t + h.ph; h.pan.position.y = 5.6 + Math.sin(t * 1.2 + h.ph) * 0.25; h.pan.rotation.y = Math.atan2(cx - h.x, cz - h.z); }
   }
   info() { return { built: this.built, holos: this.holos.length, trees: this.trees, chunks: this.chunks.length, turbine: !!this.rotor, turbTop: this.turbTop && Math.round(this.turbTop) }; }
 }
