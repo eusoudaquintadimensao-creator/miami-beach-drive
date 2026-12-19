@@ -93,7 +93,25 @@ export class UI {
     if (ms.active && ms.active.tx != null) { dot(ms.active.tx, ms.active.tz, '#ffd23f', 7); if (ms.active.race) { const n = ms.active.race.pts[ms.active.k + 1]; if (n) dot(n[0], n[1], '#ffd23f88', 4); } }
     else if (this.waypoint) dot(this.waypoint[0], this.waypoint[1], '#c86bff', 6);
   }
-  route(ctx, X, Z, w) { const r = this.G.route; if (!r || r.length < 2) return; ctx.strokeStyle = '#c86bff'; ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(r[0][0]), Z(r[0][1])); for (const p of r) ctx.lineTo(X(p[0]), Z(p[1])); ctx.stroke(); }
+  route(ctx, X, Z, w) {
+    const rr = this.G.raceRoute;
+    if (rr && rr.length >= 2) {
+      ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(15,12,0,.88)'; ctx.lineWidth = w + 2.8;
+      ctx.beginPath(); ctx.moveTo(X(rr[0][0]), Z(rr[0][1])); for (let i = 1; i < rr.length; i++) ctx.lineTo(X(rr[i][0]), Z(rr[i][1])); ctx.stroke();
+      ctx.strokeStyle = '#ffea00'; ctx.lineWidth = w + 0.8; ctx.stroke();
+      if (rr._seg && rr._seg.length >= 2) {
+        ctx.strokeStyle = '#fff566'; ctx.lineWidth = w + 1.4;
+        ctx.beginPath(); ctx.moveTo(X(rr._seg[0][0]), Z(rr._seg[0][1])); ctx.lineTo(X(rr._seg[1][0]), Z(rr._seg[1][1])); ctx.stroke();
+      }
+      if (rr._next) {
+        ctx.fillStyle = '#ffea00'; ctx.strokeStyle = '#141000'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(X(rr._next[0]), Z(rr._next[1]), Math.max(3.5, w * 1.15), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    const r = this.G.route; if (!r || r.length < 2) return; ctx.strokeStyle = '#c86bff'; ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(r[0][0]), Z(r[0][1])); for (const p of r) ctx.lineTo(X(p[0]), Z(p[1])); ctx.stroke();
+  }
   // t467: a fala a pé (balão preso à cabeça) nunca fica embaixo de botão/menu: procura o ponto livre mais próximo; sem lugar, vai para a faixa do topo
   bubbleAvoid(s) {
     const ids = ['mapw', 'topR', 'edgeCol', 'bClean', 'topBar', 'btns', 'stickZone', 'bPause', 'bBack', 'bEye2', 'bEye3', 'eyeMenu', 'ponteQuit', 'drvCruise', 'drvGear', 'bNeutral']; const obs = [];
