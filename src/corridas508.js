@@ -292,6 +292,77 @@ function makeChevronTex(dir) {
   });
 }
 
+// t515: Textura holográfica amarela flutuante no alto (~20 m antes da curva)
+function makeHoloArrowTex(dir) {
+  return canvasTex(256, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    // Fundo translúcido estilo holograma + moldura dourada luminosa
+    g.fillStyle = 'rgba(18, 22, 34, 0.46)';
+    g.fillRect(6, 6, w - 12, h - 12);
+    g.strokeStyle = 'rgba(255, 234, 0, 0.92)';
+    g.lineWidth = 4;
+    g.strokeRect(8, 8, w - 16, h - 16);
+    // Scanlines horizontais estilo holograma
+    g.fillStyle = 'rgba(255, 234, 0, 0.13)';
+    for (let y = 12; y < h - 12; y += 6) g.fillRect(10, y, w - 20, 2);
+
+    g.shadowColor = '#ffea00';
+    g.shadowBlur = 12;
+    g.fillStyle = '#ffea00';
+    if (dir === 'uturn') {
+      g.strokeStyle = '#ffea00';
+      g.lineWidth = 13;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(156, 86);
+      g.lineTo(156, 42);
+      g.arc(128, 42, 28, 0, Math.PI, true);
+      g.lineTo(100, 74);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(80, 62); g.lineTo(120, 62); g.lineTo(100, 90);
+      g.closePath();
+      g.fill();
+    } else if (dir === 'right') {
+      g.beginPath();
+      g.moveTo(46, 38); g.lineTo(148, 38); g.lineTo(148, 16);
+      g.lineTo(216, 52); g.lineTo(148, 88); g.lineTo(148, 66); g.lineTo(46, 66);
+      g.closePath();
+      g.fill();
+    } else {
+      g.beginPath();
+      g.moveTo(210, 38); g.lineTo(108, 38); g.lineTo(108, 16);
+      g.lineTo(40, 52); g.lineTo(108, 88); g.lineTo(108, 66); g.lineTo(210, 66);
+      g.closePath();
+      g.fill();
+    }
+    g.shadowBlur = 0;
+    g.fillStyle = '#fff9c4';
+    g.font = '900 18px system-ui,sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const lbl = dir === 'right' ? 'VIRE À DIREITA' : (dir === 'uturn' ? 'RETORNO 180°' : 'VIRE À ESQUERDA');
+    g.fillText(lbl, w / 2, 106);
+  });
+}
+
+function ptSegDist2D(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+  let t = ((px - ax) * dx + (pz - az) * dz) / l2;
+  if (t < 0) t = 0; else if (t > 1) t = 1;
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+function minDistToSegs(x, z, segs) {
+  let best = 1e9;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    const d = ptSegDist2D(x, z, s.x0, s.z0, s.x1, s.z1);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
 function loadRecords() {
   const out = {};
   try {
@@ -350,11 +421,16 @@ const SIGN_CANDIDATES = [
   [ 9.6, -1.8, 3.4],
   [ 9.0,  2.4, 3.8],
   [ 9.0, -2.4, 3.8],
+  [ 7.5, -7.4, 3.6],
+  [ 7.5,  7.4, 3.6],
+  [ 6.0, -8.2, 4.0],
+  [ 6.0,  8.2, 4.0],
   [ 7.0,  0.0, 4.2],
   [11.5,  0.0, 4.4],
   [ 6.0,  0.0, 4.8],
   [ 8.5,  0.0, 5.2],
 ];
+const TURN_MIN_ANG = 0.436; // 25°
 
 export class Corridas508 {
   constructor(G) {
@@ -378,6 +454,9 @@ export class Corridas508 {
     this.activeArrows = 0;
     this.activeBlockers = 0;
     this._placedSigns = [];
+    this.lastVoiceCue = null;
+    this._holoState = { visible: false, dir: null, dist: null, x: 0, y: 0, z: 0 };
+    this._cueTimer = null;
     this._portalTick = 0;
     this._hudTick = 0;
     this._pose = { x: 0, y: 0, z: 0, h: 0, seg: 0, u: 0 };
@@ -494,6 +573,20 @@ export class Corridas508 {
       this.arrowPool.push({ g, postL, postR, back, board, dir: 'right', boardY: 4.1 });
       this.meshes += 4;
     }
+
+    // 4b. t515: Flecha amarela estilo holograma flutuando no alto (~20 m antes de virar)
+    const holoGroup = this.holoGroup = new THREE.Group();
+    holoGroup.visible = false;
+    this.holoMatR = new THREE.MeshBasicMaterial({ map: makeHoloArrowTex('right'), transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false });
+    this.holoMatL = new THREE.MeshBasicMaterial({ map: makeHoloArrowTex('left'), transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false });
+    this.holoMatU = new THREE.MeshBasicMaterial({ map: makeHoloArrowTex('uturn'), transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false });
+    this.holoBoard = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.5), this.holoMatR);
+    this.holoGlowMat = new THREE.MeshBasicMaterial({ color: 0xffea00, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
+    this.holoGlow = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.22), this.holoGlowMat);
+    this.holoGlow.position.set(0, -1.42, 0);
+    holoGroup.add(this.holoBoard, this.holoGlow);
+    root.add(holoGroup);
+    this.meshes += 2;
 
     // 5. Pool de Carros e Caminhões atravessados bloqueando saídas erradas nas curvas
     const truckGeo = mergeBoxes([
@@ -758,6 +851,22 @@ export class Corridas508 {
     hud.appendChild(this.bExit);
     hud.appendChild(bar);
 
+    // t515: Legenda discreta da Solara falando a próxima curva da corrida (sem cobrir HUD nem botões)
+    const cue = this.solaraCue = el('div', '');
+    cue.id = 'corr508SolaraCue';
+    cue.hidden = true;
+    Object.assign(cue.style, {
+      position: 'absolute', zIndex: 41, left: '50%', transform: 'translateX(-50%)',
+      bottom: 'calc(env(safe-area-inset-bottom,0px) + 18px)',
+      display: 'none', alignItems: 'center', gap: '6px',
+      padding: '3px 11px', borderRadius: '999px',
+      background: 'rgba(12, 18, 32, .84)', border: '1px solid rgba(255, 234, 0, .82)',
+      boxShadow: '0 3px 12px rgba(0,0,0,.42)', color: '#fff9c4',
+      font: '700 12px system-ui,sans-serif', pointerEvents: 'none',
+      maxWidth: '90vw', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+    });
+    hud.appendChild(cue);
+
     // Banner de pódio/chegada (parte inferior, sem cobrir o rosto)
     const fin = this.finCard = el('div');
     fin.id = 'corr508Finish';
@@ -930,10 +1039,8 @@ export class Corridas508 {
     this._placedSigns = [];
   }
 
-  // t514: Verifica linha de visão 100% desobstruída para uma placa em (ax, gy + boardY, az) voltada para (-ix, -iz).
-  // Confere prédios/BOXES (rayBlock + distância), postes (lampPoles), sinaleiras (tlPoles), palmeiras (palms),
-  // veículos bloqueadores da corrida e sobreposição com outras placas.
-  _checkSignClear(ax, az, boardY, ix, iz, blockers, placedSigns) {
+  // t515: Verifica linha de visão 100% desobstruída E fora de qualquer corredor transitável da corrida
+  _checkSignClear(ax, az, boardY, ix, iz, blockers, placedSigns, allSegs) {
     const gy = Math.max(0, groundY(ax, az));
     const sy = gy + boardY;
     const rx = -iz, rz = ix; // direita do piloto olhando ao longo de I
@@ -941,10 +1048,13 @@ export class Corridas508 {
     const bBot = sy - SIGN_H * 0.5;
     const bTop = sy + SIGN_H * 0.5;
 
+    // 0. Não invadir o corredor transitável de NENHUM segmento da corrida
+    if (allSegs && minDistToSegs(ax, az, allSegs) < 6.5) return 'on_track';
+
     // 1. Sobreposição com outras placas já colocadas nesta corrida
     for (let i = 0; i < placedSigns.length; i++) {
-      const s = placedSigns[i];
-      if (Math.hypot(ax - s.x, az - s.z) < SIGN_W + 0.6) return 'overlap_sign';
+      const sp = placedSigns[i];
+      if (Math.hypot(ax - sp.x, az - sp.z) < SIGN_W + 0.6) return 'overlap_sign';
     }
 
     // 2. Dentro ou colado em alguma caixa sólida (prédio, monumento, guarda-corpo)
@@ -976,7 +1086,7 @@ export class Corridas508 {
         const ox = Array.isArray(o) ? o[0] : o.x;
         const oz = Array.isArray(o) ? o[1] : o.z;
         const dx = ox - ax, dz = oz - az;
-        const fwd = dx * (-ix) + dz * (-iz); // > 0 = na frente da placa (entre o carro e a placa)
+        const fwd = dx * (-ix) + dz * (-iz);
         if (fwd < -1.0 || fwd > 24.0) continue;
         const lat = Math.abs(dx * rx + dz * rz);
         if (lat < halfW + latPad) return reason;
@@ -1000,16 +1110,24 @@ export class Corridas508 {
       if (lat < halfW + blk.len * 0.45 && (gy + blk.topY) >= bBot - 0.15) return 'blocker_vehicle';
     }
 
-    return null; // 100% desobstruída!
+    return null; // 100% desobstruída e fora do corredor da pista!
   }
 
-  // Resolve a geometria de curvas, bloqueadores e placas de uma corrida (puro; usado no setup e no auditSignage)
+  // t515: Resolve geometria de curvas, bloqueadores, cones e placas validando TODOS os segmentos da corrida
   _planCourse(race) {
     const pts = race.basePts || race.pts;
+    const allSegs = race.segs;
     const seenCorner = new Set();
     const seenBlock = new Set();
     const corners = [];
     const blockers = [];
+    const cones = [];
+
+    const pushCone = (cx, cz) => {
+      if (cones.length >= MAX_CONES) return;
+      if (minDistToSegs(cx, cz, allSegs) < 5.2) return; // nunca invade nenhum corredor transitável
+      cones.push({ x: cx, z: cz });
+    };
 
     for (let i = 1; i < pts.length - 1; i++) {
       const [x0, z0] = pts[i - 1];
@@ -1021,61 +1139,75 @@ export class Corridas508 {
       const ox = d2x / l2, oz = d2z / l2;
       const dot = Math.max(-1, Math.min(1, ix * ox + iz * oz));
       const ang = Math.acos(dot);
-      if (ang < 0.35) continue;
+      if (ang < TURN_MIN_ANG) continue; // apenas curvas reais (>= 25°)
 
       const cKey = Math.round(x1 / 6) + ',' + Math.round(z1 / 6) + ',' + Math.round(ix * 4) + ',' + Math.round(iz * 4);
       if (seenCorner.has(cKey)) continue;
       seenCorner.add(cKey);
 
-      // Produto vetorial 2D no sistema Three.js (frente = I, direita do piloto = R = (-iz, ix)):
-      // O · R = ox * (-iz) + oz * ix = ix * oz - iz * ox > 0 => curva à DIREITA.
       const cross = ix * oz - iz * ox;
       const isUTurn = (dot < -0.95 && Math.abs(cross) <= 0.08);
       const dir = isUTurn ? 'uturn' : (cross > 0 ? 'right' : 'left');
-
       corners.push({ i, x1, z1, ix, iz, ox, oz, cross, dot, ang, dir });
 
-      // Bloqueadores nas saídas erradas
+      // Cones na borda externa da curva (filtrados contra todos os segmentos)
+      if (isUTurn) {
+        const rx = -iz, rz = ix;
+        for (const sOff of [-3.2, -1.6, 0, 1.6, 3.2]) pushCone(x1 + ix * 7.5 + rx * sOff, z1 + iz * 7.5 + rz * sOff);
+      } else {
+        for (let k = -2; k <= 2; k++) {
+          const u = k * 0.25;
+          const cx = x1 + ix * (8.5 - Math.abs(u) * 3.5) - ox * (7.2 - u * 4.5);
+          const cz = z1 + iz * (8.5 - Math.abs(u) * 3.5) - oz * (7.2 - u * 4.5);
+          pushCone(cx, cz);
+        }
+      }
+
+      // Bloqueadores nas saídas erradas — APENAS se estiverem >= 8,5 m longe de TODOS os segmentos da corrida!
       const addBlk = (bx, bz, bh) => {
         if (blockers.length >= MAX_BLOCKERS) return;
         const bkKey = Math.round(bx / 5) + ',' + Math.round(bz / 5);
         if (seenBlock.has(bkKey) || !isRoad(bx, bz)) return;
+        if (minDistToSegs(bx, bz, allSegs) < 8.5) return; // saída usada por outro trecho da corrida!
         seenBlock.add(bkKey);
         const isTruck = (blockers.length % 2 === 0);
         blockers.push({ x: bx, z: bz, h: bh, isTruck, len: isTruck ? 7.8 : 4.6, w: isTruck ? 2.7 : 2.15, topY: isTruck ? 3.05 : 1.65 });
+        const nx = -Math.cos(bh), nz = Math.sin(bh);
+        const fx = Math.sin(bh), fz = Math.cos(bh);
+        for (const sOff of [-2.4, 0, 2.4]) pushCone(bx + fx * sOff + nx * 2.2, bz + fz * sOff + nz * 2.2);
       };
       addBlk(x1 + ix * 13.5, z1 + iz * 13.5, Math.atan2(iz, -ix));
       if (!isUTurn) addBlk(x1 - ox * 13.5, z1 - oz * 13.5, Math.atan2(oz, -ox));
     }
 
-    // Resolve posição 100% desobstruída para a placa de cada curva
+    // Resolve posição 100% desobstruída e fora do corredor transitável para a placa de cada curva
     const signs = [];
     for (let k = 0; k < corners.length; k++) {
       const c = corners[k];
       const rx = -c.iz, rz = c.ix;
       let chosen = null;
-      let lastReason = null;
       for (let ci = 0; ci < SIGN_CANDIDATES.length; ci++) {
         const [fwd, lat, boardY] = SIGN_CANDIDATES[ci];
         const ax = c.x1 + c.ix * fwd + rx * lat;
         const az = c.z1 + c.iz * fwd + rz * lat;
-        const reason = this._checkSignClear(ax, az, boardY, c.ix, c.iz, blockers, signs);
+        const reason = this._checkSignClear(ax, az, boardY, c.ix, c.iz, blockers, signs, allSegs);
         if (!reason) {
           chosen = { x: ax, z: az, boardY, rotY: Math.atan2(-c.ix, -c.iz), dir: c.dir, ix: c.ix, iz: c.iz, ox: c.ox, oz: c.oz, cross: c.cross, cornerX: c.x1, cornerZ: c.z1, obstructed: false, reason: null };
           break;
         }
-        lastReason = reason;
       }
       if (!chosen) {
-        // Fallback elevado acima de qualquer obstáculo local (y = 5.8 m)
-        const ax = c.x1 + c.ix * 9.0, az = c.z1 + c.iz * 9.0;
-        const reason = this._checkSignClear(ax, az, 5.8, c.ix, c.iz, blockers, signs);
-        chosen = { x: ax, z: az, boardY: 5.8, rotY: Math.atan2(-c.ix, -c.iz), dir: c.dir, ix: c.ix, iz: c.iz, ox: c.ox, oz: c.oz, cross: c.cross, cornerX: c.x1, cornerZ: c.z1, obstructed: !!reason, reason };
+        // Fallback lateral elevado fora da pista
+        const sideSign = c.dir === 'right' ? -1 : 1;
+        const ax = c.x1 + c.ix * 6.0 + rx * (sideSign * 8.5);
+        const az = c.z1 + c.iz * 6.0 + rz * (sideSign * 8.5);
+        const reason = this._checkSignClear(ax, az, 5.2, c.ix, c.iz, blockers, signs, allSegs);
+        chosen = { x: ax, z: az, boardY: 5.2, rotY: Math.atan2(-c.ix, -c.iz), dir: c.dir, ix: c.ix, iz: c.iz, ox: c.ox, oz: c.oz, cross: c.cross, cornerX: c.x1, cornerZ: c.z1, obstructed: !!reason, reason };
       }
       signs.push(chosen);
     }
 
-    return { corners, blockers, signs };
+    return { corners, blockers, cones, signs };
   }
 
   _setupCourseProps(race) {
@@ -1083,29 +1215,14 @@ export class Corridas508 {
     const plan = this._planCourse(race);
     let coneIdx = 0, arrIdx = 0, blkIdx = 0;
 
-    const placeCone = (x, z) => {
-      if (coneIdx >= MAX_CONES) return;
-      const gy = Math.max(0, groundY(x, z));
-      this._pos3.set(x, gy, z);
+    // 1. Cones validados fora do corredor da pista
+    for (let i = 0; i < plan.cones.length && coneIdx < MAX_CONES; i++) {
+      const cn = plan.cones[i];
+      const gy = Math.max(0, groundY(cn.x, cn.z));
+      this._pos3.set(cn.x, gy, cn.z);
       this._quat.identity();
       this._mat4.compose(this._pos3, this._quat, this._scl);
       this.coneInst.setMatrixAt(coneIdx++, this._mat4);
-    };
-
-    // 1. Cones guiando a borda externa de cada curva
-    for (let i = 0; i < plan.corners.length; i++) {
-      const c = plan.corners[i];
-      if (c.dir === 'uturn') {
-        const rx = -c.iz, rz = c.ix;
-        for (const s of [-3.2, -1.6, 0, 1.6, 3.2]) placeCone(c.x1 + c.ix * 7.5 + rx * s, c.z1 + c.iz * 7.5 + rz * s);
-      } else {
-        for (let k = -2; k <= 2; k++) {
-          const u = k * 0.25;
-          const cx = c.x1 + c.ix * (8.5 - Math.abs(u) * 3.5) - c.ox * (7.2 - u * 4.5);
-          const cz = c.z1 + c.iz * (8.5 - Math.abs(u) * 3.5) - c.oz * (7.2 - u * 4.5);
-          placeCone(cx, cz);
-        }
-      }
     }
 
     // 2. Carros e caminhões bloqueadores nas saídas erradas com colisão física
@@ -1120,29 +1237,26 @@ export class Corridas508 {
       const rx = (alongX ? b.len : b.w) * 0.5 + 0.35;
       const rz = (alongX ? b.w : b.len) * 0.5 + 0.35;
       this.blockerBoxes.push(addBox(bk.x - rx, bk.z - rz, bk.x + rx, bk.z + rz, 3.0));
-      const nx = -Math.cos(bk.h), nz = Math.sin(bk.h);
-      const fx = Math.sin(bk.h), fz = Math.cos(bk.h);
-      for (const s of [-2.4, 0, 2.4]) placeCone(bk.x + fx * s + nx * 2.2, bk.z + fz * s + nz * 2.2);
     }
 
     // 3. Placas Chevron elevadas 100% desobstruídas e voltadas de frente ao piloto
     this._placedSigns = [];
     for (let i = 0; i < plan.signs.length && arrIdx < MAX_ARROWS; i++) {
-      const s = plan.signs[i];
+      const sp = plan.signs[i];
       const a = this.arrowPool[arrIdx++];
-      const gy = Math.max(0, groundY(s.x, s.z));
-      const postH = Math.max(1.2, s.boardY - SIGN_H * 0.5 + 0.08);
+      const gy = Math.max(0, groundY(sp.x, sp.z));
+      const postH = Math.max(1.2, sp.boardY - SIGN_H * 0.5 + 0.08);
       a.postL.scale.y = postH; a.postL.position.y = postH * 0.5;
       a.postR.scale.y = postH; a.postR.position.y = postH * 0.5;
-      a.back.position.y = s.boardY;
-      a.board.position.y = s.boardY;
-      a.board.material = s.dir === 'right' ? this.arrMatR : (s.dir === 'uturn' ? this.arrMatU : this.arrMatL);
-      a.dir = s.dir;
-      a.boardY = s.boardY;
-      a.g.position.set(s.x, gy, s.z);
-      a.g.rotation.y = s.rotY;
+      a.back.position.y = sp.boardY;
+      a.board.position.y = sp.boardY;
+      a.board.material = sp.dir === 'right' ? this.arrMatR : (sp.dir === 'uturn' ? this.arrMatU : this.arrMatL);
+      a.dir = sp.dir;
+      a.boardY = sp.boardY;
+      a.g.position.set(sp.x, gy, sp.z);
+      a.g.rotation.y = sp.rotY;
       a.g.visible = true;
-      this._placedSigns.push(s);
+      this._placedSigns.push(sp);
     }
 
     this.coneInst.count = coneIdx;
@@ -1153,38 +1267,60 @@ export class Corridas508 {
     this.activeBlockers = blkIdx;
   }
 
-  // t514: Auditoria geométrica completa de TODAS as placas de TODAS as 50 corridas
+  // t515: Auditoria geométrica completa de TODAS as 50 corridas (placas + bloqueadores + cones contra todos os segmentos)
   auditSignage() {
-    let totalSigns = 0, correctDirection = 0, facingDriver = 0, unobstructed = 0, obstructed = 0, overlappingBoards = 0;
+    let totalSigns = 0, correctDirection = 0, wrongSignDir = 0, facingDriver = 0;
+    let unobstructed = 0, obstructed = 0, overlappingBoards = 0;
+    let totalBlockers = 0, blockersOnTrack = 0, totalCones = 0, conesOnTrack = 0, signsOnTrack = 0;
     const details = [];
     for (let rIdx = 0; rIdx < RACES.length; rIdx++) {
       const race = RACES[rIdx];
       const plan = this._planCourse(race);
+      const segs = race.segs;
+
+      for (let i = 0; i < plan.blockers.length; i++) {
+        const bk = plan.blockers[i];
+        totalBlockers++;
+        const d = minDistToSegs(bk.x, bk.z, segs);
+        if (d < 8.5) {
+          blockersOnTrack++;
+          details.push({ race: race.id, kind: 'blockerOnTrack', x: Math.round(bk.x), z: Math.round(bk.z), d: Math.round(d * 10) / 10 });
+        }
+      }
+
+      for (let i = 0; i < plan.cones.length; i++) {
+        const cn = plan.cones[i];
+        totalCones++;
+        const d = minDistToSegs(cn.x, cn.z, segs);
+        if (d < 5.2) {
+          conesOnTrack++;
+          details.push({ race: race.id, kind: 'coneOnTrack', x: Math.round(cn.x), z: Math.round(cn.z), d: Math.round(d * 10) / 10 });
+        }
+      }
+
       for (let i = 0; i < plan.signs.length; i++) {
-        const s = plan.signs[i];
+        const sp = plan.signs[i];
         totalSigns++;
-        // Confere direção matemática: R = (-iz, ix); O · R = cross
-        const expectedDir = (Math.abs(s.cross) <= 0.08 && (s.ix * s.ox + s.iz * s.oz) < -0.95)
+        const expectedDir = (Math.abs(sp.cross) <= 0.08 && (sp.ix * sp.ox + sp.iz * sp.oz) < -0.95)
           ? 'uturn'
-          : (s.cross > 0 ? 'right' : 'left');
-        const dirOk = (s.dir === expectedDir);
-        if (dirOk) correctDirection++;
-        // Confere orientação de frente para o piloto: normal local +Z -> (sin(rotY), cos(rotY)) deve ser -I
-        const fnx = Math.sin(s.rotY), fnz = Math.cos(s.rotY);
-        const faceDot = fnx * (-s.ix) + fnz * (-s.iz);
+          : (sp.cross > 0 ? 'right' : 'left');
+        const dirOk = (sp.dir === expectedDir);
+        if (dirOk) correctDirection++; else wrongSignDir++;
+        const fnx = Math.sin(sp.rotY), fnz = Math.cos(sp.rotY);
+        const faceDot = fnx * (-sp.ix) + fnz * (-sp.iz);
         const faceOk = faceDot >= 0.99;
         if (faceOk) facingDriver++;
-        // Confere sobreposição entre placas
+        const dTrack = minDistToSegs(sp.x, sp.z, segs);
+        const onTrack = dTrack < 6.5;
+        if (onTrack) signsOnTrack++;
         let ov = false;
         for (let j = i + 1; j < plan.signs.length; j++) {
-          if (Math.hypot(s.x - plan.signs[j].x, s.z - plan.signs[j].z) < SIGN_W + 0.5) ov = true;
+          if (Math.hypot(sp.x - plan.signs[j].x, sp.z - plan.signs[j].z) < SIGN_W + 0.5) ov = true;
         }
         if (ov) overlappingBoards++;
-        // Confere obstrução
-        if (!s.obstructed) unobstructed++;
-        else obstructed++;
-        if (!dirOk || !faceOk || s.obstructed || ov) {
-          details.push({ race: race.id, x: Math.round(s.x), z: Math.round(s.z), dirOk, faceOk, obstructed: s.obstructed, reason: s.reason, ov });
+        if (!sp.obstructed) unobstructed++; else obstructed++;
+        if (!dirOk || !faceOk || sp.obstructed || ov || onTrack) {
+          details.push({ race: race.id, kind: 'sign', x: Math.round(sp.x), z: Math.round(sp.z), dirOk, faceOk, obstructed: sp.obstructed, reason: sp.reason, ov, onTrack });
         }
       }
     }
@@ -1192,12 +1328,143 @@ export class Corridas508 {
       racesChecked: RACES.length,
       totalSigns,
       correctDirection,
+      wrongSignDir,
       facingDriver,
       unobstructed,
       obstructed,
       overlappingBoards,
+      totalBlockers,
+      blockersOnTrack,
+      totalCones,
+      conesOnTrack,
+      signsOnTrack,
       details,
     };
+  }
+
+  // t515: Aviso de voz da Solara + legenda discreta na aproximação das curvas (1x por curva, sem spam)
+  _speakSolaraTurn(dir, cpIdx, dist) {
+    const text = dir === 'right'
+      ? 'Próxima rua à direita'
+      : (dir === 'uturn' ? 'Retorno à frente, prepare-se' : 'Próxima rua à esquerda');
+    this.lastVoiceCue = { text, dir, cpIdx, dist: Math.round(dist), spokenAt: Date.now() };
+
+    // Legenda discreta da Solara
+    if (this.solaraCue) {
+      this.solaraCue.textContent = '☀️ Solara: ' + text;
+      this.solaraCue.hidden = false;
+      this.solaraCue.style.display = 'flex';
+      clearTimeout(this._cueTimer);
+      this._cueTimer = setTimeout(() => {
+        if (this.solaraCue) {
+          this.solaraCue.hidden = true;
+          this.solaraCue.style.display = 'none';
+        }
+      }, 3200);
+    }
+
+    // Fala real via voice.js (se existir gravada) com fallback suave pt-BR feminino via speechSynthesis
+    const G = this.G;
+    const muted = !!(G.audio && G.audio.muted);
+    if (muted) return;
+    const tryFallbackTTS = () => {
+      try {
+        if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+        const ss = window.speechSynthesis;
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'pt-BR';
+        u.rate = 1.06;
+        u.pitch = 1.08;
+        u.volume = 0.9;
+        const vs = ss.getVoices ? ss.getVoices() : [];
+        const pt = vs.find(v => /pt[-_]?br/i.test(v.lang) && /maria|luciana|francisca|female|google|vitoria|camila/i.test(v.name))
+          || vs.find(v => /pt[-_]?br/i.test(v.lang))
+          || vs.find(v => /^pt/i.test(v.lang));
+        if (pt) u.voice = pt;
+        ss.cancel();
+        ss.speak(u);
+      } catch (e) { }
+    };
+    if (G.voice && typeof G.voice.say === 'function') {
+      Promise.resolve(G.voice.say(text, { name: 'Solara', model: 'ela' }, { vol: 0.95 }))
+        .then(ok => { if (!ok) tryFallbackTTS(); })
+        .catch(() => tryFallbackTTS());
+    } else {
+      tryFallbackTTS();
+    }
+  }
+
+  // t515: Atualiza flecha amarela holográfica flutuante (~20 m antes da curva) e voz da Solara
+  _updateTurnHoloAndVoice(t) {
+    const A = this.active;
+    const p = this.G.player;
+    if (!A || !p || !this.holoGroup) {
+      if (this.holoGroup) this.holoGroup.visible = false;
+      this._holoState.visible = false;
+      return;
+    }
+    const pts = A.race.pts;
+    const i = A.cpIdx;
+    if (i <= 0 || i >= pts.length - 1) {
+      this.holoGroup.visible = false;
+      this._holoState.visible = false;
+      return;
+    }
+    const [x0, z0] = pts[i - 1];
+    const [x1, z1] = pts[i];
+    const [x2, z2] = pts[i + 1];
+    const d1x = x1 - x0, d1z = z1 - z0, l1 = Math.hypot(d1x, d1z) || 1;
+    const d2x = x2 - x1, d2z = z2 - z1, l2 = Math.hypot(d2x, d2z) || 1;
+    const ix = d1x / l1, iz = d1z / l1;
+    const ox = d2x / l2, oz = d2z / l2;
+    const dot = Math.max(-1, Math.min(1, ix * ox + iz * oz));
+    const ang = Math.acos(dot);
+    if (ang < TURN_MIN_ANG) {
+      this.holoGroup.visible = false;
+      this._holoState.visible = false;
+      return;
+    }
+    const cross = ix * oz - iz * ox;
+    const isUTurn = (dot < -0.95 && Math.abs(cross) <= 0.08);
+    const dir = isUTurn ? 'uturn' : (cross > 0 ? 'right' : 'left');
+    const dist = Math.hypot(x1 - p.x, z1 - p.z);
+
+    // Flecha amarela holográfica flutuando no alto (~20 m antes da esquina; visível de 58 m até 5 m)
+    if (dist <= 58 && dist >= 5) {
+      const back = Math.min(20, Math.max(4, dist - 7));
+      const hx = x1 - ix * back;
+      const hz = z1 - iz * back;
+      const gy = Math.max(0, groundY(hx, hz));
+      const hy = gy + 4.35 + 0.16 * Math.sin(t * 4.5);
+      this.holoGroup.position.set(hx, hy, hz);
+      this.holoGroup.rotation.y = Math.atan2(-ix, -iz);
+      const mat = dir === 'right' ? this.holoMatR : (dir === 'uturn' ? this.holoMatU : this.holoMatL);
+      this.holoBoard.material = mat;
+      mat.opacity = 0.80 + 0.12 * Math.sin(t * 6.0);
+      this.holoGlowMat.opacity = 0.28 + 0.16 * Math.sin(t * 6.0);
+      this.holoGroup.visible = true;
+      this._holoState = { visible: true, dir, dist: Math.round(dist), x: Math.round(hx), y: Math.round(hy * 10) / 10, z: Math.round(hz) };
+    } else {
+      this.holoGroup.visible = false;
+      this._holoState.visible = false;
+    }
+
+    // Voz da Solara 1x por curva na aproximação (~48 m até 6 m antes de virar)
+    if (dist <= 48 && dist >= 6 && !A.spokenCp.has(i)) {
+      A.spokenCp.add(i);
+      this._speakSolaraTurn(dir, i, dist);
+    }
+  }
+
+  _syncRaceRoute() {
+    const A = this.active;
+    if (!A) { this.G.raceRoute = null; return; }
+    const pts = A.race.pts;
+    const arr = pts.slice();
+    const ci = Math.min(pts.length - 1, Math.max(1, A.cpIdx));
+    arr._seg = [pts[ci - 1], pts[ci]];
+    arr._next = pts[ci];
+    this.G.raceRoute = arr;
   }
 
   _ensureCar(x, z, h) {
@@ -1269,7 +1536,9 @@ export class Corridas508 {
       race, diff, cpIdx: 1, t: 0, playerS: 0, pos: 4,
       finished: false, lastCoins: 0,
       bestBefore: this.records[race.id] || null,
+      spokenCp: new Set(),
     };
+    this._syncRaceRoute();
     this._lastRaceId = race.id;
     this._setupCourseProps(race);
     this._syncCheckpointVisuals();
@@ -1328,6 +1597,11 @@ export class Corridas508 {
     this.active = null;
     this.cpGroup.visible = false;
     this.nextCpGroup.visible = false;
+    if (this.holoGroup) this.holoGroup.visible = false;
+    this._holoState.visible = false;
+    this.G.raceRoute = null;
+    clearTimeout(this._cueTimer);
+    if (this.solaraCue) { this.solaraCue.hidden = true; this.solaraCue.style.display = 'none'; }
     this._clearCourseProps();
     for (let i = 0; i < this.rivals.length; i++) this.rivals[i].group.visible = false;
     this.bar.hidden = true;
@@ -1529,6 +1803,7 @@ export class Corridas508 {
     A.playerS = seg.s0 + u * seg.len;
 
     this._updateRivals(dt, t);
+    this._updateTurnHoloAndVoice(t);
 
     let ahead = 0;
     for (let i = 0; i < this.rivals.length; i++) {
@@ -1545,6 +1820,7 @@ export class Corridas508 {
         return;
       }
       this._syncCheckpointVisuals();
+      this._syncRaceRoute();
       try { G.ui && G.ui.toast('⚡ Portal ' + (A.cpIdx - 1) + '/' + (A.race.pts.length - 1) + '!', 1000); } catch (e) { }
     }
 
@@ -1554,6 +1830,22 @@ export class Corridas508 {
       const curTarget = A.race.pts[A.cpIdx];
       this._updateHud(curTarget[0] - p.x, curTarget[1] - p.z);
     }
+  }
+
+  getState() {
+    return {
+      active: this.active ? {
+        id: this.active.race.id, name: this.active.race.name,
+        cpIdx: this.active.cpIdx, totalCp: this.active.race.pts.length - 1,
+        pos: this.active.pos, distTier: this.active.race.distTier,
+        difficulty: this.active.diff ? this.active.diff.id : this.difficulty,
+      } : null,
+      difficulty: this.difficulty,
+      nearPortal: this.nearPortal ? this.nearPortal.id : null,
+      selectedRace: this._selectedRace ? this._selectedRace.id : null,
+      holo: Object.assign({}, this._holoState),
+      lastVoiceCue: this.lastVoiceCue ? Object.assign({}, this.lastVoiceCue) : null,
+    };
   }
 
   info() {
