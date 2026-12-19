@@ -44,7 +44,7 @@ export class Rampas {
   constructor(G) {
     this.G = G; this.built = false; this.cars = []; this.ramps = R.ramps.map((r, i) => ({ ...r, i, up: true, downT: 0, prevS: {}, breaks: 0 })); this.breaks = 0; this.jumps = 0; this.shotsDone = 0;
     // carros tunados: estacionados desde o começo (só 6; o Vehicle já tem LOD e é barato parado)
-    for (const c of R.cars) { const v = new Vehicle(c.type, G.scene, G.Q, undefined, c.tune); v.place(R.carX, c.z, R.carH); v.parked = true; v.sandTires = true; v.beachTuned = true; v.nitro = 1; G.vehicles.push(v); this.cars.push(v); }
+    for (const c of R.cars) { const v = new Vehicle(c.type, G.scene, G.Q, undefined, c.tune); v.place(R.carX, c.z, R.carH); v.parked = true; v.sandTires = true; v.beachTuned = true; v.eventCar = true; v.nitro = 1; G.vehicles.push(v); this.cars.push(v); }
     HOOKS.map.push((g, X, Z) => { g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillText(R.mapIcon, X(361), Z(350) + 5); g.fillText('🏎️', X(R.carX), Z(251) + 5); });
   }
   build() {

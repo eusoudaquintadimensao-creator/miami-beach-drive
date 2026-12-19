@@ -63,7 +63,7 @@ export class Encontros {
   }
   // ---------------------------------------------------------------- montagem
   build(m) {
-    if (m.built) return; m.built = true; const G = this.G, lo = (G.Q || {}).level === 'low'; const g = m.g = new THREE.Group(); G.scene.add(g); m.cars = []; m.boxes = []; m.own = [];
+    if (m.built) return; m.built = true; const G = this.G, lo = (G.Q || {}).level === 'low'; const g = m.g = new THREE.Group(); G.scene.add(g); m.cars = []; m.boxes = []; m.own = []; m.taken = new Set();
     m.slots.forEach((s, k) => {
       let type, color, tune = null; const r = R(k + m.cx);
       if (m.kind === 'classic') { type = r < 0.55 ? 'classic' : r < 0.85 ? 'sedan' : 'pickup'; color = CLASSIC_COLS[(k * 5 + 3) % CLASSIC_COLS.length]; }
@@ -77,8 +77,9 @@ export class Encontros {
   }
   // os 20 carros viram poucas malhas (uma por material): de ~400 chamadas de desenho para ~15 (celular agradece)
   bake(m, lo) {
+    if (m.baked) { for (const bm of m.baked) { if (m.g) m.g.remove(bm); if (bm.geometry) bm.geometry.dispose(); } m.baked = []; }
     const groups = new Map(); m.drawBefore = 0;
-    for (const v of m.cars) { v.root.updateMatrixWorld(true); v.root.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; for (let q = o; q; q = q.parent) if (!q.visible) return; const mat = o.material; if (!mat || Array.isArray(mat)) return; m.drawBefore++; let a = groups.get(mat); if (!a) groups.set(mat, a = []); a.push(o); }); }
+    m.cars.forEach((v, idx) => { if (m.taken && m.taken.has(idx)) return; v.root.updateMatrixWorld(true); v.root.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; for (let q = o; q; q = q.parent) if (!q.visible) return; const mat = o.material; if (!mat || Array.isArray(mat)) return; m.drawBefore++; let a = groups.get(mat); if (!a) groups.set(mat, a = []); a.push(o); }); });
     m.baked = [];
     for (const [mat, list] of groups) {
       const wantC = !!mat.vertexColors, wantUV = !!(mat.map || mat.alphaMap); let n = 0; const geos = list.map(o => { let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (!g.attributes.normal) g.computeVertexNormals(); n += g.attributes.position.count; return g; });
@@ -87,7 +88,7 @@ export class Encontros {
       const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (col) bg.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (uv) bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       const mesh = new THREE.Mesh(bg, mat); mesh.castShadow = !lo && this.G.Q.level === 'high'; mesh.receiveShadow = !lo; mesh.renderOrder = list[0].renderOrder || 0; m.g.add(mesh); m.baked.push(mesh); m.own.push(bg);
     }
-    for (const v of m.cars) this.G.scene.remove(v.root);
+    m.cars.forEach((v, idx) => { if (!m.taken || !m.taken.has(idx)) this.G.scene.remove(v.root); });
   }
   // detalhes de época nos clássicos: teto saia-e-blusa (duas cores), friso cromado, rabo de peixe nos sedãs, para-choque cromado
   retro(v, k, lo) {
@@ -161,7 +162,7 @@ export class Encontros {
     for (const k of Object.keys(P)) { P[k].instanceMatrix.needsUpdate = true; if (P[k].instanceColor) P[k].instanceColor.needsUpdate = true; }
   }
   drop(m) {
-    if (!m.built) return; m.built = false; const G = this.G; for (const v of m.cars) v.dispose(G.scene); for (const b of m.boxes) removeBox(b); for (const o of m.own) if (o.dispose) o.dispose(); G.scene.remove(m.g); m.g = null; m.cars = m.npcs = m.parts = null; m.boxes = []; m.own = [];
+    if (!m.built) return; m.built = false; const G = this.G; m.cars.forEach((v, idx) => { if (!m.taken || !m.taken.has(idx)) v.dispose(G.scene); }); for (const b of m.boxes) if (b) removeBox(b); for (const o of m.own) if (o.dispose) o.dispose(); G.scene.remove(m.g); m.g = null; m.cars = m.npcs = m.parts = null; m.boxes = []; m.own = [];
     for (const b of this.bub) b.hidden = true;
   }
   // ---------------------------------------------------------------- comportamento
@@ -225,6 +226,63 @@ export class Encontros {
       if (dp < 40) any = m;
     }
     if (any) this.talk(any, dt, camera); else if (this.bub.some(b => !b.hidden)) for (const b of this.bub) b.hidden = true;
+    // t510: carros de evento dirigíveis — detecta carro do encontro próximo a pé
+    this.nearCar = null;
+    if (!pl.vehicle && !G.onBus && !G.onMetro) {
+      let best = null, bd2 = 5.5 * 5.5;
+      for (const m of this.meets) {
+        if (!m.built || !m.cars) continue;
+        if (Math.hypot(pl.x - m.cx, pl.z - m.cz) > 55) continue;
+        for (let k = 0; k < m.cars.length; k++) {
+          if (m.taken && m.taken.has(k)) continue;
+          const v = m.cars[k];
+          const dx = pl.x - v.x, dz = pl.z - v.z, d2 = dx * dx + dz * dz;
+          if (d2 < bd2) { bd2 = d2; best = { m, k, v }; }
+        }
+      }
+      this.nearCar = best;
+    }
+    if (!this.bDrive) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.id = 'encDriveBtn'; btn.hidden = true;
+      Object.assign(btn.style, {
+        position: 'absolute', zIndex: 41, left: '50%', transform: 'translateX(-50%)',
+        bottom: 'calc(env(safe-area-inset-bottom,0px) + 124px)',
+        border: '2px solid #ffd166', borderRadius: '999px', padding: '9px 18px',
+        font: '800 14px system-ui,sans-serif', color: '#fff',
+        background: 'rgba(12,24,42,.92)', boxShadow: '0 4px 16px rgba(0,0,0,.45)',
+        cursor: 'pointer', pointerEvents: 'auto', whiteSpace: 'nowrap',
+      });
+      btn.addEventListener('pointerdown', e => e.stopPropagation());
+      btn.addEventListener('click', () => this.act());
+      (document.getElementById('hud') || document.body).appendChild(btn);
+      this.bDrive = btn;
+    }
+    if (this.nearCar) {
+      const lbl = '🚗 Entrar no carro de evento · ' + this.nearCar.v.spec.name + ' [E]';
+      if (this.bDrive.textContent !== lbl) this.bDrive.textContent = lbl;
+      this.bDrive.hidden = false;
+    } else {
+      this.bDrive.hidden = true;
+    }
+  }
+  enterEventCar(m, k) {
+    if (!m || !m.cars || !m.cars[k] || (m.taken && m.taken.has(k))) return false;
+    const G = this.G, v = m.cars[k];
+    m.taken.add(k);
+    if (m.boxes && m.boxes[k]) { removeBox(m.boxes[k]); m.boxes[k] = null; }
+    this.bake(m, (G.Q || {}).level === 'low');
+    G.scene.add(v.root);
+    v.eventCar = true; v.parked = true; v.sync(0);
+    if (G.vehicles && G.vehicles.indexOf(v) < 0) G.vehicles.push(v);
+    this.nearCar = null;
+    if (this.bDrive) this.bDrive.hidden = true;
+    if (G.enterVehicle) G.enterVehicle(v); else if (G.enterCar) G.enterCar(v);
+    return true;
+  }
+  act() {
+    if (this.nearCar) return this.enterEventCar(this.nearCar.m, this.nearCar.k);
+    return false;
   }
   info() { return this.meets.map(m => ({ id: m.id, built: m.built, cars: m.cars ? m.cars.length : 0, npcs: m.npcs ? m.npcs.length : 0, draws: m.baked ? m.baked.length : 0, drawsBefore: m.drawBefore || 0 })); }
 }
