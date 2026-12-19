@@ -167,6 +167,9 @@ export class Panoramico {
     for (const [ox, oz] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) { if (isRoad(x + ox, z + oz) || onPier(x + ox, z + oz) || onBridge(x + ox, z + oz)) return false; }
     if (Math.abs(z - 215) < 8 && x > -290 && x < 50) return false; // Linha Branca
     if (inTrackZone(x, z, 6)) return false;
+    // t516: nenhuma coluna da ponte do trem dentro da faixa/zebras/muros do Circuito Solara Bay ou Autódromo
+    try { if (G.serp && G.serp.locate) { const ls = G.serp.locate(x, z); if (ls && Math.abs(ls.lat) < 15.5) return false; } } catch (e) { }
+    try { if (G.track && G.track.locate) { const lt = G.track.locate(x, z); if (lt && Math.abs(lt.lat) < 15.5) return false; } } catch (e) { }
     try { if (G.ponte) for (const [ox, oz] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) if (G.ponte.groundAt(x + ox, z + oz) != null) return false; } catch (e) { }
     for (const b of this.nearBoxes) if (x > b.x0 - 1.6 && x < b.x1 + 1.6 && z > b.z0 - 1.6 && z < b.z1 + 1.6) return false;
     if (this.laneDist(x, z) < 16) return false;
