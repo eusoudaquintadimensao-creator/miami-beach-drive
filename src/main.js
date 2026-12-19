@@ -373,7 +373,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyK' && G.started && !G.paused) G.serp.go();
   if (e.code === 'KeyO' && G.started && !G.paused) G.ponte.go();
   if (e.code === 'KeyZ' && G.started && !G.paused && G.player.vehicle && !G.player.vehicle.spec.air && !G.player.vehicle.spec.boat) G.setNeutral();
-  if (e.code === 'KeyR') G.radioSet(G.audio.station + 1);
+  if (e.code === 'KeyR') { if (G.started && !G.paused && G.player && G.player.vehicle && !G.player.vehicle.spec.air && !e.shiftKey && !e.ctrlKey && !e.altKey) { if (G.repositionCar) G.repositionCar(); else G.unstuck(); } else G.radioSet(G.audio.station + 1); }
   if (e.code === 'KeyM') { $('bigmap').hidden ? G.ui.openMap() : G.ui.closeMap(); }
   if (e.code === 'KeyP') { G.phoneOpen ? G.ui.closePhone() : G.ui.openPhone(); }
   if (e.code === 'KeyC') cycleCam();
@@ -453,11 +453,12 @@ function respawnOnRoad(v) {
 }
 function stuckCheck(dt) {
   const v = G.player.vehicle; if (!v || v.spec.boat || v.spec.air || v.type === 'heli' || v.type === 'plane') { stopT = 0; brTapSeen = DriveUI.brakeTaps || 0; return; }
+  if (DriveUI._brDown || DriveUI.reverse || DriveUI.brakeReverse) { brTapSeen = DriveUI.brakeTaps || 0; return; }
   if (v.hitT > 0) lastHitT = G.t;
   stopT = Math.abs(v.speed || 0) < 0.8 ? stopT + dt : 0;
   const n = DriveUI.brakeTaps || 0; if (n === brTapSeen) return; brTapSeen = n;
   const dbl = G.t - brTapPrevT < 0.8; brTapPrevT = G.t;
-  if (stopT > 1 && (G.t - lastHitT < 8 || !onRoadNow(v.x, v.z) || dbl || (G.street && G.street.race))) respawnOnRoad(v);
+  if (dbl && stopT > 1.5 && (G.t - lastHitT < 8 || !onRoadNow(v.x, v.z) || (G.street && G.street.race))) { if (G.repositionCar) G.repositionCar(); else respawnOnRoad(v); }
 }
 G.respawnOnRoad = () => G.player.vehicle && respawnOnRoad(G.player.vehicle);
 // t439: 🔄 Desvirar/Destravar (menu do olho 2 e tecla T) — carro preso/capotado volta de pé num lugar válido; em corrida volta no último portão;
@@ -475,6 +476,7 @@ G.unstuck = () => {
   G.unstuckN = (G.unstuckN || 0) + 1;
   const fix = (P, h, msg) => respawnFade(() => { if (v) { v.place(P[0], P[1], h); v.vx = v.vz = v.vf = 0; v.roll = v.pitch = 0; v.drifting = false; v.yawV = 0; v.hitT = 0; v.recover = 1; p.x = v.x; p.z = v.z; p.h = v.h; } else G.placeOnFoot(P[0], P[1], h); G.camYaw = h; G.snapCam && G.snapCam(); stopT = 0; G.ui.toast(msg, 1500); });
   if (v) {
+    if (G.repositionCar && !v.spec.air) return G.repositionCar();
     if (G.race && G.race.active) { G.race.resetCar(); return true; }
     if (G.serp && G.serp.on) { G.serp.stuckT = 9; return true; }
     if (G.ponte && G.ponte.on) { G.ponte.stuckT = 9; return true; }
@@ -734,10 +736,10 @@ function updatePlayer(dt) {
     let steer = mx, thr = my;
     if (fromStick && !mobileDrive) { steer = Math.sign(mx) * Math.min(1, Math.abs(mx) * 1.25) ** 1.4; thr = Math.abs(my) < 0.18 ? 0 : my; }
     let nTap = false; let hb = keys.has('Space') || input.hb; let nitro = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyN') || input.nitro;
-    let hardBrake = false, limit = 1, kick = !!input.kick; input.kick = false;
+    let hardBrake = false, reverse = false, limit = 1, kick = !!input.kick; input.kick = false;
     if (mobileDrive) {
       const d = DriveUI.input();
-      steer = d.x; thr = d.y; hb = hb || d.hb; nitro = nitro || d.nitro; if ((d.nitroTaps || 0) !== (G._nTaps || 0)) { nTap = (G._nTaps || 0) < (d.nitroTaps || 0); G._nTaps = d.nitroTaps || 0; } hardBrake = d.hardBrake; limit = d.limit; kick = kick || d.kick;
+      steer = d.x; thr = d.y; hb = hb || d.hb; nitro = nitro || d.nitro; if ((d.nitroTaps || 0) !== (G._nTaps || 0)) { nTap = (G._nTaps || 0) < (d.nitroTaps || 0); G._nTaps = d.nitroTaps || 0; } hardBrake = d.hardBrake; reverse = !!d.reverse; limit = d.limit; kick = kick || d.kick;
     }
     if (G.race.frozen && v.race) { // largada: carro parado, motor acelerando
       v.vx = v.vz = v.vf = 0; v.steer += (steer - v.steer) * Math.min(1, dt * 7); v.rpm = lerp(v.rpm || 0, Math.max(0.12, thr) * 0.85, Math.min(1, dt * 6)); v.boosting = false; v.sync(dt);
@@ -773,7 +775,7 @@ function updatePlayer(dt) {
       } else v._inSea = false;
     }
     if (G.breaks) G.breaks.check(v, dt); // t418/t419: postes, sinaleiras, guarda-sóis e passarelas de madeira quebram
-    while (v._acc >= F && n < 3) { impact = Math.max(impact, v.drive(F, { x: steer, y: thr, hb, nitro, nitroTap: nTap && n === 0, hardBrake, limit, kick: kick && n === 0, neutral: !!input.neutral }, others, G.t)); v._acc -= F; n++; }
+    while (v._acc >= F && n < 3) { impact = Math.max(impact, v.drive(F, { x: steer, y: thr, hb, nitro, nitroTap: nTap && n === 0, hardBrake, reverse, limit, kick: kick && n === 0, neutral: !!input.neutral }, others, G.t)); v._acc -= F; n++; }
     if (n >= 3) v._acc = 0;
     if (v.boosting && !G._wasBoost) { G.audio.nitro(); } G._wasBoost = v.boosting; { const nl = v.boosting && v.n2 ? (v.nL || 2) : 0; if (nl > (G._wasN2 || 0)) { G.audio.nitro(); G.ui.big && G.ui.big('NITRO ' + nl + '!'); G.shake && G.shake(0.1 + nl * 0.03); } G._wasN2 = nl; } /* t483: níveis 2-4 */
     if (impact > 2.5) { G.audio.thud(impact); G.shake(Math.min(0.7, impact * 0.05)); }
@@ -1141,7 +1143,7 @@ function solNext() {
   const need = (opt.ms || 2400) / 1000; let vis = 0, tl = performance.now(); const tick = (now) => { if (gone) return; const d = Math.min(0.1, Math.max(0, (now - tl) / 1000)); tl = now; if (!down) vis += hold ? d * 0.25 : d; /* t439: mouse parado em cima não prende o recado (nem a fila) para sempre */ lg.vis = +vis.toFixed(2); if (vis >= need) close(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 }
 // t467: enquanto o recado está na tela, os controles do alto que ele cobriria descem (como notificação de celular empurrando a tela)
-const NOTE_SKIP = new Set(['rm512', ...MSG_IDS.filter(i => i !== 'note'), 'say', 'toast', 'big', 'area', 'eyeMenu', 'stickZone', 'touch', 'phone', 'pauseMenu', 'mapFull', 'fade', 'prompt', 'radioSub', 'mis', 'misTime']); // mensagens (MSG_IDS) já são posicionadas pelo msgguard
+const NOTE_SKIP = new Set(['rm512', 're513', ...MSG_IDS.filter(i => i !== 'note'), 'say', 'toast', 'big', 'area', 'eyeMenu', 'stickZone', 'touch', 'phone', 'pauseMenu', 'mapFull', 'fade', 'prompt', 'radioSub', 'mis', 'misTime']); // mensagens (MSG_IDS) já são posicionadas pelo msgguard
 const curDy = (e) => { const t = getComputedStyle(e).translate; if (!t || t === 'none') return 0; const p = t.split(' '); return parseFloat(p[1] || 0) || 0; };
 function notePush(el) {
   const hud = document.getElementById('hud'), ey = document.getElementById('eyes'); const els = [...(hud ? hud.children : []), ...(ey ? ey.children : [])].filter(e => e.id && e.id !== 'eyes' && !NOTE_SKIP.has(e.id) && !(e.id === 'note' && G.player && G.player.vehicle) /* dirigindo, o msgguard cuida do #note */ && !e.classList.contains('solNote'));

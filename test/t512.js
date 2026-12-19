@@ -86,7 +86,7 @@ const geom = (page) => page.evaluate(() => {
 
     await page.click('#rm512Btn'); await sleep(400);
     g = await geom(page);
-    ok(g.menuOpen && g.menuText.length === 2 && /Reiniciar corrida/.test(g.menuText[0]) && /Desistir da corrida/.test(g.menuText[1]),
+    ok(g.menuOpen && g.menuText.length >= 2 && g.menuText.some(t => /Reiniciar corrida/.test(t)) && g.menuText.some(t => /Desistir da corrida/.test(t)),
       VP + 'clicar no botão abre o menu com Reiniciar e Desistir ' + JSON.stringify({ menuText: g.menuText, pos: g.menuPos }));
     ok(g.btnHits.length === 0 && g.menuHits.length === 0, VP + 'menu aberto sem cobrir a HUD ' + JSON.stringify({ btnHits: g.btnHits, menuHits: g.menuHits }));
     if (SHOTS && TAG === 'solara' && W === 1280) await page.screenshot({ path: SHOTS + '/124-corrida-menu-reiniciar-desistir.png' });
