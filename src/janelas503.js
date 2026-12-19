@@ -81,9 +81,9 @@ export class Janelas503 {
     }
   }
   update(dt, t, camera) {
-    const G = this.G; if (!G.started) return; if (!this.built) { const now = performance.now(); if (!this.t0) this.t0 = now; if (now - this.t0 > 1500) this.build(); return; } // espera em tempo real (com o aparelho lento o dt é pequeno) if (!this.mat) return;
+    const G = this.G; if (!G.started) return; if (!this.built) { const now = performance.now(); if (!this.t0) this.t0 = now; if (now - this.t0 > 1500 && (!G._tryBuild || G._tryBuild())) this.build(); return; } // espera em tempo real (com o aparelho lento o dt é pequeno) if (!this.mat) return;
     const u = this.mat.uniforms; u.uT.value = t; u.uNight.value = (G.env && G.env.night) || 0;
-    if (G.scene && G.scene.fog) { u.fogColor.value.copy(G.scene.fog.color); if (G.scene.fog.density != null) u.fogDensity.value = G.scene.fog.density; if (G.scene.fog.near != null) { u.fogNear.value = G.scene.fog.near; u.fogFar.value = G.scene.fog.far; } u.uSky.value.copy(G.scene.fog.color).lerp(new THREE.Color(0x9cc8f0), 0.5); }
+    if (G.scene && G.scene.fog) { u.fogColor.value.copy(G.scene.fog.color); if (G.scene.fog.density != null) u.fogDensity.value = G.scene.fog.density; if (G.scene.fog.near != null) { u.fogNear.value = G.scene.fog.near; u.fogFar.value = G.scene.fog.far; } u.uSky.value.copy(G.scene.fog.color).lerp(this._skyC || (this._skyC = new THREE.Color(0x9cc8f0)), 0.5); }
     const cx = camera.position.x, cz = camera.position.z; let vis = 0;
     for (const c of this.chunks) { const on = Math.hypot(c.x - cx, c.z - cz) < this.lodD + 100; c.m.visible = on; if (on) vis++; }
     this.vis = vis;

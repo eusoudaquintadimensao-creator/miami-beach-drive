@@ -4,16 +4,18 @@
 const MODS = [['rampas', './rampas.js', 'Rampas'], ['jetpier', './jetpier.js', 'JetPier'], ['metro', './metro.js', 'Metro'], ['avioes', './avioes.js', 'Avioes'], ['encontros', './encontros.js', 'Encontros'], ['panoramico', './panoramico.js', 'Panoramico'], ['vida', './vida489.js', 'Vida489'], ['calcada', './calcada489.js', 'Calcada489'], ['bordo', './bordo490.js', 'Bordo490'], ['jettune', './jettune490.js', 'JetTune490'], ['gfx', './gfx490.js', 'Gfx490'], ['hud', './hud492.js', 'Hud492'], ['arcade', './arcade495.js', 'Arcade495'], ['ride', './ride495.js', 'Ride495'], ['lojas', './lojas496.js', 'Lojas496'], ['cidade', './cidade499.js', 'Cidade499'], ['janelas', './janelas503.js', 'Janelas503'], ['orla', './orla504.js', 'Orla504'], ['esportes', './esportes505.js', 'Esportes505']]; /* t489: moedas, energia, barbearia, missões no metrô */ // t215u: encontros de carros + Linha Panorâmica
 
 export class Novidades {
-  constructor(G) { this.G = G; this.parts = {}; this.errs = []; this.loaded = false; this.loading = null; }
+  constructor(G) { this.G = G; this.parts = {}; this.errs = []; this.loaded = false; this.loading = null; this._initQ = null; this._fid = 0; G._tryBuild = () => { if (G._bf === this._fid) return false; G._bf = this._fid; return true; }; }
   load() {
-    if (this.loading) return this.loading; const G = this.G;
+    if (this.loading) return this.loading;
     this.loading = Promise.all(MODS.map(([k, f, c]) => import(new URL(f, import.meta.url).href).then(m => [k, m[c]]).catch(e => { this.errs.push(k + ': ' + e.message); return [k, null]; })))
-      .then(list => { for (const [k, C] of list) { if (!C) continue; try { this.parts[k] = new C(G); } catch (e) { this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } } this.loaded = true; });
+      .then(list => { this._initQ = list; });
     return this.loading;
   }
   get(k) { return this.parts[k]; }
   update(dt, t, camera) {
     if (!this.loading) { if (this.G.started) this.load(); return; }
+    this._fid++;
+    if (this._initQ) { const t0 = performance.now(), G = this.G; let n = 0; while (this._initQ.length && n < 2 && (n === 0 || performance.now() - t0 < 4)) { const [k, C] = this._initQ.shift(); if (!C) continue; try { this.parts[k] = new C(G); } catch (e) { this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } n++; } if (!this._initQ.length) { this._initQ = null; this.loaded = true; } }
     for (const k in this.parts) { const p = this.parts[k]; if (!p.update || p.dead) continue; try { p.update(dt, t, camera); } catch (e) { p.dead = true; this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } }
   }
   act() { for (const k in this.parts) { const p = this.parts[k]; if (p.act && !p.dead && p.act()) return true; } return false; }

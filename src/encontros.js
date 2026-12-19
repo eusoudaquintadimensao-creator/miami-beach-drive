@@ -215,10 +215,10 @@ export class Encontros {
   // ---------------------------------------------------------------- quadro a quadro
   update(dt, t, camera) {
     const G = this.G, pl = G.player; if (!pl || !G.started) return; const cx = camera.position.x, cz = camera.position.z;
-    let any = null;
+    let any = null, b1 = false;
     for (const m of this.meets) {
       const d = Math.hypot(cx - m.cx, cz - m.cz), dp = Math.hypot(pl.x - m.cx, pl.z - m.cz);
-      if (!m.built) { if (d < 360) this.build(m); else continue; } else if (d > 520 && !(this.cine && this.cine.m === m)) { this.drop(m); continue; }
+      if (!m.built) { if (d < 360 && !b1) { this.build(m); b1 = true; } else continue; } else if (d > 520 && !(this.cine && this.cine.m === m)) { this.drop(m); continue; }
       m.g.visible = d < 480; if (m.baked) { const on = d < 300; if (m._bon !== on) { m._bon = on; for (const b of m.baked) b.visible = on; } }
       if (dp < 70) this.discover(m);
       if (d < 130) { this.step(m, dt, t); this.pose(m, t); }

@@ -19,8 +19,8 @@ export const JETPIER = {
 const J = JETPIER;
 // trechos andáveis: rampa de subida, vão alto (barcos passam por baixo), rampa de descida, deque
 const hz = J.w / 2;
-PIERS.push({ x0: J.x0, x1: J.xa, z0: J.z - hz, z1: J.z + hz, ramp: [J.x0, J.y0, J.xa, J.top] }, { x0: J.xa, x1: J.xb, z0: J.z - hz, z1: J.z + hz, y: J.top, over: true },
-  { x0: J.xb, x1: J.x1, z0: J.z - hz, z1: J.z + hz, ramp: [J.xb, J.top, J.x1, J.dock.y] }, { ...J.dock });
+PIERS.push({ x0: J.x0, x1: J.xa, z0: J.z - hz, z1: J.z + hz, ramp: [J.x0, J.y0, J.xa, J.top], overY: 3.0 }, { x0: J.xa, x1: J.xb, z0: J.z - hz, z1: J.z + hz, y: J.top, over: true },
+  { x0: J.xb, x1: J.x1, z0: J.z - hz, z1: J.z + hz, ramp: [J.xb, J.top, J.x1, J.dock.y], overY: 3.0 }, { ...J.dock });
 
 function jetDecal(txt, col, acc) { return canvasTex(256, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#' + acc.toString(16).padStart(6, '0'); c.beginPath(); c.moveTo(0, h * 0.62); c.lineTo(w, h * 0.3); c.lineTo(w, h * 0.5); c.lineTo(0, h * 0.82); c.fill(); c.font = '800 26px sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 4; c.strokeText(txt, 12, h * 0.32); c.fillText(txt, 12, h * 0.32); }); }
 
@@ -33,7 +33,7 @@ export class JetPier {
       const tx = jetDecal(j.txt, j.col, j.acc); const m = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }); const pg = new THREE.PlaneGeometry(1.6, 0.4);
       for (const s of [-1, 1]) { const d = new THREE.Mesh(pg, m); d.position.set(s * 0.64, 0.42, -0.1); d.rotation.y = s * Math.PI / 2; v.body.add(d); } // adesivos dos dois lados do casco
       G.vehicles.push(v); this.jets.push(v); });
-    for (let x = J.xa + 2; x <= J.xb - 2; x += 18) for (const s of [-1, 1]) addBox(x - 0.3, J.z + s * (hz + 0.4) - 0.3, x + 0.3, J.z + s * (hz + 0.4) + 0.3, 100, true); // colunas finas (barram só barcos) (o resto do vão fica livre)
+    for (const x of [J.xa + 2, J.xb - 2]) for (const s of [-1, 1]) addBox(x - 0.3, J.z + s * (hz + 0.4) - 0.3, x + 0.3, J.z + s * (hz + 0.4) + 0.3, 100, true); // t506: só nas pontas do arco, vão central 100% livre para jet skis
     HOOKS.map.push((g, X, Z) => { const k = X(1) - X(0); g.fillStyle = '#f3f1ec'; g.fillRect(X(J.x0), Z(J.z - hz), (J.x1 - J.x0) * k, Math.max(2, J.w * k)); g.fillRect(X(D.x0), Z(D.z0), (D.x1 - D.x0) * k, (D.z1 - D.z0) * k); g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillText('🚤', X(D.x1 + 6), Z(J.z) + 5); });
     this.card = document.createElement('div'); this.card.id = 'jetPierCard'; this.card.hidden = true; (document.getElementById('hud') || document.body).appendChild(this.card);
   }
@@ -53,7 +53,7 @@ export class JetPier {
     const AR = (J.xb - J.xa) / 2, AX = (J.xa + J.xb) / 2; for (let k = 0; k < 16; k++) { const a0 = Math.PI * k / 16, a1 = Math.PI * (k + 1) / 16; const xa = AX - Math.cos(a0) * AR, xb = AX - Math.cos(a1) * AR, ya = J.top + Math.sin(a0) * 7, yb = J.top + Math.sin(a1) * 7;
       for (const s of [-1, 1]) { box(geos.rail, Math.hypot(xb - xa, yb - ya), 0.28, 0.28, (xa + xb) / 2, (ya + yb) / 2, J.z + s * (hz + 0.2), Math.atan2(yb - ya, xb - xa)); if (k % 2 && k < 15) box(geos.rail, 0.04, Math.sin(a1) * 7, 0.04, xb, J.top + Math.sin(a1) * 3.5, J.z + s * (hz + 0.2)); } }
     // colunas (finas) nos pontos de apoio e na rampa
-    for (let x = J.xa + 2; x <= J.xb - 2; x += 18) for (const s of [-1, 1]) box(geos.rail, 0.5, J.top - WATER_Y + 1.5, 0.5, x, (J.top + WATER_Y - 1.5) / 2 - 0.3, J.z + s * (hz + 0.4));
+    for (const x of [J.xa + 2, J.xb - 2]) for (const s of [-1, 1]) box(geos.rail, 0.5, J.top - WATER_Y + 1.5, 0.5, x, (J.top + WATER_Y - 1.5) / 2 - 0.3, J.z + s * (hz + 0.4));
     for (let x = J.x0 + 6; x < J.xa; x += 8) box(geos.rail, 0.35, this.deckY(x) + 2, 0.35, x, this.deckY(x) / 2 - 1.2, J.z);
     // deque flutuante de madeira com cunhos e boias
     const D = J.dock; box(geos.wood, D.x1 - D.x0, 0.35, D.z1 - D.z0, (D.x0 + D.x1) / 2, D.y - 0.17, (D.z0 + D.z1) / 2);
