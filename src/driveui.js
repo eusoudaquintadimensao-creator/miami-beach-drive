@@ -32,6 +32,13 @@ export const DriveUI = {
   nitro: false,
   hardBrake: false,
   reverse: false,
+  brakeReverse: false,
+  _brDown: false,
+  _brDownAt: 0,
+  _brHoldT: 0,
+  _brStopT: 0,
+  _brStartVf: 0,
+  _brStage: 'idle',
   highBeam: false,
   driving: false,
   G: null,
@@ -118,15 +125,69 @@ export const DriveUI = {
     };
     cr.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); cr.setPointerCapture(e.pointerId); setFromY(e); });
     cr.addEventListener('pointermove', (e) => { if (e.buttons || (e.pointerType === 'touch' && cr.hasPointerCapture(e.pointerId))) setFromY(e); });
-    // brake hold
+    // t513: botão vermelho de Freio em 3 estágios progressivos:
+    // 1) Toque curto (< 0.22s em movimento) = Drift
+    // 2) Segurar um pouco mais = Freia até parar
+    // 3) Continuar segurando continuamente = Engata a ré automática
     const br = $('drvBrake');
-    const brOn = (e) => { e.preventDefault(); e.stopPropagation(); this.brakeTaps = (this.brakeTaps || 0) + 1; this.hardBrake = true; this.reverse = false; this._revHold = false; br.classList.add('on'); this._buzz(8); };
-    const brOff = () => { this.hardBrake = false; br.classList.remove('on'); };
-    br.addEventListener('pointerdown', brOn); br.addEventListener('pointerup', brOff); br.addEventListener('pointercancel', brOff); br.addEventListener('pointerleave', brOff);
-    // ré: toque alterna (acessível, sem precisar segurar)
+    const setBrVisual = (stage) => {
+      this._brStage = stage;
+      if (!br) return;
+      const sm = br.querySelector('small');
+      if (stage === 'idle') {
+        br.classList.remove('on');
+        delete br.dataset.stage;
+        if (sm) sm.textContent = 'Freio';
+      } else {
+        br.classList.add('on');
+        br.dataset.stage = stage;
+        if (sm) sm.textContent = stage === 'rev' ? 'Ré' : stage === 'tap' ? 'Drift' : 'Freio';
+      }
+    };
+    this._setBrVisual = setBrVisual;
+    const brOn = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { if (e.pointerId != null) br.setPointerCapture(e.pointerId); } catch { }
+      this.reverse = false; this._revHold = false;
+      const rv = $('drvRev'); if (rv) rv.classList.remove('on');
+      this._brDown = true;
+      this._brDownAt = performance.now();
+      this._brHoldT = 0;
+      this._brStopT = 0;
+      this._brStartVf = this._veh ? (this._veh.vf || 0) : 0;
+      this.hardBrake = false;
+      this.brakeReverse = false;
+      setBrVisual('tap');
+      this._buzz(8);
+    };
+    const brOff = (e) => {
+      if (!this._brDown) return;
+      const wasTap = this._brStage === 'tap';
+      const isUp = !e || e.type === 'pointerup';
+      const vf = this._veh ? (this._veh.vf || 0) : 0;
+      this._brDown = false;
+      this._brHoldT = 0;
+      this._brStopT = 0;
+      this.hardBrake = false;
+      this.brakeReverse = false;
+      setBrVisual('idle');
+      if (wasTap && isUp && (vf > 3.2 || this._brStartVf > 3.2)) {
+        this.fireDrift();
+        this.driftTaps = (this.driftTaps || 0) + 1;
+      } else if (wasTap && isUp) {
+        this.brakeTaps = (this.brakeTaps || 0) + 1;
+      }
+    };
+    br.addEventListener('pointerdown', brOn);
+    br.addEventListener('pointerup', brOff);
+    br.addEventListener('pointercancel', brOff);
+    br.addEventListener('lostpointercapture', brOff);
+    window.addEventListener('blur', () => brOff({ type: 'blur' }));
+    // ré dedicada: toque alterna (acessível, sem conflitar com o botão vermelho)
     $('drvRev').addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
-      this.reverse = !this.reverse; if (this.reverse) this.hardBrake = false;
+      this._brDown = false; this.hardBrake = false; this.brakeReverse = false; setBrVisual('idle');
+      this.reverse = !this.reverse;
       $('drvRev').classList.toggle('on', this.reverse);
       this._buzz(10);
     });
@@ -320,10 +381,10 @@ export const DriveUI = {
     const hud = $('driveHud'); if (hud) hud.hidden = !ground;
     this._parkAct(ground);
     if (!ground) {
-      this.hardBrake = false; this.reverse = false; this._nitroT = 0; this._hbT = 0;
+      this.hardBrake = false; this.reverse = false; this.brakeReverse = false; this._brDown = false; this._brHoldT = 0; this._brStopT = 0; this._nitroT = 0; this._hbT = 0;
       this._holds.clear(); this._wheelDrag = null; this._wheelA = 0; this.steer = 0;
       const rv = $('drvRev'); if (rv) rv.classList.remove('on');
-      const br = $('drvBrake'); if (br) br.classList.remove('on');
+      if (this._setBrVisual) this._setBrVisual('idle'); else { const br = $('drvBrake'); if (br) br.classList.remove('on'); }
       // stick volta a funcionar: zona já visível via CSS
     } else {
       if (this.mode === 'inclinar') this.requestTilt();
@@ -430,9 +491,42 @@ export const DriveUI = {
     else if (this.mode === 'inclinar') st = this._tiltS || 0;
     else st = this._wheelSteer();
     this.steer = st;
+    // t513: máquina de 3 estágios do botão vermelho de Freio (toque curto=drift -> segurar=freio -> continuar=ré)
+    if (this._brDown) {
+      this._brHoldT += Math.max(0, dt || 0);
+      const wallT = (performance.now() - this._brDownAt) / 1000;
+      const holdT = Math.max(this._brHoldT, wallT);
+      const vf = this._veh ? (this._veh.vf || 0) : 0;
+      const TAP_MAX = 0.22;
+      if (holdT < TAP_MAX) {
+        this.hardBrake = false;
+        this.brakeReverse = false;
+        if (this._brStage !== 'tap' && this._setBrVisual) this._setBrVisual('tap');
+      } else if (this._brStage === 'rev') {
+        this.hardBrake = false;
+        this.brakeReverse = true;
+      } else if (vf > 0.6) {
+        this.hardBrake = true;
+        this.brakeReverse = false;
+        this._brStopT = 0;
+        if (this._brStage !== 'brake' && this._setBrVisual) this._setBrVisual('brake');
+      } else {
+        this._brStopT += Math.max(0, dt || 0);
+        const alreadyStopped = this._brStage === 'tap' || this._brStopT >= 0.08 || vf <= 0.25;
+        if (alreadyStopped) {
+          this.hardBrake = false;
+          this.brakeReverse = true;
+          if (this._setBrVisual) this._setBrVisual('rev');
+        } else {
+          this.hardBrake = true;
+          this.brakeReverse = false;
+          if (this._brStage !== 'brake' && this._setBrVisual) this._setBrVisual('brake');
+        }
+      }
+    }
     // acelerador / ré / freio
     if (this.hardBrake) this.thr = -1;
-    else if (this.reverse) this.thr = -0.85;
+    else if (this.brakeReverse || this.reverse) this.thr = -0.9;
     else this.thr = this.cruise;
   },
 
@@ -443,8 +537,9 @@ export const DriveUI = {
       hb: this.hb,
       nitro: this.nitro, nitroTaps: this.nitroTaps || 0,
       hardBrake: this.hardBrake,
-      limit: this.reverse || this.hardBrake ? 1 : this.cruise,
-      reverse: this.reverse,
+      limit: this.reverse || this.brakeReverse || this.hardBrake ? 1 : this.cruise,
+      reverse: !!(this.reverse || this.brakeReverse),
+      brakeStage: this._brStage || 'idle',
       highBeam: this.highBeam,
       kick: (() => { const k = !!this._kick; this._kick = false; return k; })()
     };
@@ -467,7 +562,7 @@ export const DriveUI = {
   inspect() {
     return {
       mode: this.mode, cruise: this.cruise, driving: this.driving, steer: this.steer, thr: this.thr,
-      hb: this.hb, nitro: this.nitro, nitroTaps: this.nitroTaps || 0, hardBrake: this.hardBrake, reverse: this.reverse, highBeam: this.highBeam,
+      hb: this.hb, nitro: this.nitro, nitroTaps: this.nitroTaps || 0, hardBrake: this.hardBrake, reverse: !!(this.reverse || this.brakeReverse), brakeReverse: !!this.brakeReverse, brakeStage: this._brStage || 'idle', driftTaps: this.driftTaps || 0, highBeam: this.highBeam,
       key: DRIVE_KEY, cal: this.cal, wheel: this._wheelA
     };
   }

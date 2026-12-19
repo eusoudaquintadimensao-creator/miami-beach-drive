@@ -547,10 +547,15 @@ export class Vehicle {
     // nitro de oito camadas: segurando, sobe de estágio a cada 0,45 s (1 a 8), cada um mais forte
     if (this.boosting) { this.nStageT = (this.nStageT || 0) + dt; this.nStage = Math.min(NITRO_STAGES, 1 + Math.floor(this.nStageT / 0.45)); } else { this.nStageT = 0; this.nStage = 0; }
     const boost = this.boosting ? 0.6 + this.nStage * 0.1 + (this.npc ? 0 : NITRO.lvl * 0.05) + (this.n2 ? NITRO_LVL_BOOST[this.nL || 2] : 0) : 0; const limit = inp.limit != null ? clamp(inp.limit, 0.15, 1) : 1; const mk = this.npc ? 0 : MOTOR.lvl; const max = sp.max * (1 + mk * 0.09) * surf * (1 + boost * 0.32) * limit; const acc = sp.acc * (1 + mk * 0.08) * (1 + boost * 1.4);
+    this._wantRev = !!(thr < -0.05 || inp.hardBrake || inp.reverse);
     if (thr > 0.05) { if (vf < -0.5) vf = Math.min(0, vf + sp.brake * dt); else vf += acc * thr * Math.max(0, 1 - (vf / max) ** 2) * dt + boost * 4 * dt; }
-    else if (thr < -0.05) { if (vf > 0.5) vf = Math.max(0, vf - sp.brake * -thr * dt); else vf = Math.max(-max * 0.3, vf - sp.acc * 0.6 * -thr * dt); }
+    else if (thr < -0.05) {
+      if (vf > 0.35) vf = Math.max(0, vf - sp.brake * (inp.reverse ? 1.45 : 1) * -thr * dt);
+      else vf = Math.max(-Math.max(11, max * 0.34), vf - sp.acc * 0.72 * -thr * dt);
+    }
     else { const c = (sp.boat ? 2.5 : 2.2) * dt; vf = Math.abs(vf) < c ? 0 : vf - Math.sign(vf) * c; }
     if (inp.hardBrake) { const b = (sp.brake || 18) * 2.5 * dt; vf = Math.abs(vf) <= b ? 0 : vf - Math.sign(vf) * b; }
+    if (this.drifting && (inp.reverse || (thr < -0.15 && vf < 1.5))) { if (this.swD) this.dLast = { t: this.dTime, chain: this.dChain }; this.drifting = false; this.swD = false; this.recover = 1; this.recSlow = false; this.dSpd = null; this.yawV = 0; this.drift = 0; }
     if (inp.hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (sp.boat ? 4 : 9) * dt);
     if (vf > max) vf = lerp(vf, max, dt * 2);
     this.brakeOn = thr < -0.05 && vf > 0.5 || inp.hb;
@@ -709,9 +714,13 @@ export class Vehicle {
   // e se o carro já estiver "dentro" da borda empurra para o ponto válido mais perto. Nunca fica parado grudado.
   _edgeSlide(ok, px, pz, dt) {
     const spd0 = Math.hypot(this.vx, this.vz); const a0 = Math.atan2(this.vx, this.vz); const step = Math.max(0.05, spd0 * dt);
-    if (!this._okPose(ok, px, pz)) { // preso dentro da borda: empurra para fora
+    if (!this._okPose(ok, px, pz)) { // preso dentro da borda: empurra para fora (prioriza recuo se estiver dando ré)
       let done = false;
-      for (const r of [0.6, 1.2, 2, 3, 4.5, 6]) { for (let k = 0; k < 16 && !done; k++) { const a = k / 16 * Math.PI * 2; const x = px + Math.sin(a) * r, z = pz + Math.cos(a) * r; if (this._okPose(ok, x, z)) { this.x = x; this.z = z; done = true; } } if (done) break; }
+      if (this._wantRev) {
+        const [bfx, bfz] = this.fwd();
+        for (const r of [0.6, 1.2, 2, 3, 4.5]) { const x = px - bfx * r, z = pz - bfz * r; if (this._okPose(ok, x, z)) { this.x = x; this.z = z; done = true; break; } }
+      }
+      for (const r of [0.6, 1.2, 2, 3, 4.5, 6]) { if (done) break; for (let k = 0; k < 16 && !done; k++) { const a = k / 16 * Math.PI * 2; const x = px + Math.sin(a) * r, z = pz + Math.cos(a) * r; if (this._okPose(ok, x, z)) { this.x = x; this.z = z; done = true; } } if (done) break; }
       if (!done) { this.x = px; this.z = pz; }
       this.vx *= 0.5; this.vz *= 0.5; this.hitT = 0.28; this.edgeHits = (this.edgeHits || 0) + 1; return spd0 * 0.3;
     }
@@ -730,21 +739,34 @@ export class Vehicle {
   bounce(nx, nz) {
     const vn = this.vx * nx + this.vz * nz; if (vn >= 0) return 0;
     const spd0 = Math.hypot(this.vx, this.vz);
+    if (this._wantRev) {
+      // t513: freando ou dando ré — remove apenas a componente contra o obstáculo e descola suavemente para fora, sem empurrar de volta para a parede
+      this.vx -= vn * nx; this.vz -= vn * nz;
+      if (-vn > 0.15) { const push = Math.min(0.6, -vn * 0.15 + 0.2); this.vx += nx * push; this.vz += nz * push; }
+      const [fx, fz] = this.fwd();
+      this.vf = this.vx * fx + this.vz * fz;
+      this.dent(-vn, nx, nz);
+      this.hitT = 0.28; return -vn;
+    }
     this._glance(nx, nz, spd0);
     this.dent(-vn, nx, nz);
     this.hitT = 0.28; return -vn;
   }
-  // bate e continua: tira só o componente contra o obstáculo, mantém ~80–90% da velocidade no desvio
+  // bate e continua: tira só o componente contra o obstáculo; de frente descola para fora/tangente (nunca empurra para dentro da parede)
   _glance(nx, nz, spd0) {
     const vn = this.vx * nx + this.vz * nz;
     if (vn < 0) { this.vx -= vn * nx; this.vz -= vn * nz; }
     let spd = Math.hypot(this.vx, this.vz);
-    const keep = Math.max(spd0 * 0.82, 4);
     const [fx, fz] = this.fwd();
-    if (spd < 0.6) { // de frente: desvia um pouco e segue
-      const tx = fx - nx * 0.55, tz = fz - nz * 0.55, tl = Math.hypot(tx, tz) || 1;
-      this.vx = tx / tl * keep; this.vz = tz / tl * keep;
+    if (spd < 0.6) { // t513: batida de frente — recuo curto para FORA (+n) em vez de empurrar contra a parede (-n)
+      if (spd0 > 2.0) {
+        const reb = Math.min(3.0, spd0 * 0.24);
+        this.vx = nx * reb; this.vz = nz * reb;
+      } else {
+        this.vx = nx * 0.25; this.vz = nz * 0.25;
+      }
     } else {
+      const keep = spd0 * 0.82;
       this.vx *= keep / spd; this.vz *= keep / spd;
     }
     this.vf = this.vx * fx + this.vz * fz;

@@ -1144,3 +1144,8 @@ body.eyeRow #solaraHi,body.eyeRow .solNote{top:var(--eyeB,60px)!important}
 
 /* t501: com o jogo de avião aberto, nada do Solara Bay por cima */
 body.rotaOn #solaraHi,body.rotaOn .solNote,body.rotaOn #toast,body.rotaOn .toast{display:none!important}
+
+/* t513: 3 estágios visuais do botão vermelho de Freio (Drift / Freio / Ré) */
+#drvBrake[data-stage="tap"]{background:rgba(41,180,255,.42)!important;border-color:#5ce1ff!important}
+#drvBrake[data-stage="brake"]{background:rgba(235,55,68,.55)!important;border-color:#ff6b78!important}
+#drvBrake[data-stage="rev"]{background:rgba(255,168,38,.58)!important;border-color:#ffd23f!important}

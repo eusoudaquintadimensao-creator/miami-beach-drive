@@ -49,7 +49,7 @@ const CSS = '' +
   '#rm512Menu{position:absolute;top:calc(100% + 5px);right:0;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:14px;background:rgba(10,16,28,.88);border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.45)}' +
   '#rm512Menu[hidden]{display:none!important}' +
   '#rm512Menu button{height:36px;min-width:168px;padding:0 12px;border-radius:10px;border:0;color:#fff;font:800 13px system-ui,sans-serif;text-align:left;cursor:pointer;white-space:nowrap}' +
-  '#rm512Restart{background:rgba(38,120,214,.92)}#rm512Quit{background:rgba(200,48,62,.92)}' +
+  '#rm512Unstuck{background:rgba(22,152,118,.94)}#rm512Restart{background:rgba(38,120,214,.92)}#rm512Quit{background:rgba(200,48,62,.92)}' +
   'body.rm512On #ponteQuit{display:none!important}';
 
 export class RaceMenu512 {
@@ -65,13 +65,15 @@ export class RaceMenu512 {
     b.title = 'Opções da corrida'; b.setAttribute('aria-label', 'Opções da corrida: reiniciar ou desistir'); b.setAttribute('aria-expanded', 'false');
     b.append(document.createTextNode('🏁 '), Object.assign(document.createElement('small'), { textContent: '▾' }));
     const menu = this.menu = document.createElement('div'); menu.id = 'rm512Menu'; menu.hidden = true; menu.setAttribute('role', 'menu');
+    const bu = this.bUnstuck = document.createElement('button'); bu.id = 'rm512Unstuck'; bu.type = 'button'; bu.textContent = '🚗 Reposicionar carro';
     const br = this.bRestart = document.createElement('button'); br.id = 'rm512Restart'; br.type = 'button'; br.textContent = '🔄 Reiniciar corrida';
     const bq = this.bQuit = document.createElement('button'); bq.id = 'rm512Quit'; bq.type = 'button'; bq.textContent = '✕ Desistir da corrida';
-    menu.append(br, bq); root.append(b, menu);
+    menu.append(bu, br, bq); root.append(b, menu);
     ($('hud') || document.body).appendChild(root);
     root.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     root.addEventListener('touchstart', (ev) => ev.stopPropagation(), { passive: true });
     b.addEventListener('click', (ev) => { ev.stopPropagation(); this.setOpen(!this.open); });
+    bu.addEventListener('click', (ev) => { ev.stopPropagation(); this.unstuck(); });
     br.addEventListener('click', (ev) => { ev.stopPropagation(); this.restart(); });
     bq.addEventListener('click', (ev) => { ev.stopPropagation(); this.quit(); });
     this._outside = (ev) => { if (this.open && !root.contains(ev.target)) this.setOpen(false); };
@@ -87,6 +89,15 @@ export class RaceMenu512 {
     this.btn.lastChild.textContent = this.open ? '▴' : '▾';
     this._msig = '';
     if (!this.root.hidden) this.placeMenu();
+  }
+
+  unstuck() {
+    this.setOpen(false);
+    try {
+      if (this.G.repositionCar) return this.G.repositionCar();
+      if (this.G.unstuck) return this.G.unstuck();
+    } catch (e) { console.warn('rm512 unstuck', e); }
+    return false;
   }
 
   restart() {
@@ -164,8 +175,8 @@ export class RaceMenu512 {
         if (left < W * 0.56) continue;
         const box = { left, right: left + bw, top: tp, bottom: tp + bh };
         if (obs.some(o => hit(box, o, 4))) continue;
-        const below = { left: box.right - 182, right: box.right, top: box.bottom + 5, bottom: box.bottom + 5 + 90 };
-        const side = { left: box.left - 6 - 182, right: box.left - 6, top: box.top, bottom: box.top + 90 };
+        const below = { left: box.right - 186, right: box.right, top: box.bottom + 5, bottom: box.bottom + 5 + 134 };
+        const side = { left: box.left - 6 - 186, right: box.left - 6, top: box.top, bottom: box.top + 134 };
         const fits = (!obs.some(o => hit(below, o, 4)) && below.bottom <= H - 2) || (!obs.some(o => hit(side, o, 4)) && side.left > 2);
         if (!fallback) fallback = { rt, tp };
         if (fits) { best = { rt, tp }; break; }
@@ -195,7 +206,7 @@ export class RaceMenu512 {
     if (!this.open) return;
     const W = innerWidth, H = innerHeight;
     const b = this.btn.getBoundingClientRect();
-    const mw = this.menu.offsetWidth || 182, mh = this.menu.offsetHeight || 90;
+    const mw = this.menu.offsetWidth || 186, mh = this.menu.offsetHeight || 134;
     const obs = this.obstacles();
     const hit = (a, o, pad) => a.left < o.right + pad && a.right > o.left - pad && a.top < o.bottom + pad && a.bottom > o.top - pad;
     const R = (left, top) => ({ left, right: left + mw, top, bottom: top + mh });
