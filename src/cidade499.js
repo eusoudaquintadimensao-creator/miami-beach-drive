@@ -104,7 +104,7 @@ export class Cidade499 {
     this.trees = n;
   }
   update(dt, t, camera) {
-    const G = this.G; if (!G.started) return; if (!this.built) { const now = performance.now(); if (!this.t0) this.t0 = now; if (now - this.t0 > 2500) this.build(); return; } // espera os outros módulos (estações/colunas) existirem
+    const G = this.G; if (!G.started) return; if (!this.built) { const now = performance.now(); if (!this.t0) this.t0 = now; if (now - this.t0 > 2400 && (!G._tryBuild || G._tryBuild())) this.build(); return; } // espera os outros módulos (estações/colunas) existirem
     const cx = camera.position.x, cz = camera.position.z; this.t += dt;
     if (this.rotor) { this.rotor.rotation.z -= dt * 0.35; this.lamp.visible = Math.sin(t * 3) > 0; }
     this.breakUpdate(dt, camera);

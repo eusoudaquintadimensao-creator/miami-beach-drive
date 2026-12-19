@@ -253,11 +253,11 @@ export class Estab {
   // ---------------------------------------------------------------- quadro a quadro
   update(dt, t, camera, night = 0) {
     const G = this.G, p = G.player; if (!p) return; const pv = p.vehicle, px = pv ? pv.x : p.x, pz = pv ? pv.z : p.z; this.cool = Math.max(0, this.cool - dt);
-    let here = null, near = null;
+    let here = null, near = null, b1 = false;
     for (const s of this.shops) {
       const dc = Math.hypot(camera.position.x - s.cx, camera.position.z - s.cz), dp = Math.hypot(px - s.cx, pz - s.cz);
       s.g.visible = dc < 650; if (!s.g.visible) { if (s.built) this.drop(s); continue; }
-      if (!s.built && Math.min(dp, dc) < BUILD_D) this.build(s); else if (s.built && Math.min(dp, dc) > DROP_D) this.drop(s);
+      if (!s.built && Math.min(dp, dc) < BUILD_D) { if (!b1) { this.build(s); b1 = true; } } else if (s.built && Math.min(dp, dc) > DROP_D) this.drop(s);
       const inside = !pv && this.inShop(s, px, pz, 0.1); const camIn = this.inShop(s, camera.position.x, camera.position.z, 0);
       s.roof.visible = !(inside || camIn); s.inner.visible = s.built && dc < 120; if (s.light3) s.light3.visible = inside || camIn;
       s.signM.opacity = 0.85 + night * 0.15;

@@ -31,8 +31,8 @@ export class Gfx490 {
     m.userData.g490 = 1; const hi = this.level === 'high' && !this.mobile; let ch = false;
     if (m.map && !m.normalMap && !m.transparent && m.roughness >= 0.55 && m.map.repeat) { m.normalMap = this.nrmFor(m.map); m.normalScale = new THREE.Vector2(1, 1).multiplyScalar(this.mobile ? 0.22 : 0.38); this.touched.push(m); this.stats.detail++; ch = true; }
     else if (!m.map && !m.normalMap && !m.transparent && m.roughness >= 0.7 && m.metalness < 0.3 && !(this.noUv && this.noUv.has(m)) && !m.vertexColors) { m.normalMap = this.untex || (this.untex = (() => { const t = this.base.clone(); t.repeat.set(6, 6); t.needsUpdate = true; return t; })()); m.normalScale = new THREE.Vector2(1, 1).multiplyScalar(this.mobile ? 0.18 : 0.3); this.touched.push(m); this.stats.detail++; ch = true; }
-    else if (m.transparent && m.opacity < 0.85 && !m.map && m.metalness < 0.6) { m.userData.g490r = [m.roughness, m.envMapIntensity]; m.roughness = Math.min(m.roughness, 0.07); m.envMapIntensity = Math.max(m.envMapIntensity, 1.35); this.touched.push(m); this.stats.glass++; }
-    else if (hi && m.metalness >= 0.55) { m.userData.g490r = [m.roughness, m.envMapIntensity]; m.envMapIntensity = Math.max(m.envMapIntensity, 1.25); this.touched.push(m); this.stats.metal++; }
+    else if (m.transparent && m.opacity < 0.85 && !m.map && m.metalness < 0.6) { m.userData.g490r = [m.roughness, m.envMapIntensity]; m.roughness = Math.min(m.roughness, 0.05); m.envMapIntensity = Math.max(m.envMapIntensity, 1.5); this.touched.push(m); this.stats.glass++; }
+    else if (hi && m.metalness >= 0.55) { m.userData.g490r = [m.roughness, m.envMapIntensity]; m.envMapIntensity = Math.max(m.envMapIntensity, 1.35); this.touched.push(m); this.stats.metal++; }
     if (ch) m.needsUpdate = true;
   }
   shadows() {
@@ -45,8 +45,8 @@ export class Gfx490 {
   update() {
     if (!this.on) return; if (this.G.lightened) { this.undo(); return; }
     if (!this.queue) { if (!this.G.started) return; this.queue = this.collect(); this.shadows(); }
-    for (let k = 0; k < 40 && this.queue.length; k++) this.fix(this.queue.pop());
-    if (!this.queue.length && !this.done) { this.done = true; this.stats.done = true; this._rescanT = 0; }
-    if (this.done) { this._rescanT = (this._rescanT || 0) + 1; if (this._rescanT > 600) { this._rescanT = 0; this.queue = this.collect(); this.done = this.queue.length === 0; this.stats.done = this.done; } } // materiais novos (bairros carregados depois) a cada ~10 s
+    const t0 = performance.now(); for (let k = 0; k < 3 && this.queue.length && (k === 0 || performance.now() - t0 < 3); k++) this.fix(this.queue.pop()); // t506: evita travamento por recompilação de shaders
+    if (!this.queue.length && !this.done) { this.done = true; this.stats.done = true; this._rescanT = 0; this._scN = this.G.scene.children.length; }
+    if (this.done) { this._rescanT = (this._rescanT || 0) + 1; if (this._rescanT > 1800) { this._rescanT = 0; const cn = this.G.scene.children.length; if (cn !== this._scN) { this._scN = cn; this.queue = this.collect(); this.done = this.queue.length === 0; this.stats.done = this.done; } } }
   }
 }

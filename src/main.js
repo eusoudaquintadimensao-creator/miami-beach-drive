@@ -887,29 +887,29 @@ function updatePrompts() {
 
 // ---------------- laço principal
 
+const _lightList = [];
 function updateAllLights() {
   const night = G.env.night;
   setVehicleLights(night);
   const pv = G.player && G.player.vehicle;
   const high = !!(DriveUI.highBeam && pv);
   const cam = camera.position;
-  const list = [];
-  if (G.vehicles) list.push(...G.vehicles);
+  const list = _lightList; list.length = 0;
+  if (G.vehicles) for (const v of G.vehicles) if (v) list.push(v);
   if (G.traffic) for (const c of G.traffic.cars) if (c && c.active) list.push(c);
-  if (G.street && G.street.cars) list.push(...G.street.cars);
-  if (G.race && G.race.cars) list.push(...G.race.cars);
-  if (G.rivals && G.rivals.cars) list.push(...G.rivals.cars);
+  if (G.street && G.street.cars) for (const c of G.street.cars) if (c) list.push(c);
+  if (G.race && G.race.cars) for (const c of G.race.cars) if (c) list.push(c);
+  if (G.rivals && G.rivals.cars) for (const c of G.rivals.cars) if (c) list.push(c);
   let budget = Q.level === 'low' ? 8 : 16;
   // mais perto primeiro: o orçamento de luzes vai para o que está na tela
-  for (const v of list) if (v) v._ld = Math.hypot(v.x - cam.x, v.z - cam.z);
-  list.sort((a, b) => (a ? a._ld : 1e9) - (b ? b._ld : 1e9));
+  for (const v of list) { const dx = v.x - cam.x, dz = v.z - cam.z; v._ld = dx * dx + dz * dz; }
+  list.sort((a, b) => a._ld - b._ld);
   for (const v of list) {
-    if (!v || !v.updateBeams) continue;
+    if (!v.updateBeams) continue;
     const isP = v === pv;
     if (!isP) {
       if (night < 0.32 || budget <= 0) { if (v.fakeBeam) v.fakeBeam.visible = false; if (v.spot) v.spot.visible = false; if (v.tailGlow) v.tailGlow.visible = !!(v.brakeOn && v.tailGlow.visible); continue; }
-      const d = Math.hypot(v.x - cam.x, v.z - cam.z);
-      if (d > 95) { if (v.fakeBeam) v.fakeBeam.visible = false; if (v.tailGlow) v.tailGlow.visible = false; continue; }
+      if (v._ld > 9025) { if (v.fakeBeam) v.fakeBeam.visible = false; if (v.tailGlow) v.tailGlow.visible = false; continue; }
       budget--;
     }
     v.updateBeams(night, isP, isP && high);
@@ -918,7 +918,8 @@ function updateAllLights() {
 
 let last = performance.now(), realLast = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0, fps = 60, saveT = 0, slowT = 0, fastT = 0;
 const fpsHist = []; const ftRing = new Float32Array(120); let ftI = 0, ftN = 0; /* t470: tempos de quadro recentes (percentil 90 para a resolução dinâmica) */
-function ftP90() { if (ftN < 30) return 0; const a = Array.from(ftRing.subarray(0, ftN)).sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * 0.9))]; }
+const _ftTmp = new Float32Array(120);
+function ftP90() { if (ftN < 30) return 0; _ftTmp.set(ftRing.subarray(0, ftN)); const s = _ftTmp.subarray(0, ftN).sort(); return s[Math.min(ftN - 1, Math.floor(ftN * 0.9))]; }
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   if (composer) { composer.setPixelRatio(pr); composer.setSize(w, h); }

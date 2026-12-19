@@ -131,7 +131,7 @@ export class Lojas496 {
     c.append(el('div', s.icon + ' ' + s.name + ' — “' + s.hi[Math.floor(G.t / 6) % s.hi.length] + '”')); s.items.forEach((it, i) => btn(it[0] + (it[1] ? ' ' + LOJAS.money + it[1] : '') + (it[2] === 'col' && this.data.own.includes(s.id + ':' + i) ? ' ✓' : ''), 'buy', i)); btn('🚪 Sair', 'out', 0, '#555'); }
   update(dt, t, camera) {
     const G = this.G, p = G.player; if (!p || !G.started) return; const cx = camera.position.x, cz = camera.position.z; let here = null;
-    for (const s of this.shops) { const d = Math.hypot(cx - s.x, cz - s.z); if (!s.g && d < 320) this.build(s); if (!s.g) continue; s.g.visible = d < 420; if (d < 60) this.buildInner(s); else if (d > 100) this.dropInner(s);
+    let b1 = false; for (const s of this.shops) { const d = Math.hypot(cx - s.x, cz - s.z); if (!s.g && d < 320 && !b1) { this.build(s); b1 = true; } if (!s.g) continue; s.g.visible = d < 420; if (d < 60) this.buildInner(s); else if (d > 100) this.dropInner(s);
       const inn = !p.vehicle && this.inside(s, p.x, p.z); if (inn) here = s; s.roof.visible = !inn; if (s.inner && d < 40) this.pose(s, t); }
     if (here !== this.here) { this.here = here; this.quiz = null; this.card._k = null; if (here) this.toast(here.icon + ' ' + here.name + ': “' + here.hi[0] + '”', 2000); }
     { const rm = G.env && G.env.rainMesh; if (rm && (here || this._rain)) { rm.layers.set(here ? 31 : 0); this._rain = !!here; } }

@@ -18,12 +18,12 @@ const KEYS = [ // hora: [fog, hemiSky, hemiGround, sun, sunI, hemiI, exposure, e
   [20.5, '#161a48', '#2e3070', '#24203a', '#9fb4ff', 0.2, 0.45, 0.88, 0.4],
   [24, '#0d1236', '#26306a', '#2a1c38', '#9fb4ff', 0.2, 0.45, 0.88, 0.4],
 ];
-const _ca = new THREE.Color(), _cb = new THREE.Color();
+const _cb = new THREE.Color(), _K = { fog: new THREE.Color(), hs: new THREE.Color(), hg: new THREE.Color(), sun: new THREE.Color(), sunI: 0, hemiI: 0, exp: 0, envI: 0 };
 function sampleKeys(h) {
   let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
   const a = KEYS[i], b = KEYS[i + 1]; const t = smooth(0, 1, (h - a[0]) / (b[0] - a[0]));
-  const col = k => _ca.set(a[k]).lerp(_cb.set(b[k]), t).clone();
-  return { fog: col(1), hs: col(2), hg: col(3), sun: col(4), sunI: lerp(a[5], b[5], t), hemiI: lerp(a[6], b[6], t), exp: lerp(a[7], b[7], t), envI: lerp(a[8], b[8], t) };
+  _K.fog.set(a[1]).lerp(_cb.set(b[1]), t); _K.hs.set(a[2]).lerp(_cb.set(b[2]), t); _K.hg.set(a[3]).lerp(_cb.set(b[3]), t); _K.sun.set(a[4]).lerp(_cb.set(b[4]), t);
+  _K.sunI = lerp(a[5], b[5], t); _K.hemiI = lerp(a[6], b[6], t); _K.exp = lerp(a[7], b[7], t); _K.envI = lerp(a[8], b[8], t); return _K;
 }
 
 // ondas (mesma função usada no JS para barcos)
@@ -137,11 +137,11 @@ export function createEnv(scene, renderer, Q) {
         vec3 sky = mix(uHor*0.85, uZen, pow(up,0.4));
         float neon = uNight*(1.-smoothstep(0.,0.18,up))*0.55; float pk = pow(0.5+0.5*sin(vW.x*0.02+vW.z*0.01),2.); sky += neon*vec3(0.95,0.22,0.7)*pk + neon*vec3(0.08,0.65,0.9)*pow(0.5+0.5*cos(vW.z*0.017),2.)*(1.-pk);
         float depth = 1.; if (vW.x > 330.) depth = clamp((vW.x-uShore)/160.,0.,1.); else if (vW.x>25. || vW.x<-255.) depth = 0.4; else depth = 0.55;
-        vec3 deep = mix(vec3(0.0,0.16,0.26), vec3(0.01,0.05,0.12), uNight);
-        vec3 shallow = mix(vec3(0.08,0.62,0.6), vec3(0.02,0.12,0.18), uNight);
-        vec3 water = mix(shallow, deep, depth) * (0.35 + 0.65*max(uSun.y+0.15,0.15));
+        vec3 deep = mix(vec3(0.0,0.15,0.29), vec3(0.01,0.05,0.13), uNight);
+        vec3 shallow = mix(vec3(0.06,0.68,0.66), vec3(0.02,0.13,0.20), uNight);
+        vec3 water = mix(shallow, deep, pow(depth, 0.85)) * (0.38 + 0.66*max(uSun.y+0.15,0.15));
         vec3 col = mix(water, sky, fres);
-        float sp = pow(max(dot(r, normalize(uSun)),0.), 380.) * 8.0 + pow(max(dot(r, normalize(uSun)),0.), 40.)*0.25;
+        vec3 sunN = normalize(uSun); float sp = pow(max(dot(r, sunN),0.), 420.) * 9.5 + pow(max(dot(r, sunN),0.), 48.)*0.32;
         col += uSunCol*sp*(1.-uRain*0.8);
         if (uDetail > 0.5) { // t435: luz atravessando a crista das ondas (subsurface) + cáusticas no raso — só médio/alto
           float day = max(uSun.y, 0.)*(1.-uNight); float crest = clamp(length(g)*1.3, 0., 1.);
@@ -164,7 +164,7 @@ export function createEnv(scene, renderer, Q) {
   E.setTime = (h) => { E.hour = ((h % 24) + 24) % 24; E._envT = -999; };
   E.setWeather = (w) => { E.weather = w; };
   let envTimer = 0; E._envT = -999;
-  const sunDir = new THREE.Vector3();
+  const sunDir = new THREE.Vector3(), _fogC = new THREE.Color(), _grayC = new THREE.Color(), _white = new THREE.Color(1, 1, 1), _ldTmp = new THREE.Vector3(), _upY = new THREE.Vector3(0, 1, 0), _rx = new THREE.Vector3(), _uy = new THREE.Vector3(), _moonD = new THREE.Vector3();
   E.update = (dt, t, camPos) => {
     E.hour = (E.hour + dt * E.speed) % 24; // speed: horas de jogo por segundo real
     const h = E.hour; const K = sampleKeys(h);
@@ -179,18 +179,18 @@ export function createEnv(scene, renderer, Q) {
     const gray = E.rain * 0.7 + Math.max(0, E.cloud - 0.3) * 0.5;
     su.sunPosition.value.copy(sunDir).multiplyScalar(1000);
     const golden = smooth(0.45, 0.05, sunDir.y) * (1 - E.night); su.turbidity.value = 3 + golden * 5 + gray * 12; su.rayleigh.value = 2.0 + golden * 1.6 + E.night * 1.0 - gray * 1.0; su.mieCoefficient.value = 0.003 + golden * 0.006; su.mieDirectionalG.value = 0.8 + golden * 0.08;
-    const fogC = K.fog.clone().lerp(new THREE.Color(0x8a96a4).multiplyScalar(0.3 + dayAmt * 0.7), gray * 0.7);
+    const fogC = _fogC.copy(K.fog).lerp(_grayC.set(0x8a96a4).multiplyScalar(0.3 + dayAmt * 0.7), gray * 0.7);
     scene.fog.color.copy(fogC); scene.fog.density = Q.fog * (1 + E.rain * 2.2 + E.cloud * 0.3);
     renderer.toneMappingExposure = K.exp * (1 - gray * 0.15) * Q.expo * TM_K;
     // sol/lua
-    const moon = E.night > 0.5; const ld = moon ? sunDir.clone().negate().setY(Math.abs(sunDir.y) * 0.8 + 0.3).normalize() : sunDir.clone().setY(Math.max(sunDir.y, 0.06)).normalize();
+    const moon = E.night > 0.5; const ld = moon ? _ldTmp.copy(sunDir).negate().setY(Math.abs(sunDir.y) * 0.8 + 0.3).normalize() : _ldTmp.copy(sunDir).setY(Math.max(sunDir.y, 0.06)).normalize();
     sun.color.copy(K.sun); sun.intensity = (moon ? 0.16 : K.sunI * dayAmt) * (1 - gray * 0.75);
     // t391: direção da luz em degraus (não "rasteja" a cada quadro) e alvo preso ao texel NO ESPAÇO DA LUZ = sombras sem tremer/piscar
     if (!E._ld || E._ld.angleTo(ld) > 0.012 || moon !== E._ldMoon) { E._ld = (E._ld || new THREE.Vector3()).copy(ld); E._ldMoon = moon; }
     const L = E._ld; sun.target.position.copy(camPos);
     if (Q.shadows) {
       const s = (sun.shadow.camera.right - sun.shadow.camera.left) / Q.shadowSize;
-      const rx = new THREE.Vector3(0, 1, 0).cross(L).normalize(), uy = L.clone().cross(rx).normalize();
+      const rx = _rx.copy(_upY).cross(L).normalize(), uy = _uy.copy(L).cross(rx).normalize();
       const a = Math.round(camPos.dot(rx) / s) * s, b = Math.round(camPos.dot(uy) / s) * s, c = camPos.dot(L);
       sun.target.position.copy(rx.multiplyScalar(a)).addScaledVector(uy, b).addScaledVector(L, c);
     }
@@ -198,10 +198,10 @@ export function createEnv(scene, renderer, Q) {
     hemi.color.copy(K.hs); hemi.groundColor.copy(K.hg); hemi.intensity = K.hemiI * (1 + gray * 0.3) + E.flash * 3;
     scene.environmentIntensity = K.envI * (1 - gray * 0.3) + E.wet * 0.3;
     E.stars.material.opacity = smooth(0.3, 0.95, E.night) * (1 - E.cloud * 0.8); E.stars.position.copy(camPos);
-    E.moon.position.copy(camPos).addScaledVector(sunDir.clone().negate().setY(Math.abs(sunDir.y) * 0.6 + 0.25).normalize(), 2900); E.moon.lookAt(camPos);
+    E.moon.position.copy(camPos).addScaledVector(_moonD.copy(sunDir).negate().setY(Math.abs(sunDir.y) * 0.6 + 0.25).normalize(), 2900); E.moon.lookAt(camPos);
     E.moon.material.opacity = smooth(0.4, 0.9, E.night) * (1 - E.cloud * 0.6);
     sky.position.copy(camPos);
-    if (E.clouds) { const u = E.clouds.material.uniforms; u.uT.value = t % 20000; u.uCover.value = E.cloud; u.uSun.value.copy(sunDir); u.uSunCol.value.copy(K.sun).lerp(new THREE.Color(1, 1, 1), dayAmt * 0.5).multiplyScalar(0.4 + dayAmt * 0.8); u.uShade.value.copy(K.hs).multiplyScalar(0.55 - gray * 0.25); E.clouds.position.x = camPos.x; E.clouds.position.z = camPos.z; }
+    if (E.clouds) { const u = E.clouds.material.uniforms; u.uT.value = t % 20000; u.uCover.value = E.cloud; u.uSun.value.copy(sunDir); u.uSunCol.value.copy(K.sun).lerp(_white, dayAmt * 0.5).multiplyScalar(0.4 + dayAmt * 0.8); u.uShade.value.copy(K.hs).multiplyScalar(0.55 - gray * 0.25); E.clouds.position.x = camPos.x; E.clouds.position.z = camPos.z; }
     // oceano
     const ou = om.uniforms; ou.uT.value = t % 600; { const TAU = Math.PI * 2; ou.uPh.value.set((t * WAVES[0][2]) % TAU, (t * WAVES[1][2]) % TAU, (t * WAVES[2][2]) % TAU, (t * WAVES[3][2]) % TAU); ou.uTa.value = (t * 1.7) % TAU; ou.uTb.value = (t * 1.3) % TAU; ou.uTf.value = (t * 1.6) % TAU; ou.uTn.value = t % 2000; } // fases pequenas: GPUs de celular perdem precisão com sin() de números grandes ou.uSun.value.copy(moon ? ld : sunDir); ou.uSunCol.value.copy(K.sun).multiplyScalar(moon ? 0.3 : dayAmt * 1.2);
     ou.uHor.value.copy(fogC).multiplyScalar(1.05); ou.uZen.value.copy(K.hs).multiplyScalar(0.8 - E.night * 0.5); ou.uNight.value = E.night; ou.uRain.value = E.rain;
@@ -212,7 +212,7 @@ export function createEnv(scene, renderer, Q) {
     E.flash = Math.max(0, E.flash - dt * 3);
     // reflexos: atualiza conforme o tempo passa
     envTimer -= dt;
-    if (Q.env && (envTimer <= 0 && Math.abs(h - E._envT) > 0.5 || Math.abs(h - E._envT) > 1.5)) { envTimer = 12; E._envT = h; E.updateEnv(); } // t391: reflexos regenerados mais raramente (cada troca era um "pisca")
+    if (Q.env && (envTimer <= 0 && Math.abs(h - E._envT) > 1.25 || Math.abs(h - E._envT) > 1.5)) { envTimer = 30; E._envT = h; E.updateEnv(); } // t391: reflexos regenerados mais raramente (cada troca era um "pisca")
     return K;
   };
   return E;

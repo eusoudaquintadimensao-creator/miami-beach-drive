@@ -10,12 +10,12 @@ import { partGeos, poseFor, bodyMat } from './people.js';
 // ---- tema (o Neon Distrito troca só este bloco)
 export const ESPORTES = { name: 'Ilha dos Esportes', sign: 'ILHA DOS ESPORTES', home: 'Solara Ondas', away: 'Brisa FC', mate: 'Teco', wood: 0x8a5a33, wood2: 0x6b4426, sand: 0xe9d6a0, grass: 0x3f9b4a, neon: 0xffc23d, kitA: 0xff5fa2, kitB: 0x2bb3ff, jets: [0xff3fa8, 0x29f0ff], boat: 0xffffff, signBg: '#123a5a', signFg: '#ffd23f' };
 const E = ESPORTES;
-export const ILHA = { x0: 486, x1: 552, z0: -408, z1: -316, y: 0.7, bz: -364, bw: 4.4, bx0: 372, bx1: 394, bx2: 466, top: 8 };
+export const ILHA = { x0: 486, x1: 552, z0: -408, z1: -316, y: 0.7, bz: -364, bw: 4.4, bx0: 372, bx1: 394, bx2: 472, top: 8 };
 export const CAMPO = { cx: 522, cz: -386, hw: 10, hl: 16, gw: 3, gh: 2.2 };
 const I = ILHA, F = CAMPO, hb = I.bw / 2;
 // trechos andáveis: rampa da areia, vão alto (barcos e jet skis passam por baixo), rampa até a ilha, chão da ilha
-PIERS.push({ x0: I.bx0, x1: I.bx1, z0: I.bz - hb, z1: I.bz + hb, ramp: [I.bx0, -0.38, I.bx1, I.top] }, { x0: I.bx1, x1: I.bx2, z0: I.bz - hb, z1: I.bz + hb, y: I.top, over: true },
-  { x0: I.bx2, x1: I.x0, z0: I.bz - hb, z1: I.bz + hb, ramp: [I.bx2, I.top, I.x0, I.y] }, { x0: I.x0, x1: I.x1, z0: I.z0, z1: I.z1, y: I.y });
+PIERS.push({ x0: I.bx0, x1: I.bx1, z0: I.bz - hb, z1: I.bz + hb, ramp: [I.bx0, -0.38, I.bx1, I.top], overY: 3.0 }, { x0: I.bx1, x1: I.bx2, z0: I.bz - hb, z1: I.bz + hb, y: I.top, over: true },
+  { x0: I.bx2, x1: I.x0, z0: I.bz - hb, z1: I.bz + hb, ramp: [I.bx2, I.top, I.x0, I.y], overY: 3.0 }, { x0: I.x0, x1: I.x1, z0: I.z0, z1: I.z1, y: I.y });
 if (BEACH && BEACH.keep) BEACH.keep.push({ x: 381, z: I.bz, hw: 11, hl: 4.5 }); // sem palmeiras/guarda-sóis na rampa
 const COURTS = [{ k: 'volei', x: 503, z: -345, hw: 4.5, hl: 8, col: 0xf0dca8 }, { k: 'basquete', x: 530, z: -342, hw: 7, hl: 10, col: 0x2f6fb0 }, { k: 'tenis', x: 498, z: -386, hw: 5, hl: 8, col: 0xd9774a }];
 const SK = [0xf1c27d, 0x8d5524, 0xc68642, 0xe0ac69, 0x5c3a1e];
@@ -41,8 +41,7 @@ export class Esportes505 {
     const deck = (xa, ya, xb, yb) => { const dx = xb - xa, dy = yb - ya, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx); B.push([(xa + xb) / 2 + Math.sin(a) * 0.2, (ya + yb) / 2 - Math.cos(a) * 0.2, I.bz, L, 0.4, I.bw, E.wood, a]);
       for (const s of [-1, 1]) { B.push([(xa + xb) / 2, (ya + yb) / 2 + 1.0, I.bz + s * (hb - 0.08), L, 0.12, 0.12, E.wood2, a]); for (let u = 0; u <= L; u += 3) { const x = xa + dx * u / L, y = ya + dy * u / L; B.push([x, y + 0.5, I.bz + s * (hb - 0.08), 0.14, 1.0, 0.14, E.wood2]); } } };
     deck(I.bx0, -0.38, I.bx1, I.top); deck(I.bx1, I.top, I.bx2, I.top); deck(I.bx2, I.top, I.x0, I.y);
-    for (let x = I.bx1; x <= I.bx2 + 0.1; x += 12) for (const s of [-1, 1]) { B.push([x, (I.top - 0.4 - 5) / 2, I.bz + s * (hb - 0.3), 0.55, I.top - 0.4 + 5, 0.55, E.wood2]); }
-    for (let x = I.bx1; x <= I.bx2 + 0.1; x += 12) B.push([x, I.top - 0.7, I.bz, 0.4, 0.4, I.bw, E.wood2]);
+    for (const x of [I.bx1, I.bx1 + 20, I.bx1 + 40, I.bx2]) { for (const s of [-1, 1]) B.push([x, (I.top - 0.4 - 5) / 2, I.bz + s * (hb - 0.3), 0.55, I.top - 0.4 + 5, 0.55, E.wood2]); B.push([x, I.top - 0.7, I.bz, 0.4, 0.4, I.bw, E.wood2]); } // t506: vão livre amplo (x 434..472) sem pilares no canal navegável
     for (let x = I.bx1; x <= I.bx2; x += 6) for (const s of [-1, 1]) B.push([x, I.top + 1.35, I.bz + s * (hb - 0.08), 0.1, 0.1, 0.1, E.neon]);
     // campo de futebol
     const Y = I.y + 0.02; B.push([F.cx, Y, F.cz, F.hw * 2 + 2, 0.04, F.hl * 2 + 2, E.grass]);
@@ -127,7 +126,7 @@ export class Esportes505 {
     if (this.kickQ) { this.kickQ = false; this.kickTry = (this.kickTry || 0) + 1; if (d < 1.9 && b.y < I.y + 1.2) { this.kickBall(fx, fz, 17, 3); this.pkicks = (this.pkicks || 0) + 1; } }
     else if (d < 0.95 && mv > 0.5 && b.y < I.y + 0.6) { const tx = P.x + fx * 0.75, tz = P.z + fz * 0.75; b.vx = (tx - b.x) * 7 + fx * mv * 0.6; b.vz = (tz - b.z) * 7 + fz * mv * 0.6; } }
   update(dt, t, camera) {
-    const G = this.G; if (!G.started) return; if (!this.built) { const now = performance.now(); if (!this.t0) this.t0 = now; if (now - this.t0 > 2000) this.build(); return; }
+    const G = this.G; if (!G.started) return; if (!this.built) { const now = performance.now(); if (!this.t0) this.t0 = now; if (now - this.t0 > 2100 && (!G._tryBuild || G._tryBuild())) this.build(); return; }
     const cp = camera.position, vis = Math.hypot(cp.x - 515, cp.z - I.bz) < 520; this.g.visible = vis; const P = G.player, m = this.match;
     const near = !P.vehicle && Math.abs(P.x - F.cx) < F.hw + 4 && Math.abs(P.z - F.cz) < F.hl + 4 && P.y < I.y + 2; this.bPlay.hidden = !(near && !m && !G.paused);
     if (G.paused) return; dt = Math.min(dt, 0.05); this.t += dt;
@@ -154,11 +153,11 @@ export class Esportes505 {
     const tp = P.filter(p => p.c === 't'), T = cb.t; T.t += dt; if (T.t > T.d) { T.t = 0; T.a = 1 - T.a; T.x = COURTS[2].x + (Math.random() - 0.5) * 6; }
     { const A = tp[T.a], Bq = tp[1 - T.a]; Bq.x += ((T.x || Bq.x) - Bq.x) * Math.min(1, dt * 3); Bq.amt = 0.6; Bq.ph += dt * 8; A.amt = 0; A.mode = T.t < 0.25 ? 'jump' : 'walk'; Bq.mode = 'walk'; arc([A.x, I.y + 1.2, A.z], [T.x || Bq.x, I.y + 1.2, Bq.z], T.t / T.d, 2.2); M.makeTranslation(V.x, V.y, V.z); this.balls.setMatrixAt(2, M); }
     this.balls.instanceMatrix.needsUpdate = true; }
-  drawPeople() { const PP = this.parts, B = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+  drawPeople() { const PP = this.parts, t = this._dp || (this._dp = { B: new THREE.Matrix4(), M: new THREE.Matrix4(), Q: new THREE.Quaternion(), V: new THREE.Vector3(), S: new THREE.Vector3(1, 1, 1), up: new THREE.Vector3(0, 1, 0) }), { B, M, Q, V, S, up } = t;
     this.ppl.forEach((p, i) => { const ps = poseFor(p.mode, p.ph + this.t * (p.amt ? 0 : 1), p.amt, 0, p.sty); Q.setFromAxisAngle(up, p.h); V.set(p.x, I.y + 0.04 + ps.yOff, p.z); B.compose(V, Q, S); PP.torso.setMatrixAt(i, B); PP.head.setMatrixAt(i, B); PP.hair.setMatrixAt(i, B);
       for (const [k, sx, a] of [[0, -0.1, ps.legL], [1, 0.1, ps.legR]]) { M.makeRotationX(a).setPosition(sx, 0.93, 0); PP.legs.setMatrixAt(i * 2 + k, M.premultiply(B)); } for (const [k, sx, a] of [[0, -0.27, ps.armL], [1, 0.27, ps.armR]]) { M.makeRotationX(a).setPosition(sx, 1.49, 0); PP.arms.setMatrixAt(i * 2 + k, M.premultiply(B)); } });
     for (const k in PP) PP[k].instanceMatrix.needsUpdate = true; }
-  loopAt(s) { const r = 14, L1 = 130, cx = 460, za = -300, zb = -430, per = 2 * L1 + 2 * Math.PI * r; s = ((s % per) + per) % per;
+  loopAt(s) { const r = 11, L1 = 130, cx = 454, za = -300, zb = -430, per = 2 * L1 + 2 * Math.PI * r; s = ((s % per) + per) % per;
     if (s < L1) return [cx - r, za - s, Math.PI]; s -= L1; if (s < Math.PI * r) { const a = s / r; return [cx - r * Math.cos(a), zb - r * Math.sin(a), Math.PI + a]; } s -= Math.PI * r;
     if (s < L1) return [cx + r, zb + s, 0]; s -= L1; const a = s / r; return [cx + r * Math.cos(a), za + r * Math.sin(a), a]; }
   jetsUpdate(dt) { for (const j of this.jets) { j.s += j.sp * dt; const [x, z, h] = this.loopAt(j.s); j.m.position.set(x, WATER_Y + 0.15 + Math.sin(this.t * 3 + j.s) * 0.06, z); j.m.rotation.set(Math.sin(this.t * 2.3 + j.s) * 0.04, h, 0); } }

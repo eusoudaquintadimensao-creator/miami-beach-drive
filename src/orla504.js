@@ -47,7 +47,7 @@ export class Orla504 {
   }
   update(dt, t, camera) {
     const G = this.G; if (!G.started) return; this.t += dt;
-    if (!this.built) { const C = G.nov && G.nov.get && G.nov.get('cidade'); const now = performance.now(); if (!this.t0) this.t0 = now; if ((C && C.built) || now - this.t0 > 15000) this.build(C); return; }
+    if (!this.built) { const C = G.nov && G.nov.get && G.nov.get('cidade'); const now = performance.now(); if (!this.t0) this.t0 = now; if (((C && C.built) || now - this.t0 > 15000) && (!G._tryBuild || G._tryBuild())) this.build(C); return; }
     const night = (G.env && G.env.night) || 0; this.neonM.color.setScalar(0.55 + 1.6 * night);
     const vis = camera.position.x > 120 && Math.abs(camera.position.z) < 900; for (const m of this.meshes) m.visible = vis;
     this._ck = (this._ck || 0) + dt; if (this._ck > 0.5 && this.ringIM) { this._ck = 0; let ch = false; const Z = this._Z || (this._Z = new THREE.Matrix4().makeScale(0, 0, 0)); // palmeira quebrada apaga o neon
