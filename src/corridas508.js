@@ -545,12 +545,12 @@ export class Corridas508 {
     bar.hidden = true;
     Object.assign(bar.style, {
       position: 'absolute', zIndex: 42, left: '50%', transform: 'translateX(-50%)',
-      top: 'calc(env(safe-area-inset-top,0px) + 52px)',
-      display: 'none', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center',
-      padding: '6px 12px', borderRadius: '999px', background: 'rgba(8,14,26,.90)',
-      border: '1.5px solid ' + T.signBorder, boxShadow: '0 4px 18px rgba(0,0,0,.48)',
-      color: '#fff', font: '700 13px system-ui,sans-serif', pointerEvents: 'auto',
-      maxWidth: '94vw',
+      top: 'calc(env(safe-area-inset-top,0px) + 54px)',
+      display: 'none', alignItems: 'center', gap: '7px', flexWrap: 'nowrap', justifyContent: 'center',
+      padding: '3px 11px', borderRadius: '999px', background: 'rgba(8,14,26,.78)',
+      border: '1px solid ' + T.signBorder, boxShadow: '0 3px 12px rgba(0,0,0,.4)',
+      color: '#fff', font: '700 12px system-ui,sans-serif', pointerEvents: 'none',
+      maxWidth: '94vw', whiteSpace: 'nowrap',
     });
     bar.addEventListener('pointerdown', e => e.stopPropagation());
 
@@ -574,7 +574,11 @@ export class Corridas508 {
       background: 'rgba(220,48,62,.96)', cursor: 'pointer', whiteSpace: 'nowrap',
     });
     this.bExit.addEventListener('click', () => this.stopRace('cancel'));
-    bar.append(this.elPos, this.elCp, this.elTime, dirWrap, this.bExit);
+    bar.append(this.elPos, this.elCp, this.elTime, dirWrap);
+    // t512: o botão grande "✕ Desistir da corrida" saiu da barra; fica oculto (compatibilidade) e
+    // as opções Reiniciar/Desistir ficam no botão compacto do canto superior direito (src/racemenu512.js).
+    this.bExit.hidden = true; this.bExit.style.display = 'none'; this.bExit.tabIndex = -1; this.bExit.setAttribute('aria-hidden', 'true');
+    hud.appendChild(this.bExit);
     hud.appendChild(bar);
 
     // Banner de pódio/chegada (parte inferior, sem cobrir o rosto)

@@ -102,7 +102,7 @@ const FORBIDDEN = /\b(forza|horizon|gta|nfs|marvel|pou|ferrari|lamborghini|porsc
     'clicar em Aceitar corrida a pé inicia corrida no carro ' + JSON.stringify(startedFoot));
 
   // Desistir da primeira corrida para testar aceitar DE CARRO a ~30 m
-  await page.click('#corr508Exit');
+  await page.click('#rm512Btn'); await page.click('#rm512Quit');
   await ev(() => { MBD.sim(4, 1 / 30); });
 
   // 4. Aproximação a ~30 m (29 m) DE CARRO perto de "palmeiras" -> botão aparece -> apertar E inicia corrida
@@ -138,7 +138,7 @@ const FORBIDDEN = /\b(forza|horizon|gta|nfs|marvel|pou|ferrari|lamborghini|porsc
     // Posiciona jogador se aproximando da primeira curva [300, -450] para screenshot e teste de curva
     MBD.teleport(300, -420, Math.PI);
     MBD.sim(10, 1 / 30);
-    const exitBtn = document.getElementById('corr508Exit');
+    const exitBtn = document.getElementById('rm512Btn'); // t512: botão compacto discreto no canto superior direito
     return {
       active: inf2.active,
       cones: inf2.activeCones,
@@ -146,8 +146,8 @@ const FORBIDDEN = /\b(forza|horizon|gta|nfs|marvel|pou|ferrari|lamborghini|porsc
       blockers: inf2.activeBlockers,
       blockerBoxes: inf2.blockerBoxes,
       hasCol,
-      exitVisible: !!(exitBtn && !exitBtn.hidden),
-      exitTxt: exitBtn ? exitBtn.textContent : '',
+      exitVisible: !!(exitBtn && !document.getElementById('rm512').hidden && document.getElementById('corr508Exit').hidden),
+      exitTxt: document.getElementById('rm512Quit').textContent,
     };
   });
   ok(propsCheck.active && propsCheck.active.id === 'palmeiras' &&
@@ -171,7 +171,7 @@ const FORBIDDEN = /\b(forza|horizon|gta|nfs|marvel|pou|ferrari|lamborghini|porsc
   ok(turnDrive.dist > 4, 'direção em curva na corrida sem travamento ' + JSON.stringify(turnDrive));
 
   // 6. Testar botão "✕ Desistir da corrida" limpando tudo
-  await page.click('#corr508Exit');
+  await page.click('#rm512Btn'); await page.click('#rm512Quit');
   const afterQuit = await ev(() => {
     MBD.sim(6, 1 / 30);
     const C = MBD.nov().get('corridas');
