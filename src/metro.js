@@ -5,7 +5,7 @@
 // para as janelas), sente para ver a cidade passando e desça na outra estação. Interior e passageiros só existem
 // perto do trem. Duas lanchas passam por baixo do viaduto.
 import * as THREE from 'three';
-import { addBox, HOOKS, surfaceY, WATER_Y, isRoad, BOXES } from './world.js';
+import { addBox, HOOKS, surfaceY, WATER_Y, isRoad, BOXES, inTrackZone } from './world.js';
 import { canvasTex } from './util.js';
 import { partGeos, poseFor, bodyMat } from './people.js';
 
@@ -79,7 +79,7 @@ export class Metro {
     this.stations = ST; this.len = PATH.len; this.cycle = CYCLE;
     // colunas ao longo da volta (fora das ruas, dos prédios e das plataformas); em terra barram todo mundo, na água só os barcos
     this.cols = []; let s = 0; const nearSt = (s) => ST.some(t => sDist(s, t.s) < HL + NOSE + 8);
-    const okAt = (x, z) => { for (const [ox, oz] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) if (isRoad(x + ox, z + oz)) return false; for (const b of BOXES) { if (b.boatOnly || b.h < 1) continue; if (x > b.x0 - 2 && x < b.x1 + 2 && z > b.z0 - 2 && z < b.z1 + 2) return false; } return true; };
+    const okAt = (x, z) => { if (inTrackZone(x, z, 6)) return false; try { if (this.G.serp && this.G.serp.locate) { const ls = this.G.serp.locate(x, z); if (ls && Math.abs(ls.lat) < 15.5) return false; } } catch (e) { } for (const [ox, oz] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) if (isRoad(x + ox, z + oz)) return false; for (const b of BOXES) { if (b.boatOnly || b.h < 1) continue; if (x > b.x0 - 2 && x < b.x1 + 2 && z > b.z0 - 2 && z < b.z1 + 2) return false; } return true; };
     while (s < PATH.len) { let got = null; if (!nearSt(s)) for (const o of [0, 3, -3, 6, -6, 9, -9, 12, -12]) { const q = pathAt(s + o); if (okAt(q.x, q.z)) { got = { x: q.x, z: q.z, h: q.h, s: s + o }; break; } }
       if (got) { got.gy = Math.max(WATER_Y - 3, surfaceY(got.x, got.z)); got.water = got.gy < -0.45; this.cols.push(got); s = got.s + 34; } else s += 5; }
     for (const c of this.cols) addBox(c.x - 0.9, c.z - 0.9, c.x + 0.9, c.z + 0.9, M.yB, c.water);

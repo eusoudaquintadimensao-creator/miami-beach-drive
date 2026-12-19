@@ -15,7 +15,8 @@ function modes(G) {
   const C = festival(G);
   return [
     { key: 'festival', on: () => !!(C && C.active), restart: () => { C.startRace(C.active.race.id); }, quit: () => C.stopRace('cancel') },
-    { key: 'race', on: () => !!(G.race && G.race.active && G.race.state !== 'menu'), restart: () => { const R = G.race; $('raceQuit').hidden = true; $('raceEnd').hidden = true; G.paused = false; R.start(R.mode || 'race'); }, quit: () => { $('raceQuit').hidden = true; G.race.leave(); } },
+    { key: 'race', on: () => !!(G.race && G.race.active && G.race.state !== 'menu'), restart: () => { const R = G.race; $('raceQuit').hidden = true; $('raceEnd').hidden = true; G.paused = false; R.start(R.mode || 'race'); }, quit: () => { $('raceQuit').hidden = true; G.race.leave(); }, exit: () => { $('raceQuit').hidden = true; G.race.leaveCircuit(); } },
+    { key: 'serp', on: () => !!(G.serp && G.serp.on), restart: () => G.serp.restart(), quit: () => G.serp.quitSession(), exit: () => G.serp.leaveCircuit() },
     { key: 'street', on: () => !!(G.street && G.street.race), restart: () => {
         const S = G.street, R = S.race, ri = R.ri, r = R.r, RT = ROUTES[ri];
         S.end(false, '🔄 Reiniciando o racha');
@@ -31,6 +32,8 @@ function modes(G) {
         const M = G.missions, race = M.active.race; const s = M.starts.find(st => st.type === 'corrida' && st.race === race);
         M.cancel('🔄 Reiniciando a corrida'); if (s) M.start(s);
       }, quit: () => G.missions.cancel('🏳️ Você saiu da corrida') },
+    { key: 'raceZone', onlyExit: true, on: () => !!(G.race && !G.race.active && G.race.inside && G.race.inside()), exit: () => G.race.leaveCircuit() },
+    { key: 'serpZone', onlyExit: true, on: () => !!(G.serp && !G.serp.on && G.serp.inside && G.serp.inside()), exit: () => G.serp.leaveCircuit() },
   ];
 }
 function reaccept(o, how) {
@@ -49,7 +52,7 @@ const CSS = '' +
   '#rm512Menu{position:absolute;top:calc(100% + 5px);right:0;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:14px;background:rgba(10,16,28,.88);border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.45)}' +
   '#rm512Menu[hidden]{display:none!important}' +
   '#rm512Menu button{height:36px;min-width:168px;padding:0 12px;border-radius:10px;border:0;color:#fff;font:800 13px system-ui,sans-serif;text-align:left;cursor:pointer;white-space:nowrap}' +
-  '#rm512Unstuck{background:rgba(22,152,118,.94)}#rm512Restart{background:rgba(38,120,214,.92)}#rm512Quit{background:rgba(200,48,62,.92)}' +
+  '#rm512Unstuck{background:rgba(22,152,118,.94)}#rm512Restart{background:rgba(38,120,214,.92)}#rm512Quit{background:rgba(200,48,62,.92)}#rm512Exit{background:rgba(214,104,24,.94)}' +
   'body.rm512On #ponteQuit{display:none!important}';
 
 export class RaceMenu512 {
@@ -68,7 +71,8 @@ export class RaceMenu512 {
     const bu = this.bUnstuck = document.createElement('button'); bu.id = 'rm512Unstuck'; bu.type = 'button'; bu.textContent = '🚗 Reposicionar carro';
     const br = this.bRestart = document.createElement('button'); br.id = 'rm512Restart'; br.type = 'button'; br.textContent = '🔄 Reiniciar corrida';
     const bq = this.bQuit = document.createElement('button'); bq.id = 'rm512Quit'; bq.type = 'button'; bq.textContent = '✕ Desistir da corrida';
-    menu.append(bu, br, bq); root.append(b, menu);
+    const be = this.bExit = document.createElement('button'); be.id = 'rm512Exit'; be.type = 'button'; be.textContent = '🚪 Sair do circuito'; be.hidden = true;
+    menu.append(bu, br, bq, be); root.append(b, menu);
     ($('hud') || document.body).appendChild(root);
     root.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     root.addEventListener('touchstart', (ev) => ev.stopPropagation(), { passive: true });
@@ -76,6 +80,7 @@ export class RaceMenu512 {
     bu.addEventListener('click', (ev) => { ev.stopPropagation(); this.unstuck(); });
     br.addEventListener('click', (ev) => { ev.stopPropagation(); this.restart(); });
     bq.addEventListener('click', (ev) => { ev.stopPropagation(); this.quit(); });
+    be.addEventListener('click', (ev) => { ev.stopPropagation(); this.exit(); });
     this._outside = (ev) => { if (this.open && !root.contains(ev.target)) this.setOpen(false); };
     addEventListener('pointerdown', this._outside, true);
   }
@@ -109,16 +114,38 @@ export class RaceMenu512 {
   }
 
   quit() {
-    const m = this.active(); this.setOpen(false); if (!m) return false;
+    const m = this.active(); this.setOpen(false); if (!m || !m.quit) return false;
     try { m.quit(); } catch (e) { console.warn('rm512 quit', e); }
     this.update();
     return true;
+  }
+
+  exit() {
+    const m = this.active(); this.setOpen(false); if (!m || !m.exit) return false;
+    try { m.exit(); } catch (e) { console.warn('rm512 exit', e); }
+    this.update();
+    return true;
+  }
+
+  syncButtons(m) {
+    if (!m) return;
+    const hasCar = !!(this.G.player && this.G.player.vehicle);
+    this.bUnstuck.hidden = !!(m.onlyExit && !hasCar);
+    this.bRestart.hidden = !m.restart;
+    this.bQuit.hidden = !m.quit;
+    this.bExit.hidden = !m.exit;
+  }
+
+  menuH() {
+    const n = [this.bUnstuck, this.bRestart, this.bQuit, this.bExit].filter(x => !x.hidden).length || 3;
+    return n * 36 + Math.max(0, n - 1) * 5 + 14;
   }
 
   update() {
     const G = this.G;
     const m = G.started ? this.active() : null;
     const key = m ? m.key : '';
+    if (m) this.syncButtons(m);
     if (key !== this.cur) {
       this.cur = key;
       this.root.hidden = !m;
@@ -175,8 +202,9 @@ export class RaceMenu512 {
         if (left < W * 0.56) continue;
         const box = { left, right: left + bw, top: tp, bottom: tp + bh };
         if (obs.some(o => hit(box, o, 4))) continue;
-        const below = { left: box.right - 186, right: box.right, top: box.bottom + 5, bottom: box.bottom + 5 + 134 };
-        const side = { left: box.left - 6 - 186, right: box.left - 6, top: box.top, bottom: box.top + 134 };
+        const mh = this.menuH();
+        const below = { left: box.right - 186, right: box.right, top: box.bottom + 5, bottom: box.bottom + 5 + mh };
+        const side = { left: box.left - 6 - 186, right: box.left - 6, top: box.top, bottom: box.top + mh };
         const fits = (!obs.some(o => hit(below, o, 4)) && below.bottom <= H - 2) || (!obs.some(o => hit(side, o, 4)) && side.left > 2);
         if (!fallback) fallback = { rt, tp };
         if (fits) { best = { rt, tp }; break; }

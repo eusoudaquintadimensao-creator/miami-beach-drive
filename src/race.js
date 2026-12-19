@@ -2,6 +2,7 @@
 // nitro, drift com pontuação, recorde de volta salvo no aparelho e tela de chegada. Sem violência: encostou, cada um segue.
 import { Vehicle, SPECS, RACE_CARS, LIVERIES, raceTune } from './vehicles.js';
 import { TRACK } from './track.js';
+import { inTrackZone } from './world.js';
 import { clamp, angDiff } from './util.js';
 import { respawnFade } from './driveui.js';
 const $ = (id) => document.getElementById(id);
@@ -193,14 +194,44 @@ export class Race {
     this.car.place(p.x, p.z, p.h); this.car.drifting = false; this.car.yawV = 0; this.G.player.x = p.x; this.G.player.z = p.z; this.G.snapCam(); this.offT = 0; this.stuckT = 0; this.wrongT = 0; this.lastS = s; this.hint = p.i;
     this.G.ui.toast(auto ? '↺ De volta à pista' : '↺ Carro reposicionado', 1400);
   }
-  leave() {
+  inside() {
+    const G = this.G, v = G.player && G.player.vehicle;
+    if (v && (v.spec.boat || v.spec.air)) return false;
+    const x = v ? v.x : (G.player ? G.player.x : 0);
+    const z = v ? v.z : (G.player ? G.player.z : 0);
+    return inTrackZone(x, z);
+  }
+  _placeOutside() {
+    const G = this.G;
+    // Estrada do Pântano, fora de TRACK_ZONE (z1=-443), sentido sul (cidade)
+    const ex = TRACK.entrance.x, ez = -408, eh = 0;
+    const v = G.player && G.player.vehicle;
+    if (v && !v.spec.boat && !v.spec.air) {
+      v.place(ex, ez, eh); v.drifting = false; v.yawV = 0;
+      v.vf = 0; v.vx = 0; v.vz = 0; v.sync(0);
+      G.player.x = ex; G.player.z = ez; G.player.h = eh;
+    } else {
+      if (v) G.leaveCar(true);
+      G.placeOnFoot(ex, ez, eh);
+    }
+    G.camYaw = eh; G.snapCam();
+  }
+  leave(forceOutside = false) {
     const G = this.G; this.clearRivals(); $('raceSel').hidden = $('raceEnd').hidden = $('raceQuit').hidden = $('raceHud').hidden = true; $('hud').classList.remove('ghide');
     if (G.player.vehicle === this.car) G.leaveCar(true); if (this.car) { this.car.dispose(G.scene); this.car = null; }
     this.state = 'idle'; G.paused = false; G.raceMenu = false; this.T.setLights(0, false); this.T.highlight(-1);
     const pv = this.prev; this.prev = null;
-    if (pv && pv.veh && G.vehicles.includes(pv.veh)) { G.player.x = pv.veh.x; G.player.z = pv.veh.z; G.enterCar(pv.veh); }
-    else if (pv) G.placeOnFoot(pv.x, pv.z, pv.h);
+    const pvInside = !pv || (pv.veh ? inTrackZone(pv.veh.x, pv.veh.z) : inTrackZone(pv.x, pv.z));
+    if (!forceOutside && !pvInside && pv.veh && G.vehicles.includes(pv.veh)) { G.player.x = pv.veh.x; G.player.z = pv.veh.z; G.enterCar(pv.veh); }
+    else if (!forceOutside && !pvInside) G.placeOnFoot(pv.x, pv.z, pv.h);
+    else this._placeOutside();
     G.snapCam(); G.drift.reset();
+  }
+  leaveCircuit() {
+    const G = this.G;
+    if (this.active || this.state !== 'idle') this.leave(true);
+    else this._placeOutside();
+    G.ui.toast('🚪 Você saiu do circuito', 2400);
   }
   // ------------------------------------------------ rivais (IA no traçado, com linha de corrida, frenagem nas curvas e ultrapassagem)
   ai(dt) {

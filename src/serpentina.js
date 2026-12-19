@@ -242,7 +242,7 @@ export class Serpentina {
       const loc = v && !v.spec.boat && !v.spec.air ? this.locate(v.x, v.z, this.hint) : null;
       const on = !!(loc && Math.abs(loc.lat) < D.wall + 4);
       if (on) { this.hint = loc.i; this.leftT = 0; }
-      else if (this.on) { this.leftT += dt; if (this.leftT > 6) this.endSession(); }
+      else if (this.on) { this.leftT += dt; if (this.leftT > 1.5) this.endSession(); }
       this.hud();
       return;
     }
@@ -250,20 +250,74 @@ export class Serpentina {
     // sessão de pontuação: começa ao entrar na pista de carro, fecha ao sair
     const v = G.player.vehicle; const loc = v && !v.spec.boat && !v.spec.air ? this.locate(v.x, v.z, this.hint) : null;
     const on = !!(loc && Math.abs(loc.lat) < D.wall + 4);
-    if (on) { this.hint = loc.i; this.leftT = 0; if (!this.on) { this.on = true; this.session = G.drift.total; this.stuckT = 0; G.ui.toast('🏎️ Sessão de drift no Circuito Solara Bay! Pontos valem o recorde da pista.', 2600); } }
-    else if (this.on) { this.leftT += dt; if (this.leftT > 6) this.endSession(); }
+    if (!on) this._quitHold = false;
+    if (on) { this.hint = loc.i; this.leftT = 0; if (!this.on && !this._quitHold) { this.on = true; this.session = G.drift.total; this.stuckT = 0; G.ui.toast('🏎️ Sessão de drift no Circuito Solara Bay! Pontos valem o recorde da pista.', 2600); } }
+    else if (this.on) { this.leftT += dt; if (this.leftT > 1.5) this.endSession(); }
     if (this.on && v) this._maybeRespawn(dt, v, loc, on, D);
     this.hud();
   }
+  inside() {
+    const G = this.G, v = G.player && G.player.vehicle;
+    if (v && (v.spec.boat || v.spec.air)) return false;
+    const x = v ? v.x : (G.player ? G.player.x : 0);
+    const z = v ? v.z : (G.player ? G.player.z : 0);
+    return inSerpZone(x, z);
+  }
+  restart() {
+    const G = this.G, v = G.player && G.player.vehicle;
+    const p = this.at(8, 0);
+    if (v && !v.spec.boat && !v.spec.air) {
+      v.place(p.x, p.z, p.h); v.drifting = false; v.yawV = 0;
+      v.vf = 0; v.vx = 0; v.vz = 0; v.sync(0);
+      G.player.x = p.x; G.player.z = p.z; G.player.h = p.h;
+    } else {
+      G.placeOnFoot(p.x, p.z, p.h);
+    }
+    G.camYaw = p.h; if (G.snapCam) G.snapCam();
+    G.drift.reset();
+    this._quitHold = false; this.session = G.drift.total; this.on = true; this.leftT = 0; this.stuckT = 0; this._fading = false;
+    this.hud(true);
+  }
+  quitSession() {
+    this._quitHold = true; this.stuckT = 0; this._fading = false;
+    if (this.on) {
+      this.on = false; this.leftT = 0;
+      this.G.drift.reset();
+      this.hud(true);
+      this.G.ui.toast('🏳️ Corrida no Circuito Solara Bay encerrada · use 🚪 Sair do circuito para voltar à cidade', 2800);
+    }
+  }
+  leaveCircuit() {
+    const G = this.G;
+    this._quitHold = false; this.on = false; this.leftT = 0; this.stuckT = 0; this._fading = false;
+    G.drift.reset();
+    this.hud(true);
+    // Via firme e livre na Av. 5 Centro, fora de SERP_ZONE (z0=575)
+    const ex = SERP.entrance.x, ez = 540, eh = Math.PI;
+    const v = G.player && G.player.vehicle;
+    if (v && !v.spec.boat && !v.spec.air) {
+      v.place(ex, ez, eh); v.drifting = false; v.yawV = 0;
+      v.vf = 0; v.vx = 0; v.vz = 0; v.sync(0);
+      G.player.x = ex; G.player.z = ez; G.player.h = eh;
+    } else {
+      if (v) G.leaveCar(true);
+      G.placeOnFoot(ex, ez, eh);
+    }
+    G.camYaw = eh; if (G.snapCam) G.snapCam();
+    G.ui.toast('🚪 Você saiu do Circuito Solara Bay', 2400);
+  }
   _maybeRespawn(dt, v, loc, on, D) {
     const G = this.G;
-    const off = !on || (loc && Math.abs(loc.lat) > D.halfW + 2);
+    // t516: nunca puxar de volta para a pista quem está saindo pelo portão ou já saiu da faixa
+    const nearExit = inGap(v.x, v.z) || (v.z < D.gap.z1 + 14 && Math.abs(v.x - D.entrance.x) < 28);
+    if (!on || nearExit) { this.stuckT = 0; return; }
+    const off = !!(loc && Math.abs(loc.lat) > D.halfW + 2);
     const stuck = v.speed < 2.2 && (v.hitT > 0 || off || v.speed < 0.5);
     if (off || stuck) this.stuckT = (this.stuckT || 0) + dt; else this.stuckT = Math.max(0, (this.stuckT || 0) - dt * 2);
     if (this.stuckT > 1 && !this._fading) {
       this._fading = true; this.stuckT = 0;
       respawnFade(() => {
-        if (!G.player.vehicle) { this._fading = false; return; }
+        if (!G.player.vehicle || !this.on) { this._fading = false; return; }
         const L = this.locate(v.x, v.z, this.hint) || loc;
         const p = this.at(L ? L.s : 8, 0);
         v.place(p.x, p.z, p.h); v.drifting = false; v.yawV = 0;
