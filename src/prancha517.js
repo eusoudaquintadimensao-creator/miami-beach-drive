@@ -1,0 +1,532 @@
+// t517: Corrida a pé (Sprint: Shift / botão "🏃 Correr") + Prancha voadora com fogo na ponta traseira
+// (botão "🛹 Prancha" / tecla U, sobe até 45 m sobre terra e mar, turbo com Shift, pouso seguro em solo firme).
+// Carregado via lazy-load (src/t483.js) após JOGAR para manter o carregamento inicial leve (t432).
+import * as THREE from 'three';
+import { clamp, lerp, angDiff } from './util.js';
+import { BOUNDS, WATER_Y, surfaceY, collide, walkable, rayBlock } from './world.js';
+
+const $ = (id) => document.getElementById(id);
+const IS_NEON = false;
+const TRANSIENT = new Set(['toast', 'big', 'note', 'prompt', 'say', 'talk', 'radioSub', 'bfPop', 'turnCue']);
+
+const CSS = '' +
+  '#prancha517{position:absolute;z-index:44;pointer-events:auto;display:flex;gap:6px;align-items:center;flex-wrap:nowrap}' +
+  '#prancha517[hidden]{display:none!important}' +
+  '#prancha517 button{height:34px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.38);background:rgba(10,16,28,.64);color:#fff;font:800 12.5px system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(0,0,0,.35);white-space:nowrap;user-select:none;-webkit-user-select:none;touch-action:none}' +
+  '#prancha517 button[hidden]{display:none!important}' +
+  '#prancha517 button:hover{background:rgba(14,22,38,.86)}' +
+  '#p517Sprint.on{background:rgba(22,168,108,.92);border-color:rgba(180,255,220,.75);box-shadow:0 0 12px rgba(28,210,130,.45)}' +
+  '#p517Board.on{background:rgba(226,112,24,.94);border-color:rgba(255,224,150,.85);box-shadow:0 0 14px rgba(255,126,34,.5)}' +
+  '#p517Up{background:rgba(36,122,218,.88)}#p517Down{background:rgba(116,74,196,.88)}';
+
+export class Prancha517 {
+  constructor(G) {
+    this.G = G;
+    this.on = false;
+    this.sprint = false;
+    this.holdUp = false;
+    this.holdDown = false;
+    this.flameScale = 0.72;
+    this.speed = 0;
+    this._t = 0;
+    this._bank = 0;
+    this._pitch = 0;
+    this._sig = '';
+    this._lastFirm = { x: 0, z: 0 };
+    this._tmp = new THREE.Vector3();
+    this._camPos = new THREE.Vector3();
+    this._camLook = new THREE.Vector3();
+    this._camInit = false;
+    this._keys = new Set();
+
+    this._buildMesh();
+    this._buildUI();
+    this._bindKeys();
+  }
+
+  _buildMesh() {
+    const g = this.board = new THREE.Group();
+    g.visible = false;
+
+    const deckMat = new THREE.MeshStandardMaterial({
+      color: IS_NEON ? 0x1b2234 : 0xf4f6fa,
+      roughness: 0.25,
+      metalness: IS_NEON ? 0.65 : 0.35,
+    });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x151820, roughness: 0.82, metalness: 0.15 });
+    const trimMat = new THREE.MeshBasicMaterial({ color: IS_NEON ? 0x26f0ff : 0xffb838, toneMapped: false });
+    const accentMat = new THREE.MeshBasicMaterial({ color: IS_NEON ? 0xffc83d : 0x22e3d4, toneMapped: false });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x2c3240, roughness: 0.35, metalness: 0.85 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 1.55), deckMat);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2), deckMat);
+    nose.scale.set(0.92, 0.16, 1.0);
+    nose.position.set(0, 0.01, 0.96);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.075, 0.32), deckMat);
+    tail.position.set(0, 0, -0.84);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 1.24), gripMat);
+    grip.position.set(0, 0.045, 0.02);
+
+    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.045, 1.52), trimMat);
+    railL.position.set(-0.295, 0.0, 0.0);
+    const railR = railL.clone();
+    railR.position.x = 0.295;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 1.3), accentMat);
+    stripe.position.set(0, 0.046, 0.05);
+
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.32), metalMat);
+    finL.position.set(-0.22, -0.04, -0.78);
+    finL.rotation.z = 0.28;
+    const finR = finL.clone();
+    finR.position.x = 0.22;
+    finR.rotation.z = -0.28;
+
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.145, 0.24, 14).rotateX(Math.PI / 2), metalMat);
+    nozzle.position.set(0, -0.01, -1.02);
+    const nozzleGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.04, 14).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffd26a, toneMapped: false }));
+    nozzleGlow.position.set(0, -0.01, -1.12);
+
+    g.add(body, nose, tail, grip, railL, railR, stripe, finL, finR, nozzle, nozzleGlow);
+
+    // Jato de fogo multicamada saindo da ponta traseira (-Z)
+    const flameGroup = this.flameGroup = new THREE.Group();
+    flameGroup.position.set(0, -0.01, -1.12);
+    const fMat = (col, op) => new THREE.MeshBasicMaterial({
+      color: col, transparent: true, opacity: op,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+    });
+    const mkCone = (r, len, col, op) => {
+      const geo = new THREE.ConeGeometry(r, len, 12, 1, true);
+      geo.translate(0, -len / 2, 0);
+      geo.rotateX(Math.PI / 2);
+      return new THREE.Mesh(geo, fMat(col, op));
+    };
+    this.flameOuter = mkCone(0.18, 1.35, 0xff3b00, 0.58);
+    this.flameMid = mkCone(0.125, 1.02, 0xff8418, 0.86);
+    this.flameCore = mkCone(0.072, 0.68, 0xfff7c8, 0.96);
+    this.flameBulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), fMat(0xffe07a, 0.9));
+    this.flameBulb.position.set(0, 0, -0.05);
+    flameGroup.add(this.flameOuter, this.flameMid, this.flameCore, this.flameBulb);
+    g.add(flameGroup);
+
+    const N = 16;
+    this._sparkN = N;
+    const sGeo = new THREE.SphereGeometry(0.042, 6, 5);
+    const sMat = new THREE.MeshBasicMaterial({
+      color: 0xffb347, transparent: true, opacity: 0.9,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    });
+    this.sparks = new THREE.InstancedMesh(sGeo, sMat, N);
+    this.sparks.frustumCulled = false;
+    this._sparkM = new THREE.Matrix4();
+    this._sparkQ = new THREE.Quaternion();
+    this._sparkP = new THREE.Vector3();
+    this._sparkS = new THREE.Vector3();
+    flameGroup.add(this.sparks);
+
+    this.G.scene.add(g);
+  }
+
+  _buildUI() {
+    if (!$('prancha517Css')) {
+      const st = document.createElement('style');
+      st.id = 'prancha517Css';
+      st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+    const root = this.root = document.createElement('div');
+    root.id = 'prancha517';
+    root.hidden = true;
+
+    const bs = this.bSprint = document.createElement('button');
+    bs.id = 'p517Sprint'; bs.type = 'button'; bs.textContent = '🏃 Correr';
+    bs.setAttribute('aria-pressed', 'false');
+
+    const bb = this.bBoard = document.createElement('button');
+    bb.id = 'p517Board'; bb.type = 'button'; bb.textContent = '🛹 Prancha';
+    bb.setAttribute('aria-pressed', 'false');
+
+    const bu = this.bUp = document.createElement('button');
+    bu.id = 'p517Up'; bu.type = 'button'; bu.textContent = '▲ Subir'; bu.hidden = true;
+
+    const bd = this.bDown = document.createElement('button');
+    bd.id = 'p517Down'; bd.type = 'button'; bd.textContent = '▼ Descer'; bd.hidden = true;
+
+    root.append(bs, bb, bu, bd);
+    ($('hud') || document.body).appendChild(root);
+
+    root.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    root.addEventListener('touchstart', (ev) => ev.stopPropagation(), { passive: true });
+
+    bs.addEventListener('click', (ev) => { ev.stopPropagation(); this.setSprint(!this.sprint); });
+    bb.addEventListener('click', (ev) => { ev.stopPropagation(); this.toggle(); });
+
+    const bindHold = (el, prop) => {
+      const on = (ev) => { ev.stopPropagation(); ev.preventDefault(); this[prop] = true; };
+      const off = (ev) => { if (ev) ev.stopPropagation(); this[prop] = false; };
+      el.addEventListener('pointerdown', on);
+      el.addEventListener('pointerup', off);
+      el.addEventListener('pointercancel', off);
+      el.addEventListener('pointerleave', off);
+    };
+    bindHold(bu, 'holdUp');
+    bindHold(bd, 'holdDown');
+  }
+
+  _bindKeys() {
+    this._onKD = (e) => {
+      this._keys.add(e.code);
+      if (!this.G.started || this.G.paused || this.G.garageOpen || this.G.raceMenu || this.G.phoneOpen || this.G.rotaOpen) return;
+      const tg = e.target;
+      if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
+      if (e.code === 'KeyU' && !e.repeat) this.toggle();
+    };
+    this._onKU = (e) => { this._keys.delete(e.code); };
+    this._onBlur = () => { this._keys.clear(); this.holdUp = false; this.holdDown = false; };
+    addEventListener('keydown', this._onKD);
+    addEventListener('keyup', this._onKU);
+    addEventListener('blur', this._onBlur);
+  }
+
+  setSprint(v) {
+    this.sprint = !!v;
+    this.G.sprintOn = this.sprint;
+    this.bSprint.classList.toggle('on', this.sprint);
+    this.bSprint.setAttribute('aria-pressed', this.sprint ? 'true' : 'false');
+    return this.sprint;
+  }
+
+  _raceBlocking() {
+    const G = this.G;
+    if (G.race && G.race.active) return true;
+    if (G.street && G.street.race) return true;
+    if (G.ponte && G.ponte.on) return true;
+    if (G.boatRace && G.boatRace.race) return true;
+    if (G.mar && G.mar.race) return true;
+    if (G.jetRace && G.jetRace.race) return true;
+    try {
+      const c = G.nov && G.nov.get && G.nov.get('corridas');
+      if (c && c.active) return true;
+    } catch (e) { }
+    return false;
+  }
+
+  canUse() {
+    const G = this.G;
+    if (!G.started || G.paused || G.garageOpen || G.raceMenu || G.phoneOpen || G.rotaOpen || G.homeIntro) return false;
+    if (G.player && G.player.vehicle) return false;
+    if (G.talk && G.talk.cur) return false;
+    if (this._raceBlocking()) return false;
+    return true;
+  }
+
+  toggle() { return this.set(!this.on); }
+
+  set(v, silent = false) {
+    const G = this.G, p = G.player;
+    const next = !!v;
+    if (next === this.on) return this.on;
+    if (next) {
+      if (!this.canUse()) return false;
+      if (G.jet && G.jet.on) G.jet.set(false, true);
+      if (this.sprint) this.setSprint(false);
+      this.on = true;
+      this.holdUp = false; this.holdDown = false;
+      this._bank = 0; this._pitch = 0; this._camInit = false;
+      if (surfaceY(p.x, p.z) >= -0.3 && walkable(p.x, p.z)) this._lastFirm = { x: p.x, z: p.z };
+      const floor = Math.max(surfaceY(p.x, p.z), WATER_Y);
+      p.y = Math.max(p.y, floor + 1.05);
+      p.vy = 0; p.grounded = false; p.swim = false; p.inWater = false; p.wade = 0;
+      this.board.visible = true;
+      this._syncBoard(0, 0, false);
+      if (!silent && G.ui) G.ui.toast('🛹 Prancha voadora ativada · Espaço/▲ sobe · C/▼ desce · Shift turbo · U descer', 2800);
+    } else {
+      this.on = false;
+      this.holdUp = false; this.holdDown = false;
+      this.board.visible = false;
+      this.speed = 0;
+      let lx = p.x, lz = p.z;
+      const isFirm = (x, z) => surfaceY(x, z) >= -0.25 && walkable(x, z);
+      if (!isFirm(lx, lz)) {
+        let found = false;
+        for (let r = 4; r <= 60 && !found; r += 4) {
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * Math.PI * 2;
+            const tx = lx + Math.sin(a) * r, tz = lz + Math.cos(a) * r;
+            if (isFirm(tx, tz)) { lx = tx; lz = tz; found = true; break; }
+          }
+        }
+        if (!found && isFirm(this._lastFirm.x, this._lastFirm.z)) { lx = this._lastFirm.x; lz = this._lastFirm.z; }
+      }
+      p.x = lx; p.z = lz;
+      p.y = Math.max(0, surfaceY(lx, lz));
+      p.vx = 0; p.vy = 0; p.vz = 0; p.grounded = true; p.swim = false; p.inWater = false;
+      if (G.hero && G.hero.g) {
+        G.hero.g.position.set(p.x, p.y, p.z);
+        G.hero.g.rotation.set(0, p.h, 0);
+      }
+      if (!silent && G.ui) G.ui.toast('🦶 Você desceu da prancha voadora', 1800);
+    }
+    this._syncUI();
+    this._sig = '';
+    if (!this.root.hidden) this.place();
+    return this.on;
+  }
+
+  _syncUI() {
+    const show = this.on || this.canUse();
+    this.root.hidden = !show;
+    if (!show) return;
+    this.bSprint.hidden = this.on;
+    this.bUp.hidden = !this.on;
+    this.bDown.hidden = !this.on;
+    this.bBoard.textContent = this.on ? '🛹 Descer' : '🛹 Prancha';
+    this.bBoard.classList.toggle('on', this.on);
+    this.bBoard.setAttribute('aria-pressed', this.on ? 'true' : 'false');
+    const shiftHeld = this._keys.has('ShiftLeft') || this._keys.has('ShiftRight') || (window.MBD && window.MBD.keys && (window.MBD.keys.has('ShiftLeft') || window.MBD.keys.has('ShiftRight')));
+    this.bSprint.classList.toggle('on', this.sprint || !!shiftHeld);
+  }
+
+  _syncBoard(dt, accelK, turbo) {
+    const G = this.G, p = G.player, hero = G.hero;
+    this._t += Math.max(0.001, dt);
+    const bob = Math.sin(this._t * 4.4) * 0.065;
+    const by = p.y - 0.06 + bob;
+
+    this.board.position.set(p.x, by, p.z);
+    this.board.rotation.order = 'YXZ';
+    this.board.rotation.y = p.h;
+    this.board.rotation.x = this._pitch;
+    this.board.rotation.z = this._bank;
+
+    if (hero && hero.g) {
+      hero.g.position.set(p.x, by + 0.05, p.z);
+      hero.g.rotation.order = 'YXZ';
+      hero.g.rotation.y = p.h + 0.35;
+      hero.g.rotation.x = this._pitch * 0.7;
+      hero.g.rotation.z = this._bank * 0.65;
+      if (hero.pose) hero.pose('idle', 0, Math.max(dt, 1 / 60));
+    }
+
+    const pulse = 0.92 + Math.sin(this._t * 36) * 0.08 + Math.sin(this._t * 61) * 0.05;
+    const targetScale = (turbo ? 2.35 : 0.72 + accelK * 1.05) * pulse;
+    this.flameScale = lerp(this.flameScale, targetScale, Math.min(1, Math.max(dt, 1 / 60) * 14));
+    const fs = this.flameScale;
+    const wK = 0.85 + fs * 0.24;
+
+    this.flameOuter.scale.set(wK, wK, fs);
+    this.flameMid.scale.set(wK * 0.95, wK * 0.95, fs * 0.96);
+    this.flameCore.scale.set(wK * 0.9, wK * 0.9, fs * 0.9);
+    if (this.flameBulb) this.flameBulb.scale.setScalar(0.8 + fs * 0.28);
+    this.flameOuter.material.opacity = clamp(0.45 + fs * 0.2, 0.4, 0.88);
+    this.flameMid.material.opacity = clamp(0.72 + fs * 0.14, 0.7, 0.98);
+
+    const N = this._sparkN, M = this._sparkM, Q = this._sparkQ, P = this._sparkP, S = this._sparkS;
+    for (let i = 0; i < N; i++) {
+      const u = ((this._t * (2.6 + fs * 1.8) + i / N) % 1);
+      const z = -0.15 - u * (1.2 + fs * 1.5);
+      const spread = (0.06 + u * 0.26) * (0.7 + fs * 0.35);
+      const ang = i * 2.39996 + this._t * 5;
+      P.set(Math.cos(ang) * spread, Math.sin(ang) * spread * 0.7, z);
+      const sc = Math.max(0.01, (1 - u) * (0.65 + fs * 0.55));
+      S.set(sc, sc, sc * (1.4 + fs * 0.6));
+      M.compose(P, Q, S);
+      this.sparks.setMatrixAt(i, M);
+    }
+    this.sparks.instanceMatrix.needsUpdate = true;
+  }
+
+  drive(dt, mx, my, input) {
+    if (!this.on) return false;
+    const G = this.G, p = G.player;
+    if (!this.canUse()) { this.set(false, true); return false; }
+
+    const mbdKeys = window.MBD && window.MBD.keys ? window.MBD.keys : null;
+    const hasK = (c) => this._keys.has(c) || !!(mbdKeys && mbdKeys.has(c));
+
+    const up = this.holdUp || hasK('Space') || !!(input && input.jump);
+    const down = this.holdDown || hasK('KeyC') || hasK('ControlLeft') || hasK('ControlRight') || !!(input && input.down);
+    const turbo = hasK('ShiftLeft') || hasK('ShiftRight') || !!(input && input.nitro);
+
+    const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw), rx = -fz, rz = fx;
+    let dx = fx * my + rx * mx, dz = fz * my + rz * mx;
+    const dl = Math.hypot(dx, dz);
+    const maxS = turbo ? 28 : 18;
+    let tvx = 0, tvz = 0;
+    if (dl > 0.05) {
+      dx /= dl; dz /= dl;
+      tvx = dx * maxS * Math.min(1, dl);
+      tvz = dz * maxS * Math.min(1, dl);
+    }
+    const acc = dl > 0.05 ? (turbo ? 34 : 24) : 14;
+    p.vx = lerp(p.vx || 0, tvx, Math.min(1, dt * (acc / 8)));
+    p.vz = lerp(p.vz || 0, tvz, Math.min(1, dt * (acc / 8)));
+
+    const spd = Math.hypot(p.vx, p.vz);
+    this.speed = spd;
+    let steerTurn = 0;
+    if (spd > 0.5) {
+      const targetH = Math.atan2(p.vx, p.vz);
+      const da = angDiff(p.h, targetH);
+      steerTurn = clamp(da, -1, 1);
+      p.h += da * Math.min(1, dt * 8.5);
+    }
+
+    const nx = clamp(p.x + p.vx * dt, BOUNDS.x0 + 8, BOUNDS.x1 - 8);
+    const nz = clamp(p.z + p.vz * dt, BOUNDS.z0 + 8, BOUNDS.z1 - 8);
+    this._tmp.set(nx, 0, nz);
+    const wall = collide(this._tmp, 0.55, false, p.y + 0.3);
+    p.x = this._tmp.x; p.z = this._tmp.z;
+    if (wall) {
+      const vn = p.vx * wall.x + p.vz * wall.z;
+      if (vn < 0) { p.vx -= vn * wall.x; p.vz -= vn * wall.z; }
+    }
+
+    if (surfaceY(p.x, p.z) >= -0.25 && walkable(p.x, p.z)) {
+      this._lastFirm.x = p.x; this._lastFirm.z = p.z;
+    }
+
+    const floor = Math.max(surfaceY(p.x, p.z), WATER_Y);
+    const minY = floor + 1.05;
+    const maxY = floor + 45;
+    const vyT = up ? (turbo ? 13 : 10) : down ? -12 : 0;
+    p.vy = lerp(p.vy || 0, vyT, Math.min(1, dt * (down ? 18 : 10)));
+    p.y = clamp(p.y + p.vy * dt, minY, maxY);
+    if (p.y <= minY + 0.01 && p.vy < 0) p.vy = 0;
+    p.grounded = false; p.swim = false; p.inWater = false; p.wade = 0;
+    if (input) input.jump = false;
+
+    const accelK = clamp(dl > 0.05 ? Math.min(1, dl) : 0, 0, 1) * 0.75 + (up ? 0.45 : 0) + clamp(spd / 22, 0, 0.5);
+    const targetPitch = (dl > 0.05 ? 0.14 : 0) + (up ? -0.18 : down ? 0.16 : 0);
+    const targetBank = clamp(-steerTurn * 0.36 - mx * 0.18, -0.42, 0.42);
+    this._pitch = lerp(this._pitch, targetPitch, Math.min(1, dt * 7));
+    this._bank = lerp(this._bank, targetBank, Math.min(1, dt * 7));
+
+    this._syncBoard(dt, clamp(accelK, 0, 1.2), turbo);
+    return true;
+  }
+
+  cam(camera, dt) {
+    if (!this.on || this.G.camOverride) return false;
+    const G = this.G, p = G.player;
+    const D = 5.4 + Math.min(2.2, this.speed * 0.08);
+    const yaw = G.camYaw, pit = G.camPitch;
+    const fx = p.x, fz = p.z, fy = p.y + 1.2;
+    let cx = fx - Math.sin(yaw) * Math.cos(pit) * D;
+    let cz = fz - Math.cos(yaw) * Math.cos(pit) * D;
+    let cy = fy + Math.sin(pit) * D + 0.45;
+    const tb = rayBlock(fx, fz, fy, cx, cz, cy);
+    if (tb < 1) {
+      const k = Math.max(0.25, tb - 0.06);
+      cx = fx + (cx - fx) * k; cz = fz + (cz - fz) * k; cy = fy + (cy - fy) * k;
+    }
+    const floor = Math.max(surfaceY(cx, cz), WATER_Y) + 0.4;
+    if (cy < floor) cy = floor;
+    if (!this._camInit) { this._camPos.set(cx, cy, cz); this._camInit = true; }
+    else {
+      const k = Math.min(1, dt * 12);
+      this._camPos.x = lerp(this._camPos.x, cx, k);
+      this._camPos.y = lerp(this._camPos.y, cy, k);
+      this._camPos.z = lerp(this._camPos.z, cz, k);
+    }
+    camera.position.copy(this._camPos);
+    this._camLook.set(fx + Math.sin(p.h) * 1.1, fy + 0.1, fz + Math.cos(p.h) * 1.1);
+    camera.lookAt(this._camLook);
+    return true;
+  }
+
+  obstacles() {
+    const W = innerWidth, H = innerHeight, out = [];
+    const hud = $('hud') || document.body;
+    const scan = (el, d) => {
+      for (const c of el.children) {
+        if (c === this.root) continue;
+        const cs = getComputedStyle(c);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.08) continue;
+        const r = c.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (c.id === 'driveHud') { scan(c, d + 1); continue; }
+        if (TRANSIENT.has(c.id)) continue;
+        const full = r.width > W * 0.6 && r.height > H * 0.6;
+        if (!full) out.push(r);
+        if (d < 3) scan(c, d + 1);
+      }
+    };
+    scan(hud, 0);
+    for (const c of document.body.children) {
+      if (c === hud || c.tagName === 'CANVAS' || c.tagName === 'SCRIPT' || c.tagName === 'STYLE') continue;
+      const cs = getComputedStyle(c);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.08) continue;
+      const r = c.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && !(r.width > W * 0.6 && r.height > H * 0.6)) out.push(r);
+    }
+    return out;
+  }
+
+  place() {
+    if (this.root.hidden) return;
+    const W = innerWidth, H = innerHeight;
+    const rw = this.root.offsetWidth || 190, rh = this.root.offsetHeight || 36;
+    const obs = this.obstacles();
+    const hit = (a, o, pad) => a.left < o.right + pad && a.right > o.left - pad && a.top < o.bottom + pad && a.bottom > o.top - pad;
+
+    const cx = Math.round((W - rw) / 2);
+    const priority = [
+      [cx, H - rh - 14],
+      [cx, H - rh - 56],
+      [Math.max(8, W - rw - 14), Math.round(H * 0.24)],
+      [Math.max(8, W - rw - 14), Math.round(H * 0.56)],
+      [Math.max(8, W - rw - 14), H - rh - 14],
+      [Math.max(8, W - rw - 14), H - rh - 96],
+      [cx, 148],
+    ];
+    let best = null;
+    for (const [left, tp] of priority) {
+      if (left < 6 || tp < 6 || left + rw > W - 6 || tp + rh > H - 6) continue;
+      const box = { left, right: left + rw, top: tp, bottom: tp + rh };
+      if (!obs.some(o => hit(box, o, 6))) { best = { left, tp }; break; }
+    }
+    if (!best) {
+      outer: for (let tp = Math.max(8, H - rh - 12); tp >= 8; tp -= 10) {
+        for (let left = Math.max(8, cx); left >= 8; left -= 12) {
+          const box = { left, right: left + rw, top: tp, bottom: tp + rh };
+          if (!obs.some(o => hit(box, o, 4))) { best = { left, tp }; break outer; }
+        }
+        for (let left = cx + 12; left + rw <= W - 8; left += 12) {
+          const box = { left, right: left + rw, top: tp, bottom: tp + rh };
+          if (!obs.some(o => hit(box, o, 4))) { best = { left, tp }; break outer; }
+        }
+      }
+    }
+    best = best || { left: Math.max(8, cx), tp: Math.max(8, H - rh - 14) };
+    const sig = Math.round(best.left) + ',' + Math.round(best.tp) + ',' + W + 'x' + H;
+    if (sig !== this._sig) {
+      this._sig = sig;
+      this.root.style.left = Math.round(best.left) + 'px';
+      this.root.style.top = Math.round(best.tp) + 'px';
+      this.root.style.right = 'auto';
+      this.root.style.bottom = 'auto';
+    }
+  }
+
+  update(dt, t, camera) {
+    if (this.on && !this.canUse()) this.set(false, true);
+    if (!this.canUse() && this.sprint) this.setSprint(false);
+    this._syncUI();
+    if (!this.root.hidden) this.place();
+  }
+
+  info() {
+    const p = this.G.player;
+    return {
+      on: this.on,
+      sprint: this.sprint,
+      boardVisible: !!(this.board && this.board.visible),
+      flameVisible: !!(this.flameGroup && this.flameGroup.visible && this.board && this.board.visible),
+      flameScale: Math.round(this.flameScale * 100) / 100,
+      speed: Math.round(this.speed * 10) / 10,
+      y: p ? Math.round(p.y * 100) / 100 : 0,
+    };
+  }
+}
