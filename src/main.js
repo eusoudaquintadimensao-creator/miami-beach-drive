@@ -285,7 +285,7 @@ G.showGift = (gifts, lt) => {
   $('giftDrive').onclick = () => close(true); $('giftLater').onclick = () => close(false);
 };
 G.enterCar = (v) => { const p = G.player; p.vehicle = v; v.driver = p; v.parked = false; v.vx = v.vz = v.vf = 0; p.x = v.x; p.z = v.z; p.y = v.y; p.h = v.h; seatHero(v); G.camYaw = v.h; };
-G.leaveCar = (silent) => { const p = G.player, v = p.vehicle; if (!v) return; if (v.type === 'heli' || v.type === 'plane') v.abandon = false; scene.add(G.hero.g); G.hero.g.visible = true; G.hero.g.rotation.set(0, 0, 0); G.hero.g.scale.setScalar(1); v.driver = null; v.parked = true; v.vx = v.vz = v.vf = 0; v.brakeOn = false; v.steer = 0; v.boosting = false; p.vehicle = null; p.vx = p.vz = 0; if (!silent) v.sync(0); };
+G.leaveCar = (silent) => { const p = G.player, v = p.vehicle; if (!v) return; if (v.type === 'heli' || v.type === 'plane') v.abandon = false; scene.add(G.hero.g); G.hero.g.visible = true; G.hero.g.rotation.set(0, 0, 0); G.hero.g.scale.setScalar(1); v.driver = null; v.parked = true; v.vx = v.vz = v.vf = 0; v.brakeOn = false; v.steer = 0; v.boosting = false; p.vehicle = null; p.vx = p.vz = 0; if (G.enterAnim && G.enterAnim.v === v) G.enterAnim = null; if (v.setDoor) v.setDoor(0); if (!silent) v.sync(0); };
 G.callHeli = () => {
   const p = G.player, H = G.heli; if (G.race.active) { G.ui.toast('🏁 Termine a corrida antes de chamar o helicóptero', 2200); return false; }
   if (p.vehicle === H) { G.ui.toast('🚁 Você já está pilotando', 1600); return false; }
@@ -602,14 +602,62 @@ function airToast(v) {
   if (v.type === 'plane') { G.ui.toast(`✈️ <b>${v.spec.name}</b> · ` + (touch ? '⤒ acelera · joystick ↑ sobe, ↓ desce, lados = curva · ⤓ reduz' : 'Espaço acelera · Shift reduz · W sobe o nariz · S desce · A/D curva'), 6000); return true; }
   return false;
 }
+G.enterAnim = null; G.doorPulses = [];
 function enterVehicle(v) {
   const p = G.player; if (p.vehicle || !v || v.driver) return; if (G.bail && G.bail.mode) { if (G.bail.mode !== 'roll') return; G.bail.cancel(); }
   p.vehicle = v; v.driver = p; v.parked = false; v.vx = v.vz = v.vf = 0;
   seatHero(v);
+  if (v.driverDoor) {
+    const s = v.spec.seat || SEAT[v.type] || SEAT.sedan;
+    const w2 = (v.spec.w || 1.85) * 0.5;
+    G.hero.g.position.set(w2 + 0.52, s[1] + 0.06, s[2]);
+    G.hero.g.rotation.set(0, -Math.PI * 0.48, 0);
+    v.setDoor(0.28);
+    G.enterAnim = { v, t: 0, dur: 0.38 };
+  }
   if (airToast(v)) { } else
   G.ui.toast(`${v.spec.name}${v.type === 'taxi' ? ' · aperte <b>Iniciar</b> para buscar passageiros' : (touch ? ' · deslize para cima: nitro · para baixo: drift' : '')}`, 2400);
   if (STATIONS[G.audio.station].bpm) G.ui.radio(STATIONS[G.audio.station]);
   G.camYaw = v.h;
+}
+G.enterVehicle = enterVehicle;
+function updateDoorAnims(dt) {
+  if (G.enterAnim) {
+    const a = G.enterAnim, v = a.v, g = G.hero && G.hero.g;
+    if (!v || G.player.vehicle !== v || !g) { if (v && v.setDoor) v.setDoor(0); G.enterAnim = null; }
+    else {
+      a.t += dt;
+      const u = clamp(a.t / a.dur, 0, 1);
+      const s = v.spec.seat || SEAT[v.type] || SEAT.sedan;
+      const w2 = (v.spec.w || 1.85) * 0.5;
+      if (u < 0.36) {
+        const k = u / 0.36, e = 1 - (1 - k) * (1 - k);
+        v.setDoor(lerp(0.28, 1.02, e));
+        g.position.set(lerp(w2 + 0.52, w2 + 0.26, e), s[1] + 0.06, s[2]);
+        g.rotation.set(0, -Math.PI * 0.48, 0);
+        G.hero.pose('walk', a.t * 6, 0.5);
+      } else if (u < 0.78) {
+        const k = (u - 0.36) / 0.42, e = k * k * (3 - 2 * k);
+        v.setDoor(lerp(1.02, 0.86, e));
+        g.position.set(lerp(w2 + 0.26, s[0], e), s[1] + Math.sin(e * Math.PI) * 0.08, s[2]);
+        g.rotation.set(0, lerp(-Math.PI * 0.48, 0, e), Math.sin(e * Math.PI) * 0.2);
+        G.hero.pose('drive', 0, 0.3);
+      } else {
+        const k = (u - 0.78) / 0.22, e = k * k * (3 - 2 * k);
+        v.setDoor(lerp(0.86, 0, e));
+        g.position.set(s[0], s[1], s[2]);
+        g.rotation.set(0, 0, 0);
+      }
+      if (u >= 1) { v.setDoor(0); seatHero(v); G.enterAnim = null; }
+    }
+  }
+  for (let i = G.doorPulses.length - 1; i >= 0; i--) {
+    const dp = G.doorPulses[i]; dp.t += dt;
+    const u = clamp(dp.t / dp.dur, 0, 1);
+    const ang = u < 0.35 ? lerp(0, 0.92, u / 0.35) : lerp(0.92, 0, (u - 0.35) / 0.65);
+    if (dp.v && dp.v.setDoor) dp.v.setDoor(u >= 1 ? 0 : ang);
+    if (u >= 1) G.doorPulses.splice(i, 1);
+  }
 }
 function action() {
   if (!G.started || G.paused) return; G.audio.init();
@@ -620,6 +668,7 @@ function action() {
   if (p.vehicle && G.boatRace && G.boatRace.canAccept() && !G.boatRace.declined) { G.boatRace.accept(); return; }
   if (p.vehicle && G.mar && G.mar.canAccept() && !G.mar.declined) { G.mar.accept(); return; }
   if (p.vehicle && G.street && !G.street.race && G.street.nearRival(50)) { G.street.flash(); return; } // E perto de um rival = iniciar corrida de rua
+  { const _c508 = G.nov && G.nov.get && G.nov.get('corridas'); if (_c508 && !_c508.active && _c508.nearPortal) { _c508.act(); return; } }
   if (p.vehicle) return exitVehicle();
   if (G.orla && G.orla.act()) return; // E na orla: treinar, gorjeta, roda, pedidos
   if (G.mega && G.mega.act()) return; // E perto de um carro da Mega Garagem = comprar
@@ -629,12 +678,7 @@ function action() {
   const v = nearestVehicle(); const npc = G.talk.cool > 0 ? null : G.talk.nearest();
   if (npc && (!v || Math.hypot(npc.x - p.x, npc.z - p.z) < Math.hypot(v.x - p.x, v.z - p.z) - 1)) { G.talk.open(npc); return; }
   if (!v) { G.ui.toast('Ninguém nem nenhum veículo por perto. Procure um carro 🚗 ou alguém com 💬', 2000); return; }
-  p.vehicle = v; v.driver = p; v.parked = false; v.vx = v.vz = v.vf = 0;
-  seatHero(v);
-  if (airToast(v)) { } else
-  G.ui.toast(`${v.spec.name}${v.type === 'taxi' ? ' · aperte <b>Iniciar</b> para buscar passageiros' : ''}`, 2400);
-  if (STATIONS[G.audio.station].bpm) G.ui.radio(STATIONS[G.audio.station]);
-  G.camYaw = v.h;
+  enterVehicle(v);
 }
 // avatar sentado no banco do motorista (visível pelos vidros), em pé na lancha
 const SEAT = { sport: [0.4, -0.3, -0.45], sedan: [0.4, -0.12, -0.35], taxi: [0.4, -0.12, -0.35], classic: [0.36, -0.12, -0.3], suv: [0.42, 0.15, -0.2], moto: [0, 0.42, -0.32], heli: [-0.42, 0.72, 1.0], plane: [0.3, 1.55, 0.75] };
@@ -657,6 +701,8 @@ function exitVehicle() {
   if (G.missions.active && (G.missions.active.type === 'corrida' || G.missions.active.type === 'taxi')) G.missions.cancel(G.missions.active.type === 'taxi' ? 'Corrida de táxi encerrada' : 'Corrida cancelada');
   scene.add(G.hero.g); G.hero.g.visible = true; G.hero.g.rotation.set(0, 0, 0); G.hero.g.scale.setScalar(1);
   p.x = spot[0]; p.z = spot[1]; p.y = surfaceY(p.x, p.z); p.h = v.h; v.driver = null; v.parked = true; p.vehicle = null; v.brakeOn = false; v.steer = 0; p.vx = p.vz = 0;
+  if (G.enterAnim && G.enterAnim.v === v) G.enterAnim = null;
+  if (v.driverDoor) G.doorPulses.push({ v, t: 0, dur: 0.28 });
   if (!v.spec.boat) { v.vx = v.vz = v.vf = 0; }
 }
 function startableNear() {
@@ -672,6 +718,7 @@ let trauma = 0; G.shake = (v) => { trauma = Math.min(1, Math.max(trauma, v)); };
 G.shakeAmt = () => trauma; // testes
 function updatePlayer(dt) {
   const p = G.player, v = p.vehicle, hero = G.hero;
+  updateDoorAnims(dt);
   if (G.orla && G.orla.drive(dt)) return; // treinando na academia da orla
   let mx = 0, my = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) my += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) my -= 1;
@@ -1175,7 +1222,7 @@ window.MBD = {
   sim(n, dt = 1 / 30) { const t0 = performance.now(); for (let i = 0; i < n; i++) step(dt); recordStep((performance.now() - t0) / Math.max(1, n)); }, // testes: avança a lógica sem desenhar
   frameStats: () => G.frameStats(),
   cam: () => camera, jet: () => G.jet, home: () => G.home, voice: () => G.voice, callHeli: () => G.callHeli(), callPlane: () => G.callPlane(), plane: () => G.plane, race: () => G.race, track: () => G.track, fx: () => G.fx, drift: () => G.drift,
-  life: () => G.life, crowd: () => G.crowd, birds: () => G.birds, gifts: () => G.gifts, street: () => G.street, serp: () => G.serp, ponte: () => G.ponte, nov: () => G.nov, ilhas: () => G.ilhas, boatRace: () => G.boatRace, mega: () => G.mega, gps: () => G.gps, beach: () => G.beach, orla: () => G.orla, enterCar: (v) => G.enterCar(v), vehicles: () => G.vehicles,
+  life: () => G.life, crowd: () => G.crowd, birds: () => G.birds, gifts: () => G.gifts, street: () => G.street, serp: () => G.serp, ponte: () => G.ponte, nov: () => G.nov, ilhas: () => G.ilhas, boatRace: () => G.boatRace, mega: () => G.mega, gps: () => G.gps, beach: () => G.beach, orla: () => G.orla, enterCar: (v) => G.enterCar(v), enterVehicle: (v) => enterVehicle(v), enterAnim: () => G.enterAnim, vehicles: () => G.vehicles,
   leaveCar: (s) => G.leaveCar(s), drive: () => DriveUI, respawnFade, onActTap, enterNearest, MOTOR, input,
   jetRace: () => G.jetRace, rec: () => G.rec, lighten: () => lightenLive(), persist: () => persist(), get flags() { return { started: !!G.started, resumed: !!G.resumed, lightened: !!G.lightened, pauseOpen: !!G.pauseOpen, ctxLost: G.ctxLost || 0 }; }, // t433
   perf: () => ({ hd: G.hd && G.hd.state, q: Q.level, detected: qDetected, autoQ: save.autoQ || null, pr: +pr.toFixed(2), prMax: Q.prMax, p90: +adP90.toFixed(1), adUpWait, fps: +fps.toFixed(1), shadows: renderer.shadowMap.enabled, bloom: !!bloom, ao: !!(FX.ao && FX.ao.enabled), smaa: !!(FX.smaa && FX.smaa.enabled), fxErr: FX.err, mem: navigator.deviceMemory || null, cores: navigator.hardwareConcurrency || null }), // t432

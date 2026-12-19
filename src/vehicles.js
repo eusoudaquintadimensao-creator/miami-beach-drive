@@ -482,12 +482,35 @@ export class Vehicle {
       const tl = new THREE.Mesh(cached('btl', () => new THREE.BoxGeometry(0.1, 0.1, 0.1).translate(0, 1.3, -2.9)), S.tail); this.body.add(tl); this.tailMesh = tl;
       this.body.add(new THREE.Mesh(cached('bhl', () => new THREE.BoxGeometry(0.2, 0.1, 0.05).translate(0, 0.85, 2.6)), S.head));
     }
+    // t510: porta esquerda (motorista) articulada para animação ágil de entrada/saída
+    this.driverDoor = null; this.doorAngle = 0;
+    if (sp.race || PROFILES[type]) {
+      const dw = sp.w, dLen = Math.min(1.18, sp.wb * 0.43);
+      const dFrontZ = sp.race ? (sp.body.cabF - 0.08) : (PROFILES[type].glass[0][0] - 0.05);
+      const dBaseY = sp.race ? (sp.body.ride + 0.14) : (PROFILES[type].lift ? 0.86 : 0.32);
+      const dH = sp.race ? Math.max(0.46, sp.body.belt - dBaseY) : Math.max(0.48, (PROFILES[type].glass[0][1] - dBaseY));
+      const piv = new THREE.Group();
+      piv.position.set(dw * 0.5 + 0.01, dBaseY, dFrontZ);
+      const dKey = 'drvDoor_' + type;
+      const panelMat = sp.race ? S.paint(this.tune ? this.tune.paint : this.color) : paint;
+      const pMesh = new THREE.Mesh(cached(dKey + '_p', () => new THREE.BoxGeometry(0.055, dH, dLen).translate(-0.022, dH * 0.5, -dLen * 0.5)), panelMat);
+      const gMesh = new THREE.Mesh(cached(dKey + '_g', () => new THREE.BoxGeometry(0.032, 0.28, dLen * 0.82).translate(-0.055, dH + 0.13, -dLen * 0.52)), S.glass);
+      const hMesh = new THREE.Mesh(cached(dKey + '_h', () => new THREE.BoxGeometry(0.03, 0.038, 0.18).translate(0.018, dH - 0.1, -dLen * 0.78)), S.trim);
+      piv.add(pMesh, gMesh, hMesh);
+      this.body.add(piv);
+      this.driverDoor = piv;
+    }
     this.root.traverse(o => { if (o.isMesh) { o.castShadow = shadow; o.receiveShadow = false; } });
     // estado
     this.x = 0; this.z = 0; this.y = 0; this.h = 0; this.vx = 0; this.vz = 0; this.vf = 0; this.steer = 0; this.spin = 0;
     this.pitch = 0; this.roll = 0; this.bob = 0; this.rpm = 0; this.driver = null; this.npc = false; this.hitT = 0; this.brakeOn = false;
     this.r = sp.w * 0.5 + 0.05;
     this.nitro = 1; this.boosting = false;
+  }
+  setDoor(ang) {
+    const a = clamp(ang || 0, 0, 1.15);
+    this.doorAngle = a;
+    if (this.driverDoor) this.driverDoor.rotation.y = -a;
   }
   place(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = this.vz = this.vf = 0; this.y = this.spec.boat ? WATER_Y : surfaceY(x, z); this.sync(0); }
   get speed() { return Math.hypot(this.vx, this.vz); }
