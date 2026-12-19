@@ -789,7 +789,7 @@ function updatePlayer(dt) {
   G.engine = null; G.skid = 0;
   // física a pé: aceleração e inércia, giro suave, degraus, rampas, pulo com gravidade e sem atravessar paredes
   if (G.talk.cur || G.mirrorLock) { mx = my = 0; mag = 0; }
-  const run = (fromStick ? mag > 0.85 : keys.has('ShiftLeft') || keys.has('ShiftRight')) && !G.tired; // t489: sem energia não corre
+  const run = (!!G.sprintOn || keys.has('ShiftLeft') || keys.has('ShiftRight')) && !G.tired; // t489/t517
   const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw), rx = -fz, rz = fx;
   let dx = fx * my + rx * mx, dz = fz * my + rz * mx; const dl = Math.hypot(dx, dz);
   // t412: entrar no mar andando — água rasa freia (até a cintura), funda = nadar (cabeça para fora)
@@ -798,7 +798,7 @@ function updatePlayer(dt) {
   const wDepth = waterAt(p.x, p.z) ? WATER_Y - surfaceY(p.x, p.z) : 0; const inSea = waterAt(p.x, p.z) && p.y < WATER_Y + 0.4;
   p.inWater = inSea; p.swim = inSea && wDepth >= swimD - 0.05; p.wade = inSea && !p.swim ? clamp(wDepth / swimD, 0, 1) : 0;
   const waterK = p.swim ? 0.5 : inSea ? clamp(1 - p.wade * 0.5, 0.5, 1) : 1;
-  const maxS = (fromStick ? mag * (run ? 7 : 4.4) : (mag > 0 ? (run ? 7 : 4.2) : 0)) * G.gifts.speedK() * (G.wardrobe ? G.wardrobe.speedK() : 1) * waterK;
+  const maxS = (fromStick ? mag * (run ? 7.8 : 4.2) : (mag > 0 ? (run ? 7.8 : 4.2) : 0)) * G.gifts.speedK() * (G.wardrobe ? G.wardrobe.speedK() : 1) * waterK;
   p.vx = p.vx || 0; p.vz = p.vz || 0;
   let tvx = 0, tvz = 0; if (dl > 0.05) { dx /= dl; dz /= dl; tvx = dx * maxS; tvz = dz * maxS; }
   // virada brusca correndo: freia um pouco antes de mudar de direção (inércia)
@@ -839,9 +839,9 @@ function updatePlayer(dt) {
     p._wasIn = nowIn; if (nowIn && speed > 0.6 && G.powers) { p._spl = (p._spl || 0) - dt; if (p._spl <= 0) { p._spl = p.swim ? 0.35 : 0.28; G.powers.ring(p.x + Math.sin(p.h) * 0.3, WATER_Y + 0.03, p.z + Math.cos(p.h) * 0.3, 0xe8fbff, p.swim ? 1.4 : 1.0, 0.55); } } }
   p._sl = lerp(p._sl || 0, p.swim && speed > 0.4 ? 1 : 0, Math.min(1, dt * 4)); // nadando deitado: corpo sobe até a superfície
   hero.g.position.set(p.x - Math.sin(p.h) * p._sl * 0.8, p.y + p._sl * 0.7 * hkW, p.z - Math.cos(p.h) * p._sl * 0.8); hero.g.rotation.y = p.h;
-  hero.ph += dt * (speed > 5 ? 11 : 7.5) * (speed > 0.1 ? 1 : 0);
+  hero.ph += dt * (speed > 5.5 ? 13 : 7.5) * (speed > 0.1 ? 1 : 0);
   const ap = G.gifts.airPose || G.jet.airPose || G.powers.airPose; const sp2 = Math.hypot(p.vx, p.vz);
-  hero.g.rotation.x = lerp(hero.g.rotation.x, p.swim && !ap ? (speed > 0.4 ? 1.15 : 0.35) : ap === 'fly' || ap === 'glide' ? Math.min(1.1, sp2 * 0.045) : ap === 'board' ? Math.min(0.18, sp2 * 0.012) : ap === 'dash' ? 0.25 : 0, Math.min(1, dt * 5));
+  hero.g.rotation.x = lerp(hero.g.rotation.x, p.swim && !ap ? (speed > 0.4 ? 1.15 : 0.35) : ap === 'fly' || ap === 'glide' ? Math.min(1.1, sp2 * 0.045) : ap === 'board' ? Math.min(0.18, sp2 * 0.012) : ap === 'dash' ? 0.25 : run && speed > 5.5 ? 0.14 : 0, Math.min(1, dt * 5));
   if (ap === 'climb') hero.pose('walk', 0.6, dt);
   else if (ap === 'fly' || ap === 'lev' || ap === 'board' || ap === 'glide') hero.pose('idle', 0, dt);
   else if (ap === 'dash') hero.pose('walk', 0.95, dt);
