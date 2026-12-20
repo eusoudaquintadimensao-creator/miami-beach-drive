@@ -43,7 +43,8 @@ export class Esportes505 {
     const deck = (xa, ya, xb, yb) => { const dx = xb - xa, dy = yb - ya, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx); B.push([(xa + xb) / 2 + Math.sin(a) * 0.2, (ya + yb) / 2 - Math.cos(a) * 0.2, I.bz, L, 0.4, I.bw, E.wood, a]);
       for (const s of [-1, 1]) { B.push([(xa + xb) / 2, (ya + yb) / 2 + 1.0, I.bz + s * (hb - 0.08), L, 0.12, 0.12, E.wood2, a]); for (let u = 0; u <= L; u += 3) { const x = xa + dx * u / L, y = ya + dy * u / L; B.push([x, y + 0.5, I.bz + s * (hb - 0.08), 0.14, 1.0, 0.14, E.wood2]); } } };
     deck(I.sx0, -0.36, I.bx0, I.P0); deck(I.bx0, I.P0, I.bx1, I.top); // t531: escada de acesso + rampa alta sobre a areia
-    for (const s of [-1, 1]) { B.push([I.bx0 + 0.3, (I.P0 - 0.4 - 4) / 2, I.bz + s * (hb - 0.3), 0.5, I.P0 - 0.4 + 4, 0.5, E.wood2]); B.push([I.sx0 + 4, (1.0 - 4) / 2, I.bz + s * (hb - 0.3), 0.36, 5.0, 0.36, E.wood2]); } // pilares da entrada alta e da escada deck(I.bx1, I.top, I.bx2, I.top); deck(I.bx2, I.top, I.x0, I.y);
+    for (const s of [-1, 1]) { B.push([I.bx0 + 0.3, (I.P0 - 0.4 - 4) / 2, I.bz + s * (hb - 0.3), 0.5, I.P0 - 0.4 + 4, 0.5, E.wood2]); B.push([I.sx0 + 4, (1.0 - 4) / 2, I.bz + s * (hb - 0.3), 0.36, 5.0, 0.36, E.wood2]); } // pilares da entrada alta e da escada
+    deck(I.bx1, I.top, I.bx2, I.top); deck(I.bx2, I.top, I.x0, I.y); // t538: vão alto + rampa até a ilha voltavam a ser desenhados (estavam presos no comentário)
     for (const x of [I.bx1, I.bx1 + 20, I.bx1 + 40, I.bx2]) { for (const s of [-1, 1]) B.push([x, (I.top - 0.4 - 5) / 2, I.bz + s * (hb - 0.3), 0.55, I.top - 0.4 + 5, 0.55, E.wood2]); B.push([x, I.top - 0.7, I.bz, 0.4, 0.4, I.bw, E.wood2]); } // t506: vão livre amplo (x 434..472) sem pilares no canal navegável
     for (let x = I.bx1; x <= I.bx2; x += 6) for (const s of [-1, 1]) B.push([x, I.top + 1.35, I.bz + s * (hb - 0.08), 0.1, 0.1, 0.1, E.neon]);
     // campo de futebol
