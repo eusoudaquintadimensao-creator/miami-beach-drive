@@ -1190,7 +1190,20 @@ export class Torre524 {
     const nearPad = dPad < TOWER_SPEC.helipadR - 1.5 && Math.abs(H.y - TOWER_SPEC.helipadY) < 6;
     const gy = nearPad ? TOWER_SPEC.helipadY : surfaceY(H.x, H.z);
 
-    if (!silent && !nearPad && H.y - gy > 6.5) {
+    if (!silent && !nearPad && H.y - gy > 6.0) {
+      const v535 = this.G && this.G.nov && this.G.nov.get('voo535');
+      if (v535 && v535.startParachuteFromHeli) {
+        const hx = H.x, hy = H.y, hz = H.z, hh = H.h, hvx = H.vx, hvz = H.vz;
+        H.active = false;
+        H.vx = 0; H.vy = 0; H.vz = 0; H.pitch = 0; H.roll = 0;
+        H.onHelipad = false;
+        this._heliReturnTimer = 4.0;
+        this._updateHeliAudio(false, 0);
+        this.deck = 'ground';
+        this._updateHUD();
+        v535.startParachuteFromHeli(hx, hy, hz, hh, hvx, hvz);
+        return;
+      }
       if (this.G.ui && this.G.ui.toast) this.G.ui.toast('⬇️ Desça mais perto do chão ou do heliponto para sair!', 2200);
       return;
     }
@@ -1309,7 +1322,20 @@ export class Torre524 {
     this.nearElev = false;
     this.nearHeli = false;
     this.nearStair = false;
-    if (p && !p.vehicle && !this.elev.riding && !this.heli.active) {
+    if (this._heliReturnTimer > 0 && !this.heli.active) {
+      this._heliReturnTimer -= dt;
+      if (this._heliReturnTimer <= 0) {
+        this._heliReturnTimer = 0;
+        this.heli.x = TOWER_SPEC.x; this.heli.y = TOWER_SPEC.helipadY; this.heli.z = TOWER_SPEC.z;
+        this.heli.vx = 0; this.heli.vy = 0; this.heli.vz = 0; this.heli.pitch = 0; this.heli.roll = 0;
+        this.heli.onHelipad = true;
+        this.heliMesh.position.set(this.heli.x, this.heli.y, this.heli.z);
+        this.heliMesh.rotation.set(0, this.heli.h, 0);
+      }
+    }
+    const v535u = this.G && this.G.nov && this.G.nov.get('voo535');
+    const vooActiveU = !!(v535u && v535u.active);
+    if (p && !p.vehicle && !this.elev.riding && !this.heli.active && !vooActiveU) {
       const distCenter = Math.hypot(p.x - TOWER_SPEC.x, p.z - TOWER_SPEC.z);
       if (this.deck === 'ground' && distCenter < 35) {
         if (Math.abs(p.y - TOWER_SPEC.helipadY) < 6) this.deck = 'helipad';
@@ -1340,6 +1366,8 @@ export class Torre524 {
   drive(dt, mx, my, input) {
     const p = this.G.player;
     if (!p) return false;
+    const v535d = this.G && this.G.nov && this.G.nov.get('voo535');
+    if (v535d && v535d.active) return false;
 
     // 1) Durante a viagem de elevador, permite girar 360° livremente para admirar a cidade (mouse, toque, teclado ou analógico)
     if (this.elev.riding) {
