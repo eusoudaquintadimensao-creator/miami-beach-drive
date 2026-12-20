@@ -1660,6 +1660,13 @@ export class Torre524 {
       '.t524Title{font-size:17px;font-weight:800}',
       '.t524Row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:11px;padding:9px 10px;margin-bottom:8px}',
       '.t524Sub{font-size:12px;opacity:0.82;margin-top:2px}',
+      'body.t524-helifly .ds534Btn{background:rgba(10,18,36,0.28)!important;border:1px solid rgba(255,255,255,0.35)!important;color:#fff!important;text-shadow:0 1px 3px #000,0 0 4px #000;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);box-shadow:none}',
+      'body.t524-helifly .ds534Btn.exit{border-color:rgba(255,209,102,0.6)!important;color:#ffe89e!important}',
+      'body.t524-helifly .ds534Pad{background:radial-gradient(circle at 50% 42%,rgba(22,36,60,0.26),rgba(8,14,26,0.30))!important;border-color:rgba(255,255,255,0.38)!important}',
+      'body.t524-helifly .ds534Lbl{background:rgba(8,14,26,0.28)!important;text-shadow:0 1px 3px #000}',
+      'body.t524-helifly #t524HeliHud{background:rgba(10,18,36,0.28)!important;border-color:rgba(255,255,255,0.35)!important;text-shadow:0 1px 3px #000;backdrop-filter:blur(4px)}',
+      'body.t524-helifly #t524HeliHud .t524Badge{background:rgba(40,232,255,0.18)}',
+      'body.t524-helifly #t88TpBtn{display:none!important}',
       '@media(max-height:440px){.t524Hud{top:44px;padding:4px 9px;font-size:11px;gap:6px}.t524Prompt{bottom:64px;font-size:11px;padding:5px 11px}}',
     ].join('');
     document.head.appendChild(st);
@@ -1719,6 +1726,7 @@ export class Torre524 {
   }
 
   _updateHUD() {
+    document.body.classList.toggle('t524-helifly', !!this.heli.active);
     if (this.heli.active) {
       this.heliHud.hidden = false;
       this.statusHud.hidden = true;
