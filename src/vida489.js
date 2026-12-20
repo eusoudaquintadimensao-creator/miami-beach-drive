@@ -1,6 +1,7 @@
 // t489: vida na orla + metrô (fase A/B leve). Carregado SÓ depois do Play pelo hub t483.js (import dinâmico).
 // • Moedas 🪙 (carteira própria, salva em localStorage 'mbd-moedas-v1', validada e com soma de verificação anti-edição)
 // • Moedas e prêmios 🎁 DENTRO das lojas da orla (voltam depois de 10 min) · contador no HUD
+// • t532: depois de comer, barra cheia por 8 min e queda 4x mais lenta por mais 20 min (saciedade salva)
 // • Barra de energia ⚡: correr gasta, comida das lojas (café, lanchonete, sorveteria, padaria, pizzaria, Lanchonete Energia) recarrega
 // • Barbearia: cor do cabelo e barba do avatar (salvo)
 // • Metrô: moedas dentro dos vagões, missão "coleta a bordo" e quiz da cidade com prêmio em moedas
@@ -23,6 +24,12 @@ export const VIDA = {
   ],
 };
 const RESPAWN = 600, MAXC = 99999;
+// t532: saúde/energia do avatar dura bem mais depois de comer
+const SAT_FULL = 480;       // 8 min de jogo com a barra cheia depois de comer (antes: caía já nos primeiros segundos correndo)
+const FED_TIME = 1680;      // depois disso, ainda bem alimentado por +20 min com queda suave
+const RUN_DRAIN = 2.2;      // gasto normal correndo (%/s) — igual ao de antes
+const RUN_DRAIN_FED = 0.55; // gasto bem alimentado: 4x mais lento
+const clampT = (v, m) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.min(m, Math.max(0, v)) : 0; };
 const clampInt = (v, a, b) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : a; };
 function sig(o) { const s = 'sb489|' + o.c + '|' + o.e + '|' + o.hc + '|' + (o.bd ? 1 : 0); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -36,13 +43,14 @@ export class Vida489 {
   // ---------------------------------------------------------------- salvar / validar
   load() {
     let o = null; try { o = JSON.parse(localStorage.getItem(VIDA.key) || 'null'); } catch (e) { o = null; }
-    const d = { c: 0, e: 100, hc: -1, bd: false, got: {} }; if (!o || typeof o !== 'object') return d;
+    const d = { c: 0, e: 100, hc: -1, bd: false, got: {}, sat: 0, fed: 0 }; if (!o || typeof o !== 'object') return d;
     const st = { c: clampInt(o.c, 0, MAXC), e: clampInt(o.e, 0, 100), hc: (Number.isInteger(o.hc) && o.hc >= 0 && o.hc < VIDA.hair.length) ? o.hc : -1, bd: o.bd === true, got: {} };
     if (o.s !== sig(st)) { st.c = Math.min(st.c, 50); this.tamper = true; } // valor editado à mão: volta a um saldo seguro
+    st.sat = st.fed = 0; if (o.s === sig(st)) { st.sat = clampT(o.sat, SAT_FULL); st.fed = clampT(o.fed, FED_TIME); } // t532: saciedade salva (só vale com assinatura íntegra)
     if (o.got && typeof o.got === 'object') { const now = Date.now(); let n = 0; for (const k of Object.keys(o.got)) { if (n++ > 400) break; if (!/^[a-z0-9:_-]{1,40}$/i.test(k)) continue; const t = Number(o.got[k]); if (Number.isFinite(t) && now - t < RESPAWN * 1000 && t <= now + 5000) st.got[k] = t; } }
     return st;
   }
-  save() { const s = this.st; const o = { c: s.c, e: Math.round(s.e), hc: s.hc, bd: s.bd }; o.s = sig(o); o.got = s.got; try { localStorage.setItem(VIDA.key, JSON.stringify(o)); } catch (e) { } }
+  save() { const s = this.st; const o = { c: s.c, e: Math.round(s.e), hc: s.hc, bd: s.bd }; o.s = sig(o); o.got = s.got; o.sat = Math.round(s.sat || 0); o.fed = Math.round(s.fed || 0); try { localStorage.setItem(VIDA.key, JSON.stringify(o)); } catch (e) { } }
   add(n, why) { // única porta de entrada das moedas: valor limitado e taxa máxima (anti-trapaça)
     n = clampInt(n, -999, 60); const now = Date.now(); if (n > 0) { this.rate = this.rate.filter(t => now - t.t < 60000); const sum = this.rate.reduce((a, b) => a + b.n, 0); if (sum + n > 400) return false; this.rate.push({ t: now, n }); }
     if (this.st.c + n < 0) return false; this.st.c = clampInt(this.st.c + n, 0, MAXC); this.save(); this.draw(); return true;
@@ -89,7 +97,8 @@ export class Vida489 {
     E.order = (s) => { const before = s ? s.orders : 0; const r = o(s); if (s && s.orders > before && VIDA.food.includes(s.kind)) this.eat(s.kind === 'energia' ? 60 : 30); return r; };
     const a = E.act.bind(E); E.act = () => { if (E.here && E.here.kind === 'barbearia') { this.openBarber(); return true; } return a(); };
   }
-  eat(n) { this.st.e = Math.min(100, this.st.e + clampInt(n, 0, 100)); if (this.st.e > 20) this.G.tired = false; this.save(); this.draw(); this.toast('⚡ Energia recarregada: ' + Math.round(this.st.e) + '%', 1800); }
+  eat(n) { // t532: comer deixa o avatar bem alimentado (100%) e ativa a saciedade prolongada
+    this.st.e = 100; this.st.sat = SAT_FULL; this.st.fed = FED_TIME; if (this.st.e > 20) this.G.tired = false; this.save(); this.draw(); this.toast('⚡ Energia recarregada: ' + Math.round(this.st.e) + '%', 1800); }
   // ---------------------------------------------------------------- barbearia
   openBarber() {
     const c = this.card; c.replaceChildren(); c.append(el('b', null, '💈 Barbearia Navalha do Sol'), el('div', 'vsub', 'Cor do cabelo ' + VIDA.coin + VIDA.priceHair + ' · barba ' + VIDA.coin + VIDA.priceBeard));
@@ -131,7 +140,12 @@ export class Vida489 {
   update(dt, t, camera) {
     const G = this.G, p = G.player; if (!p) return; this.cool = Math.max(0, this.cool - dt);
     // energia: correr a pé gasta, andar/parado recupera devagar; sem energia = sem correr até recuperar 20%
-    if (!p.vehicle) { const sp = Math.hypot(p.vx || 0, p.vz || 0); if (sp > 5.2) this.st.e = Math.max(0, this.st.e - dt * 2.2); else this.st.e = Math.min(100, this.st.e + dt * 0.35); }
+    // t532: depois de comer, a saciedade fica cheia por SAT_FULL s (nada cai); depois o gasto fica 4x mais lento enquanto FED_TIME durar;
+    // sem ter comido, volta ao ritmo normal. Os relógios andam em tempo real de jogo (correndo, nadando, dirigindo ou parado).
+    const st = this.st; st.sat = Math.max(0, (st.sat || 0) - dt); st.fed = Math.max(0, (st.fed || 0) - dt);
+    if (!p.vehicle) { const sp = Math.hypot(p.vx || 0, p.vz || 0);
+      if (sp > 5.2) { if (st.sat > 0) st.e = 100; else st.e = Math.max(0, st.e - dt * (st.fed > 0 ? RUN_DRAIN_FED : RUN_DRAIN)); }
+      else st.e = Math.min(100, st.e + dt * 0.35); }
     if (this.st.e <= 1 && !G.tired) { G.tired = true; this.toast('😮‍💨 Sem energia para correr — coma algo nas lanchonetes da orla ⚡', 3000); } else if (G.tired && this.st.e > 20) G.tired = false;
     this._lt = (this._lt || 0) + dt; if (this._lt > 0.2) { this._lt = 0; this.layout(); } this._et = (this._et || 0) + dt; if (this._et > 1) { this._et = 0; this.draw(); this.applyLook(false); this.layout(); }
     this._sv = (this._sv || 0) + dt; if (this._sv > 10) { this._sv = 0; this.save(); }
