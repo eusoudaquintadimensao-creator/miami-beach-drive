@@ -1694,8 +1694,85 @@ export class Monster530 {
   }
 
   // ---- Update geral (torcida, regeneração de carros, proximidade, corrida + rivais IA)
+  // t538: rampas e plataformas SÓLIDAS pelas laterais e pela traseira vertical.
+  // Antes, o "mapa de altura" levantava o carro/Big Truck até o topo quando ele entrava de lado ou por trás
+  // (parecia atravessar a parede como fantasma). Agora só a frente baixa (a subida) deixa entrar.
+  _solidBlock(o, prev, y, rad, halfLen) {
+    let hit = false;
+    const F = ARENA_SPEC.floorY;
+    for (const r of this.ramps) {
+      const top = F + r.h;
+      if (y > top + 0.35) continue;
+      const x0 = r.x - r.hw, x1 = r.x + r.hw, z0 = r.z - r.hl, z1 = r.z + r.hl;
+      const inX = o.x > x0 - rad && o.x < x1 + rad;
+      const inZ = o.z > z0 - halfLen && o.z < z1 + halfLen;
+      if (!inX || !inZ) continue;
+      const lowPlus = r.dirZ < 0;   // dirZ=-1: sobe indo para -z, frente baixa no lado +z
+      const prevLat = prev.x > x0 - rad && prev.x < x1 + rad;
+      const prevFront = prevLat && (lowPlus ? prev.z >= z1 + halfLen - 0.05 : prev.z <= z0 - halfLen + 0.05);
+      const prevIn = prevLat && prev.z > z0 - halfLen && prev.z < z1 + halfLen;
+      if (prevFront) continue;
+      if (prevIn) {
+        // já estava na rampa (subiu pela frente): não deixa escapar pelas laterais atravessando a parede lateral
+        const t = lowPlus ? clamp((r.z + r.hl - o.z) / (r.hl * 2), 0, 1) : clamp((o.z - (r.z - r.hl)) / (r.hl * 2), 0, 1);
+        const surf = F + t * r.h;
+        if (y < surf - 0.3) {
+          if (prev.x >= x0 && o.x < x0) { o.x = x0; hit = true; }
+          else if (prev.x <= x1 && o.x > x1) { o.x = x1; hit = true; }
+        }
+        continue;
+      }
+      const fromLeft = prev.x <= x0 - rad + 0.05;
+      const fromRight = prev.x >= x1 + rad - 0.05;
+      const fromBack = lowPlus ? prev.z <= z0 - halfLen + 0.05 : prev.z >= z1 + halfLen - 0.05;
+      if (fromLeft) { if (o.x > x0 - rad) { o.x = x0 - rad; hit = true; } }
+      else if (fromRight) { if (o.x < x1 + rad) { o.x = x1 + rad; hit = true; } }
+      else if (fromBack) {
+        if (lowPlus) { if (o.z > z0 - halfLen) { o.z = z0 - halfLen; hit = true; } }
+        else { if (o.z < z1 + halfLen) { o.z = z1 + halfLen; hit = true; } }
+      } else if (prevLat) { /* canto dianteiro */ }
+      else {
+        // canto lateral/traseiro: empurra para o lado de onde veio
+        if (Math.abs(prev.x - r.x) - r.hw > Math.abs(prev.z - r.z) - r.hl) {
+          if (prev.x < r.x) { if (o.x > x0 - rad) { o.x = x0 - rad; hit = true; } } else { if (o.x < x1 + rad) { o.x = x1 + rad; hit = true; } }
+        } else if (lowPlus ? prev.z < r.z : prev.z > r.z) {
+          if (lowPlus) { if (o.z > z0 - halfLen) { o.z = z0 - halfLen; hit = true; } } else { if (o.z < z1 + halfLen) { o.z = z1 + halfLen; hit = true; } }
+        }
+      }
+    }
+    for (const pl of this.platforms) {
+      if (y > F + pl.h + 0.35) continue;
+      if (!(o.z > pl.z - pl.hl - halfLen && o.z < pl.z + pl.hl + halfLen)) continue;
+      const x0 = pl.x - pl.hw, x1 = pl.x + pl.hw;
+      if (prev.x <= x0 - rad + 0.05 && o.x > x0 - rad) { o.x = x0 - rad; hit = true; }
+      else if (prev.x >= x1 + rad - 0.05 && o.x < x1 + rad) { o.x = x1 + rad; hit = true; }
+    }
+    return hit;
+  }
+
+  _solidTick() {
+    const G = this.G;
+    const list = [];
+    const car = !this.activeTruck && G.player && G.player.vehicle;
+    if (car && !car.spec.boat && !car.spec.air) list.push({ o: car, rad: Math.max(0.9, (car.spec.w || 1.9) * 0.5), hl: Math.max(1.6, (car.spec.len || 4.2) * 0.5), car: true });
+    if (this.activeTruck) list.push({ o: this.activeTruck, rad: 1.9, hl: 3.0, car: false });
+    for (const a of list) {
+      const o = a.o;
+      const prev = o._mbd538Prev;
+      if (prev && Math.hypot(o.x - prev.x, o.z - prev.z) < 6) {
+        if (this._solidBlock(o, prev, o.y, a.rad, a.hl)) {
+          this.stats.solidHits = (this.stats.solidHits || 0) + 1;
+          if (a.car) { o.vf = (o.vf || 0) * 0.2; o.vx = (o.vx || 0) * 0.2; o.vz = (o.vz || 0) * 0.2; }
+          else { o.speed *= 0.2; o.vx = (o.vx || 0) * 0.2; o.vz = (o.vz || 0) * 0.2; }
+        }
+      }
+      o._mbd538Prev = { x: o.x, z: o.z };
+    }
+  }
+
   update(dt, t) {
     dt = Math.min(dt || 0.016, 0.05);
+    this._solidTick();
 
     // Portal girando
     if (this.portalRing) {
