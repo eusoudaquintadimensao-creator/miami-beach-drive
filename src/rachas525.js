@@ -915,6 +915,9 @@ export class Rachas525 {
   _updateRampsAndShards(dt, t) {
     const G = this.G;
     const car = G.player && G.player.vehicle;
+    const mt = G.monster530 && G.monster530.activeTruck;
+    const actor = mt || car;
+    const isMT = !!mt;
     const now = t || performance.now() / 1000;
 
     for (const r of this.ramps) {
@@ -924,18 +927,30 @@ export class Rachas525 {
         r.glassMesh.visible = true;
       }
 
-      if (!car) continue;
-      const dx = car.x - r.x, dz = car.z - r.z;
+      if (!actor) continue;
+      const dx = actor.x - r.x, dz = actor.z - r.z;
       const localZ = dx * r.dirX + dz * r.dirZ;
       const localX = dx * r.dirZ - dz * r.dirX;
-      const spd = Math.hypot(car.vx || 0, car.vz || 0);
+      const spd = Math.hypot(actor.vx || 0, actor.vz || 0);
 
-      // Lançamento aéreo limpo ao atingir o topo da rampa com velocidade
-      if (Math.abs(localX) <= RAMP_W * 0.55 && Math.abs(localZ) <= RAMP_TOP * 0.5 + 2.2 && spd >= 9 && (now - r.lastLaunchAt) > 1.2) {
-        if (car.airVy == null) {
-          const base = baseGroundY(car.x, car.z);
+      // Lançamento aéreo limpo ao atingir o topo da rampa (carros normais E Big Truck!)
+      const wLim = isMT ? RAMP_W * 0.68 : RAMP_W * 0.60;
+      const zLim = RAMP_TOP * 0.5 + (isMT ? 3.2 : 2.8);
+      if (Math.abs(localX) <= wLim && Math.abs(localZ) <= zLim && spd >= 7 && (now - r.lastLaunchAt) > 1.0) {
+        const base = baseGroundY(actor.x, actor.z);
+        if (isMT) {
+          if (!mt.airborne || (mt.vy || 0) < 4) {
+            mt.y = Math.max(mt.y, base + RAMP_H);
+            mt.vy = clamp(spd * 0.42, 8.8, 15.8);
+            mt.airborne = true;
+            mt.airStartY = mt.y;
+            mt.bodyPitch = -0.22;
+            r.lastLaunchAt = now;
+            this._jumpCount++;
+          }
+        } else if (car.airVy == null) {
           car.airY = Math.max(car.y, base + RAMP_H);
-          car.airVy = clamp(spd * 0.38, 7.8, 13.2);
+          car.airVy = clamp(spd * 0.40, 8.2, 13.8);
           car.y = car.airY;
           car.roll = 0;
           car.pitch = -0.18;
@@ -949,9 +964,9 @@ export class Rachas525 {
 
       // Colisão aérea/alta com a placa de vidro da cidade -> ESTILHAÇA!
       if (r.intact) {
-        const gx = car.x - r.glassWorldX, gz = car.z - r.glassWorldZ;
+        const gx = actor.x - r.glassWorldX, gz = actor.z - r.glassWorldZ;
         const gDistXZ = Math.hypot(gx, gz);
-        if (gDistXZ < 3.9 && car.y >= r.y + 0.9) {
+        if (gDistXZ < (isMT ? 4.6 : 3.9) && actor.y >= r.y + 0.7) {
           r.intact = false;
           r.glassMesh.visible = false;
           r.regenAt = now + 9.0;
@@ -960,11 +975,11 @@ export class Rachas525 {
           this._saveProgress();
 
           this._spawnShards(r.glassWorldX, r.glassWorldY, r.glassWorldZ, r.dirX, r.dirZ, Math.max(spd, 18));
-          playGlassShatter(G.A, spd);
+          playGlassShatter(G.A || G.audio, spd);
 
           // Recompensa real: +$80 + +120 pts + nitro extra!
           if (G.addMoney) G.addMoney(80);
-          if (car.nitro != null) car.nitro = Math.min(1, car.nitro + 0.45);
+          if (actor.nitro != null) actor.nitro = Math.min(1, actor.nitro + 0.45);
           if (this.race) this.race.bonusPts = (this.race.bonusPts || 0) + 120;
           this._showToast('💥 VIDRO ESTILHAÇADO! +$80 · +120 pts · +NITRO');
           if (this.race && this.race.state === 'racing') {
@@ -974,9 +989,9 @@ export class Rachas525 {
       }
     }
 
-    // Registra altura máxima aérea real do carro (para telemetria e teste)
-    if (car && car.airVy != null) {
-      const hAbove = car.y - baseGroundY(car.x, car.z);
+    // Registra altura máxima aérea real do carro ou Big Truck (para telemetria e teste)
+    if (actor && (isMT ? actor.airborne : actor.airVy != null)) {
+      const hAbove = actor.y - baseGroundY(actor.x, actor.z);
       if (hAbove > this._maxJumpHeight) this._maxJumpHeight = hAbove;
     }
 

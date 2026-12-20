@@ -3,7 +3,7 @@
 // Nitro dedicado com som WebAudio V8 e 15 corridas únicas na arena integradas ao sistema de Fama (G.fama529).
 // Lazy-load via t483.js — zero KB no download inicial. 100% DOM API (zero innerHTML / eval / Function). Sem marcas reais.
 import * as THREE from 'three';
-import { HOOKS, BOXES, LANDMARKS, addBox, baseGroundY, surfaceY, collide, drivable } from './world.js';
+import { HOOKS, BOXES, LANDMARKS, addBox, baseGroundY, groundY, surfaceY, collide, drivable } from './world.js';
 import { clamp, lerp, angDiff } from './util.js';
 
 // ---- Utilitários puros (FNV-1a anti-adulteração + DOM seguro)
@@ -1047,10 +1047,10 @@ export class Monster530 {
 
   // ---- Cálculo exato de elevação na Arena (piso + rampas + lombadas + plataformas + carros-obstáculo)
   arenaElevationAt(x, z, includeCrushCars = true) {
-    const base = baseGroundY(x, z);
     const { x0, x1, z0, z1, floorY } = ARENA_SPEC;
     const inArena = x >= x0 - 4 && x <= x1 + 4 && z >= z0 - 4 && z <= z1 + 4;
-    if (!inArena) return base;
+    if (!inArena) return groundY(x, z);
+    const base = baseGroundY(x, z);
 
     let y = Math.max(base, floorY);
 
@@ -1531,25 +1531,29 @@ export class Monster530 {
     } else {
       // No solo ou subindo rampa / carro-obstáculo
       const dy = ground - prevY;
-      tr.y = lerp(prevY, ground, Math.min(1, dt * 18));
-      // Se estiver saindo da crista de uma rampa em velocidade -> lança no ar!
+      tr.y = ground > prevY
+        ? Math.max(ground, lerp(prevY, ground, Math.min(1, dt * 24)))
+        : lerp(prevY, ground, Math.min(1, dt * 18));
+      // Se estiver na crista ou acabando de deixar uma rampa em velocidade -> lança no ar!
       const ramp = this._rampSlopeAt(tr.x, tr.z);
-      if (ramp && Math.abs(tr.speed) > 10) {
-        const movingUpRamp = (ramp.dirZ < 0 && tr.vz < -4) || (ramp.dirZ > 0 && tr.vz > 4);
-        if (movingUpRamp) {
-          const nearLip = ramp.dirZ < 0
-            ? (tr.z < ramp.z - ramp.hl + 2.2)
-            : (tr.z > ramp.z + ramp.hl - 2.2);
-          if (nearLip) {
-            tr.vy = clamp(Math.abs(tr.speed) * 0.42, 7.5, 16.5);
-            tr.airborne = true;
-            tr.airStartY = tr.y;
-            tr.bodyPitch = -0.24;
-            this.crowdHype = Math.min(1, this.crowdHype + 0.55);
-            this._spawnFx(tr.x, tr.y, tr.z, this.isNeon ? 0x00f5ff : 0xffbe0b, 6, 4.0);
-          }
+      const activeRamp = ramp || ((tr._lastRamp && ground < prevY - 0.35) ? tr._lastRamp : null);
+      if (activeRamp && Math.abs(tr.speed) >= 7) {
+        const movingUpRamp = (activeRamp.dirZ < 0 && tr.vz < -3) || (activeRamp.dirZ > 0 && tr.vz > 3);
+        const nearLip = !ramp || (activeRamp.dirZ < 0
+          ? (tr.z <= activeRamp.z - activeRamp.hl + 3.2)
+          : (tr.z >= activeRamp.z + activeRamp.hl - 3.2));
+        if (movingUpRamp && nearLip) {
+          tr.y = Math.max(tr.y, ARENA_SPEC.floorY + activeRamp.h);
+          tr.vy = clamp(Math.abs(tr.speed) * 0.44, 8.2, 16.8);
+          tr.airborne = true;
+          tr.airStartY = tr.y;
+          tr.bodyPitch = -0.24;
+          tr._lastRamp = null;
+          this.crowdHype = Math.min(1, this.crowdHype + 0.55);
+          this._spawnFx(tr.x, tr.y, tr.z, this.isNeon ? 0x00f5ff : 0xffbe0b, 6, 4.0);
         }
       }
+      if (!tr.airborne) tr._lastRamp = ramp;
       if (Math.abs(dy) > 0.08) {
         tr.suspVel += clamp(dy * 5.0, -3.5, 3.5);
       }
@@ -1712,6 +1716,45 @@ export class Monster530 {
           c.mesh.scale.set(1, 1, 1);
           c.mesh.rotation.z = 0;
         }
+      }
+    }
+
+    // Re-limpeza garantida após cidade499 construir suas instâncias lazy-load (0 árvores no estádio!)
+    if (!this._recleaned) {
+      const N = this.G.nov483 || this.G.novidades;
+      const cid = N && N.get && N.get('cidade');
+      if (cid && cid.built) {
+        this._recleaned = true;
+        this._clearArenaInstances();
+      }
+    }
+
+    // Lançamento real em rampas da Arena também para carros normais (G.player.vehicle)
+    const car = !this.activeTruck && this.G.player && this.G.player.vehicle;
+    if (car && !car.spec.boat && !car.spec.air) {
+      const { x0, x1, z0, z1, floorY } = ARENA_SPEC;
+      if (car.x >= x0 - 4 && car.x <= x1 + 4 && car.z >= z0 - 4 && car.z <= z1 + 4) {
+        const ramp = this._rampSlopeAt(car.x, car.z);
+        const spd = Math.hypot(car.vx || 0, car.vz || 0);
+        const activeRamp = ramp || ((car._lastArenaRamp && car.airVy == null) ? car._lastArenaRamp : null);
+        if (activeRamp && car.airVy == null && spd >= 7) {
+          const movingUp = (activeRamp.dirZ < 0 && (car.vz || 0) < -3) || (activeRamp.dirZ > 0 && (car.vz || 0) > 3);
+          const nearLip = !ramp || (activeRamp.dirZ < 0
+            ? (car.z <= activeRamp.z - activeRamp.hl + 3.2)
+            : (car.z >= activeRamp.z + activeRamp.hl - 3.2));
+          if (movingUp && nearLip) {
+            car.airY = Math.max(car.y, floorY + activeRamp.h);
+            car.airVy = clamp(spd * 0.42, 7.8, 14.5);
+            car.y = car.airY;
+            car.pitch = -0.20;
+            car._lastArenaRamp = null;
+            this.crowdHype = Math.min(1, this.crowdHype + 0.45);
+            this._spawnFx(car.x, car.y, car.z, this.isNeon ? 0x00f5ff : 0xffbe0b, 5, 3.6);
+          }
+        }
+        car._lastArenaRamp = car.airVy == null ? ramp : null;
+      } else {
+        car._lastArenaRamp = null;
       }
     }
 
