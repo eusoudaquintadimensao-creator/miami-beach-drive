@@ -206,7 +206,80 @@
     e.addEventListener("pointerup", solta); e.addEventListener("pointercancel", solta);
   }
   function alternar() { var on = O.ligar(); R.toast(R.t(on ? "olhoOn" : "olhoOff"), 2600); if (on) O.falarProx = true; }
+  /* BP-21: o botão 👁 Olho da Águia sai da gaveta ⋯ / grupo de vista e vira botão próprio, sempre visível
+     no modo avião, e procura sozinho um lugar livre (sem cobrir analógicos, botões de voo, HUD) em qualquer orientação. */
+  var SEL_OBS = "button, .joy, [role=slider], .bussola, .narra, .gps-ban, .topo, .ha-spd, .ha-alt, .cred, input, select, .veh-hud, .olho-selo, .tr-painel, .tr-pill, .hud > *, .escala, [class*=regua], [class*=fita]";
+  function visBP(e) {
+    for (var n = e; n && n.nodeType === 1; n = n.parentElement) { var cs = getComputedStyle(n); if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity < 0.05) return false; if (n.hidden) return false; }
+    var r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2;
+  }
+  function obstaculosBP(b) {
+    var W = W0().innerWidth, H = W0().innerHeight, out = [];
+    var els = document.querySelectorAll(SEL_OBS);
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i]; if (e === b || b.contains(e) || e.contains(b) || e.id === "hud") continue;
+      if (!visBP(e)) continue;
+      var r = e.getBoundingClientRect(); if (r.width > W * 0.9 && r.height > H * 0.9) continue;
+      out.push(r);
+    }
+    return out;
+  }
+  function W0() { return window; }
+  function livreBP(x, y, w, h, obs, m) {
+    for (var i = 0; i < obs.length; i++) { var c = obs[i]; if (x < c.right + m && c.left - m < x + w && y < c.bottom + m && c.top - m < y + h) return false; }
+    return true;
+  }
+  function posicionarBotao(b) {
+    if (!b || !b.classList.contains("olho-solto") || !visBP(b)) return;
+    var win = window, W = win.innerWidth, H = win.innerHeight;
+    var w = b.offsetWidth || 52, h = b.offsetHeight || 46;
+    var obs = obstaculosBP(b), folga = 10;
+    var hud = 0; ["topo", "narra", "bussola", "gps-ban"].forEach(function (id) { var e = R.$(id); if (e && visBP(e)) hud = Math.max(hud, e.getBoundingClientRect().bottom); });
+    var yMin = Math.round(hud + 14), yMax = H - h - 8;
+    var cand = [];
+    function tenta(x, y) {
+      x = Math.round(x); y = Math.round(y);
+      if (x < 6 || y < yMin || x + w > W - 6 || y > yMax) return false;
+      for (var m = 6; m >= 2; m -= 2) if (livreBP(x, y, w, h, obs, m)) { cand.push([x, y]); return true; }
+      return false;
+    }
+    var achou = false;
+    if (H >= W) {
+      /* retrato: coluna da direita, logo abaixo do HUD / créditos, acima da altitude */
+      var xr = W - folga - w;
+      for (var y = yMin; y <= yMax && !achou; y += 4) achou = tenta(xr, y);
+      for (var y2 = yMin; y2 <= yMax && !achou; y2 += 4) for (var x2 = xr - 4; x2 >= 6 && !achou; x2 -= 4) achou = tenta(x2, y2);
+    } else {
+      /* paisagem: lado direito, à esquerda dos botões de voo (FLAP/TREM/FREIO) e do acelerador, abaixo do HUD */
+      var anc = null;
+      ["ha-flap", "ha-trem", "ha-freio", "ha-cam", "ha-acel", "ha-alt"].forEach(function (id) { var e = R.$(id); if (e && visBP(e)) { var r = e.getBoundingClientRect(); if (r.left > W * 0.5 && (!anc || r.left < anc)) anc = r.left; } });
+      var xd = (anc || (W - folga)) - 8 - w;
+      for (var y3 = yMin; y3 <= yMax && !achou; y3 += 4) achou = tenta(xd, y3);
+      for (var y4 = yMin; y4 <= yMax && !achou; y4 += 4) for (var x4 = xd - 4; x4 >= W * 0.4 && !achou; x4 -= 4) achou = tenta(x4, y4);
+      for (var y5 = yMin; y5 <= yMax && !achou; y5 += 4) achou = tenta(W - folga - w, y5);
+    }
+    if (!achou) { for (var y6 = yMin; y6 <= yMax && !achou; y6 += 4) for (var x6 = W - folga - w; x6 >= 6 && !achou; x6 -= 4) achou = tenta(x6, y6); }
+    if (!achou) return;
+    var px = cand[cand.length - 1][0], py = cand[cand.length - 1][1];
+    if (b.__bp21x !== px || b.__bp21y !== py) { b.__bp21x = px; b.__bp21y = py; b.style.left = px + "px"; b.style.top = py + "px"; b.style.right = "auto"; b.style.bottom = "auto"; }
+  }
+  var bp21T = 0;
+  function posicionarOlhos() { posicionarBotao(R.$("ha-olho")); posicionarBotao(R.$("hc-olho")); }
+  function agendarBP21() { if (bp21T) return; bp21T = setTimeout(function () { bp21T = 0; posicionarOlhos(); }, 120); }
+  function soltarBotao() {
+    var b = R.$("ha-olho");
+    if (b && !b.classList.contains("olho-solto")) { b.classList.add("olho-solto"); document.body.appendChild(b); }
+    posicionarOlhos();
+    if (!soltarBotao.obs) {
+      soltarBotao.obs = true;
+      W.addEventListener("resize", agendarBP21); W.addEventListener("orientationchange", function () { setTimeout(posicionarOlhos, 250); });
+      try { new MutationObserver(agendarBP21).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (e) {}
+      document.addEventListener("click", function () { setTimeout(posicionarOlhos, 60); setTimeout(posicionarOlhos, 700); }, true);
+      setInterval(posicionarOlhos, 800);
+    }
+  }
   O.iniciar = function () {
+    soltarBotao();
     arrastar();
     R.$("ha-olho").addEventListener("click", alternar);
     if (R.$("hc-olho")) R.$("hc-olho").addEventListener("click", alternar);

@@ -484,3 +484,9 @@ body.ocioso #hc-sair{opacity:.55}
 
 /* t501 (Solara Bay): sem voltar para a Lourdes, sem chat com IA, sem modo offline e sem Street View dentro do jogo */
 #t-voltar,.ab-voltar,#t-chat,#chat,#t-offline,#regioes,#realidade{display:none!important}
+
+/* BP-21: botão 👁 Olho da Águia solto — sempre visível no modo avião, acima dos controles (z 26), posicionado pelo olho.js num lugar livre */
+#ha-olho.olho-solto{position:fixed;z-index:26;display:none;left:auto;right:calc(10px + env(safe-area-inset-right,0px));top:calc(var(--sat) + 176px);bottom:auto;width:52px;height:46px;min-width:52px;padding:0;border-radius:10px;border:1px solid var(--borda);background:var(--vidro);font-size:1.3rem;line-height:1;pointer-events:auto;touch-action:manipulation;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+body.jogando.modo-aviao #ha-olho.olho-solto{display:block}
+body.limpa #ha-olho.olho-solto,body.orbita #ha-olho.olho-solto{display:none!important}
+#ha-olho.olho-solto[aria-pressed=true]{background:radial-gradient(circle at 50% 40%,#fff3c8,#f1c75b 55%,#a8701a);color:#1a1205;box-shadow:0 0 14px rgba(241,199,91,.7)}
