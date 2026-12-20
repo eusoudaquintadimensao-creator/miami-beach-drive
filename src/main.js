@@ -809,7 +809,7 @@ function updatePlayer(dt) {
   if (speed > 0.25) p.h += angDiff(p.h, Math.atan2(p.vx, p.vz)) * Math.min(1, dt * (p.grounded ? 10 : 3));
   // rampas: subir cansa um pouco, descer embala
   const ahead = surfaceY(p.x + p.vx * 0.15, p.z + p.vz * 0.15) - surfaceY(p.x, p.z); const slope = speed > 0.1 ? clamp(1 - ahead / (speed * 0.15) * 0.6, 0.65, 1.15) : 1;
-  const stepMax = p.swim ? 2.3 : p.grounded ? 1.0 : 0.6; // nadando dá para subir na beira (escada/mureta) // degraus e bordas de píer até ~1 m (sobe com uma "escalada" suave)
+  const stepMax = (p.swim || p.inWater) ? 3.0 : p.grounded ? 1.0 : 0.6; // t522: na água (nadando ou com água pela cintura) sai na margem da ilha dos jogos // nadando dá para subir na beira (escada/mureta) // degraus e bordas de píer até ~1 m (sobe com uma "escalada" suave)
   const seaY = (x, z, sy) => waterAt(x, z) ? [Math.max(sy, WATER_Y - swimD), true] : [sy, walkable(x, z)]; // no mar o "chão" é o fundo ou a altura de nado
   const supY = (x, z) => { const sy = surfaceY(x, z); if (p.y - sy < 1) return seaY(x, z, sy); const r = roofAt(x, z, p.y); return r > sy ? [r, true] : seaY(x, z, sy); }; // telhados também são chão
   const tryMove = (x, z) => { const [sy, ok] = supY(x, z); return ok && sy - p.y <= stepMax; };
@@ -817,7 +817,7 @@ function updatePlayer(dt) {
   let blocked = null;
   if (tryMove(nx, p.z)) p.x = nx; else { if (Math.abs(p.vx) > 0.3) blocked = { x: -Math.sign(p.vx), z: 0 }; p.vx = 0; }
   if (tryMove(p.x, nz)) p.z = nz; else { if (Math.abs(p.vz) > 0.3) blocked = { x: 0, z: -Math.sign(p.vz) }; p.vz = 0; }
-  tmp.set(p.x, 0, p.z); const wall = collide(tmp, 0.35, false, p.y + 0.2); p.x = tmp.x; p.z = tmp.z;
+  tmp.set(p.x, 0, p.z); const wall = collide(tmp, 0.35, false, p.y + 0.2, !p.grounded || !!p.inWater); p.x = tmp.x; p.z = tmp.z; // t522: pulo passa o guarda-corpo; na água nada livre
   if (wall) { const vn = p.vx * wall.x + p.vz * wall.z; if (vn < 0) { p.vx -= vn * wall.x; p.vz -= vn * wall.z; } } // desliza rente à parede, sem atravessar
   for (const o of G.vehicles.concat(G.traffic.cars, G.rivals.cars, G.race.cars, G.street.cars)) { if (o.npc && !o.active) continue; for (const c of o.circles()) { const ex = p.x - c[0], ez = p.z - c[1], d = Math.hypot(ex, ez), rr = o.r + 0.35; if (d < rr && d > 1e-4) { if (G.gifts.push(o, ex / d, ez / d)) break; p.x = c[0] + ex / d * rr; p.z = c[1] + ez / d * rr; } } }
   const gy = supY(p.x, p.z)[0]; let jumped = false;
@@ -1143,7 +1143,7 @@ function solNext() {
   const need = (opt.ms || 2400) / 1000; let vis = 0, tl = performance.now(); const tick = (now) => { if (gone) return; const d = Math.min(0.1, Math.max(0, (now - tl) / 1000)); tl = now; if (!down) vis += hold ? d * 0.25 : d; /* t439: mouse parado em cima não prende o recado (nem a fila) para sempre */ lg.vis = +vis.toFixed(2); if (vis >= need) close(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 }
 // t467: enquanto o recado está na tela, os controles do alto que ele cobriria descem (como notificação de celular empurrando a tela)
-const NOTE_SKIP = new Set(['rm512', 're513', ...MSG_IDS.filter(i => i !== 'note'), 'say', 'toast', 'big', 'area', 'eyeMenu', 'stickZone', 'touch', 'phone', 'pauseMenu', 'mapFull', 'fade', 'prompt', 'radioSub', 'mis', 'misTime']); // mensagens (MSG_IDS) já são posicionadas pelo msgguard
+const NOTE_SKIP = new Set(['fut505Sair', 'rm512', 're513', ...MSG_IDS.filter(i => i !== 'note'), 'say', 'toast', 'big', 'area', 'eyeMenu', 'stickZone', 'touch', 'phone', 'pauseMenu', 'mapFull', 'fade', 'prompt', 'radioSub', 'mis', 'misTime']); // mensagens (MSG_IDS) já são posicionadas pelo msgguard
 const curDy = (e) => { const t = getComputedStyle(e).translate; if (!t || t === 'none') return 0; const p = t.split(' '); return parseFloat(p[1] || 0) || 0; };
 function notePush(el) {
   const hud = document.getElementById('hud'), ey = document.getElementById('eyes'); const els = [...(hud ? hud.children : []), ...(ey ? ey.children : [])].filter(e => e.id && e.id !== 'eyes' && !NOTE_SKIP.has(e.id) && !(e.id === 'note' && G.player && G.player.vehicle) /* dirigindo, o msgguard cuida do #note */ && !e.classList.contains('solNote'));
