@@ -1115,8 +1115,10 @@ export class Monster530 {
     if (HOOKS && Array.isArray(HOOKS.surfs)) {
       HOOKS.surfs.push((x, z) => {
         const { x0, x1, z0, z1 } = ARENA_SPEC;
+        // t532: HOOKS.surf devolve o MULTIPLICADOR numérico de aderência (vehicles.js usa surf em contas);
+        // antes devolvia a string 'road' → surf virava NaN → velocidade NaN → erro de áudio a cada quadro e o jogo travava perto da arena.
         if (x >= x0 - 24 && x <= x1 + 52 && z >= z0 - 8 && z <= z1 + 8) {
-          return 'road';
+          return 1.0;
         }
         return null;
       });
