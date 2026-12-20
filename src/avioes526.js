@@ -1137,10 +1137,12 @@ export class Avioes526 {
       return true;
     }
 
-    const steer = clamp((mx || 0) + (this._keys.right ? 1 : 0) - (this._keys.left ? 1 : 0), -1, 1);
-    const thr = clamp((my || 0) + (this._keys.thr ? 1 : 0) - (this._keys.brk ? 1 : 0), -1, 1);
+    const ds = this.G && this.G.dualStick534 && this.G.dualStick534.active ? this.G.dualStick534 : null;
+    const steer = clamp((mx || 0) + (this._keys.right ? 1 : 0) - (this._keys.left ? 1 : 0) + (ds ? ds.rx + ds.lx * 0.42 : 0), -1, 1);
+    const thr = clamp((my || 0) + (this._keys.thr ? 1 : 0) - (this._keys.brk ? 1 : 0) + (ds ? ds.ly : 0), -1, 1);
     const kUp = this._keys.up || (input && input.jump);
     const kDown = this._keys.down;
+    const pitchIn = clamp((kUp ? 1 : 0) - (kDown ? 1 : 0) + (ds ? ds.ry : 0), -1, 1);
 
     if (this._tapTurboTimer > 0) this._tapTurboTimer = Math.max(0, this._tapTurboTimer - dt);
     const wantTurbo = (this._keys.turbo || this._tapTurboTimer > 0) && pl.turbo > 1;
@@ -1188,7 +1190,7 @@ export class Avioes526 {
 
     pl.h -= steer * (pl.airborne ? 1.65 : 1.05) * dt;
 
-    let targetRoll = clamp(-steer * 0.58, -0.65, 0.65);
+    let targetRoll = clamp(steer * 0.58, -0.65, 0.65);
     let targetPitch = 0;
 
     if (pl.maneuver) {
@@ -1213,8 +1215,7 @@ export class Avioes526 {
       }
     } else if (pl.airborne) {
       const ring = r.rings[pl.ringIdx % r.rings.length];
-      if (kUp) { pl.vy = lerp(pl.vy, 24, dt * 4.5); targetPitch = 0.34; }
-      else if (kDown) { pl.vy = lerp(pl.vy, -24, dt * 4.5); targetPitch = -0.34; }
+      if (Math.abs(pitchIn) > 0.08) { pl.vy = lerp(pl.vy, 24 * pitchIn, dt * 4.5); targetPitch = 0.34 * pitchIn; }
       else {
         const dy = ring ? (ring.y - pl.y) : 0;
         const autoVy = clamp(dy * 0.16, -9, 9);

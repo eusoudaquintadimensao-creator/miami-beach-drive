@@ -1411,10 +1411,12 @@ export class Agua523 {
     const sp = this.activePlane;
     if (!sp) return false;
 
+    const ds = this.G && this.G.dualStick534 && this.G.dualStick534.active ? this.G.dualStick534 : null;
     const kUp = this._planeKeys.up || (input && input.hb);
     const kDown = this._planeKeys.down || (input && input.down);
-    const thr = my;
-    const steer = mx;
+    const thr = clamp((my || 0) + (ds ? ds.ly : 0), -1, 1);
+    const steer = clamp((mx || 0) + (ds ? ds.rx + ds.lx * 0.42 : 0), -1, 1);
+    const pitchIn = clamp((kUp ? 1 : 0) - (kDown ? 1 : 0) + (ds ? ds.ry : 0), -1, 1);
 
     const maxSpd = sp.airborne ? 68 : 42;
     if (thr > 0.05) sp.spd = clamp(sp.spd + 26 * thr * dt, 0, maxSpd);
@@ -1425,7 +1427,7 @@ export class Agua523 {
     sp.h -= steer * turnRate * dt;
 
     let targetPitch = 0;
-    let targetRoll = -steer * (sp.airborne ? 0.52 : 0.08);
+    let targetRoll = steer * (sp.airborne ? 0.52 : 0.08);
     if (sp.maneuver) {
       sp.maneuver.t += dt;
       const u = clamp(sp.maneuver.t / sp.maneuver.dur, 0, 1);
@@ -1452,8 +1454,7 @@ export class Agua523 {
         }
       }
       if (sp.airborne) {
-        if (kUp) { sp.vy = lerp(sp.vy, 13, dt * 4); targetPitch = 0.26; }
-        else if (kDown) { sp.vy = lerp(sp.vy, -13, dt * 4); targetPitch = -0.26; }
+        if (Math.abs(pitchIn) > 0.08) { sp.vy = lerp(sp.vy, 15 * pitchIn, dt * 4); targetPitch = 0.28 * pitchIn; }
         else { sp.vy = lerp(sp.vy, 0, dt * 3.5); targetPitch = 0; }
         sp.y += sp.vy * dt;
         const overWater = boatable(sp.x, sp.z) || sp.x > SHORE_X + 2;
