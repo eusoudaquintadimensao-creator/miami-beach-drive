@@ -1167,7 +1167,6 @@ setupHD(G, Q, () => fps); /* t470: portão do pacote HD (só infraestrutura; sem
 { const pn = G.ui && G.ui.phoneNote; if (pn) G.ui.phoneNote = function (...a) { const r = pn.apply(this, a); const sn = document.querySelector('.solNote'); if (sn) { notePush(sn); requestAnimationFrame(() => notePush(sn)); } return r; }; } /* t467: o aviso do celular entra já fora do minimapa empurrado */
 function solaraHi() { G.solaraHiShow = solaraHi;
   if (document.getElementById('solaraHi')) return;
-  solaraNote('Oi, eu sou a Solara! Se precisar sair do jogo, é só arrastar para cima.' + (touch ? ' Tela cheia fica na pausa ⏸.' : ''));
 }
 G.solaraHiShow = solaraHi;
 setupVersions('solara'); // tela inicial: Versões do jogo
@@ -1184,7 +1183,7 @@ addEventListener('popstate', () => { if (!G.started) return; history.pushState({
 $('play').onclick = () => {
   try { if (!history.state || !history.state.jogo) history.pushState({ jogo: 1 }, ''); } catch (e) { }
   G.audio.init(); $('start').hidden = true; $('hud').hidden = false; G.started = true; G.ui.resize(); resize();
-  if (!G.resuming) solaraHi(); // t423: recado da Solara (substitui o aviso de tela cheia do navegador, que mostrava o endereço do site)
+  // t543: o recado "Oi, eu sou a Solara! Se precisar sair do jogo, é só arrastar para cima." não aparece mais ao entrar; para sair há o botão "Sair" (src/sair543.js)
   if (!G.resuming) solaraNote('Bem-vindo(a) a <b>Solara Bay</b>! 🌴 Ande até um carro e aperte <b>' + (touch ? '🚗' : 'E') + '</b>.'); // t437: era um aviso solto no meio da tela
   if (!save.done && !G.resuming) solaraNote('Dica: siga os ícones no mapa — 📦 entregas, 🏁 corridas, 📸 fotos e 🚕 táxi. Ninguém se machuca aqui!');
   last = performance.now();
