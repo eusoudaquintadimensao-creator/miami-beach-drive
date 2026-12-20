@@ -13,6 +13,9 @@ export const TOWER_SPEC = {
   groundY: 0.16,
   mallH: 18,
   mallR: 29,
+  skyLoungeY: 250,
+  skyLoungeH: 14,
+  skyLoungeR: 25.5,
   penthouseY: 506,
   penthouseH: 18,
   penthouseR: 28,
@@ -171,8 +174,10 @@ export class Torre524 {
     G.scene.add(this.group);
 
     // Estado de navegação do jogador na torre
-    this.deck = 'ground'; // 'ground' | 'penthouse' | 'helipad'
+    this.deck = 'ground'; // 'ground' | 'skylounge' | 'penthouse' | 'helipad'
     this.inPool = false;
+    this._keys = { shift: false, jump: false };
+    this._deckVy = 0;
     this.elev = {
       y: TOWER_SPEC.groundY,
       targetY: TOWER_SPEC.groundY,
@@ -932,14 +937,18 @@ export class Torre524 {
 
   _registerCollidersAndMap() {
     const { x: TX, z: TZ, mallR, crownTopY } = TOWER_SPEC;
-    // Paredes externas do térreo com a entrada Sul (z = TZ + mallR, x = TX-9 .. TX+9) 100% aberta para entrar a pé!
-    addBox(TX - mallR - 1, TZ - mallR - 1, TX - mallR + 1.5, TZ + mallR + 1, crownTopY); // Oeste
-    addBox(TX + mallR - 1.5, TZ - mallR - 1, TX + mallR + 1, TZ + mallR + 1, crownTopY); // Leste
-    addBox(TX - mallR, TZ - mallR - 1, TX + mallR, TZ - mallR + 1.5, crownTopY);         // Norte
-    addBox(TX - mallR, TZ + mallR - 1.5, TX - 9.5, TZ + mallR + 1, 18);                  // Sul-Oeste
-    addBox(TX + 9.5, TZ + mallR - 1.5, TX + mallR, TZ + mallR + 1, 18);                  // Sul-Leste
-    // Fonte central (colisão baixa)
-    addBox(TX - 5.5, TZ - 6.5, TX + 5.5, TZ + 4.5, 2.2);
+    // Paredes externas do térreo (altura mallH = 18m para não bloquear cobertura 506m, piscina nem câmera!)
+    const mH = TOWER_SPEC.mallH;
+    addBox(TX - mallR - 1, TZ - mallR - 1, TX - mallR + 1.5, TZ + mallR + 1, mH); // Oeste
+    addBox(TX + mallR - 1.5, TZ - mallR - 1, TX + mallR + 1, TZ + mallR + 1, mH); // Leste
+    addBox(TX - mallR, TZ - mallR - 1, TX + mallR, TZ - mallR + 1.5, mH);         // Norte
+    addBox(TX - mallR, TZ + mallR - 1.5, TX - 9.5, TZ + mallR + 1, mH);           // Sul-Oeste
+    addBox(TX + 9.5, TZ + mallR - 1.5, TX + mallR, TZ + mallR + 1, mH);           // Sul-Leste
+    // Corpo fechado da torre apenas entre os andares acessíveis (preserva 0m, 250m, 506m e 530m livres)
+    addBox(TX - 21, TZ - 21, TX + 21, TZ + 21, TOWER_SPEC.skyLoungeY - 3, false, mH + 1);
+    addBox(TX - 21, TZ - 21, TX + 21, TZ + 21, TOWER_SPEC.penthouseY - 3, false, TOWER_SPEC.skyLoungeY + TOWER_SPEC.skyLoungeH + 1);
+    // Fonte central (colisão baixa e compacta para circulação fluida)
+    addBox(TX - 4.2, TZ - 4.2, TX + 4.2, TZ + 4.2, 1.8);
 
     // Landmark e marcador chamativo no minimapa e mapa completo
     if (!LANDMARKS.some(l => l.id === 'torre524')) {
@@ -1075,6 +1084,15 @@ export class Torre524 {
       p.h = Math.PI / 2;
       this.elev.y = TOWER_SPEC.groundY;
       this.elevCabin.position.y = TOWER_SPEC.groundY;
+    } else if (dest === 'skylounge') {
+      this.deck = 'skylounge';
+      p.x = TOWER_SPEC.x + 12;
+      p.z = TOWER_SPEC.z;
+      p.y = TOWER_SPEC.skyLoungeY;
+      p.h = -Math.PI / 2;
+      this.elev.y = TOWER_SPEC.skyLoungeY;
+      this.elevCabin.position.y = TOWER_SPEC.skyLoungeY;
+      this._deckVy = 0;
     } else if (dest === 'penthouse') {
       this.deck = 'penthouse';
       p.x = TOWER_SPEC.x + 6;
@@ -1101,7 +1119,7 @@ export class Torre524 {
       this.elev.y = TOWER_SPEC.helipadY;
       this.elevCabin.position.y = TOWER_SPEC.helipadY;
     }
-    p.vx = 0; p.vy = 0; p.vz = 0;
+    p.vx = 0; p.vy = 0; p.vz = 0; p.grounded = !this.inPool; this._deckVy = 0;
     if (this.G.hero && this.G.hero.g) {
       this.G.hero.g.position.set(p.x, p.y, p.z);
       this.G.hero.g.rotation.y = p.h;
@@ -1113,6 +1131,7 @@ export class Torre524 {
   startElevator(targetFloor) {
     const mapY = {
       ground: TOWER_SPEC.groundY,
+      skylounge: TOWER_SPEC.skyLoungeY,
       penthouse: TOWER_SPEC.penthouseY,
       helipad: TOWER_SPEC.helipadY,
     };
@@ -1124,7 +1143,7 @@ export class Torre524 {
     if (p && p.vehicle && this.G.leaveCar) this.G.leaveCar(true);
     if (this.heli.active) this.exitHelicopter(true);
 
-    const curY = this.deck === 'penthouse' ? TOWER_SPEC.penthouseY : this.deck === 'helipad' ? TOWER_SPEC.helipadY : TOWER_SPEC.groundY;
+    const curY = this.deck === 'skylounge' ? TOWER_SPEC.skyLoungeY : this.deck === 'penthouse' ? TOWER_SPEC.penthouseY : this.deck === 'helipad' ? TOWER_SPEC.helipadY : TOWER_SPEC.groundY;
     this.elev.fromY = curY;
     this.elev.targetY = ty;
     this.elev.y = curY;
@@ -1186,14 +1205,22 @@ export class Torre524 {
 
     const p = this.G.player;
     if (p) {
-      p.x = H.x + Math.cos(H.h) * 3.4;
-      p.z = H.z - Math.sin(H.h) * 3.4;
-      p.y = H.y;
-      p.vx = 0; p.vy = 0; p.vz = 0;
+      let ex = H.x + Math.cos(H.h) * 3.8;
+      let ez = H.z - Math.sin(H.h) * 3.8;
+      if (nearPad) {
+        const dx = ex - TOWER_SPEC.x, dz = ez - TOWER_SPEC.z;
+        const r = Math.hypot(dx, dz), lim = TOWER_SPEC.helipadR - 2.2;
+        if (r > lim && r > 0.001) { ex = TOWER_SPEC.x + (dx / r) * lim; ez = TOWER_SPEC.z + (dz / r) * lim; }
+      }
+      p.x = ex;
+      p.z = ez;
+      p.y = nearPad ? TOWER_SPEC.helipadY : H.y;
+      p.vx = 0; p.vy = 0; p.vz = 0; p.grounded = true; this._deckVy = 0;
       this.deck = nearPad ? 'helipad' : 'ground';
       if (this.G.hero && this.G.hero.g) {
         this.G.hero.g.visible = true;
         this.G.hero.g.position.set(p.x, p.y, p.z);
+        this.G.hero.g.rotation.set(0, p.h, 0);
       }
     }
   }
@@ -1246,44 +1273,63 @@ export class Torre524 {
         p.z = TOWER_SPEC.shaftZ;
         p.y = this.elev.y + 0.28;
         p.vx = 0; p.vy = 0; p.vz = 0;
+        const lookYaw = this.G.camYaw != null ? this.G.camYaw : Math.PI / 2;
+        p.h = lookYaw;
         if (this.G.hero && this.G.hero.g) {
           this.G.hero.g.position.set(p.x, p.y, p.z);
-          this.G.hero.g.rotation.y = Math.PI / 2;
+          this.G.hero.g.rotation.y = lookYaw;
         }
       }
       if (this.elev.progress >= 1) {
         this.elev.riding = false;
         this.deck = this.elev.targetFloor;
+        this._deckVy = 0;
         this._playChime(587.33, 880, 0.35);
         if (p) {
-          p.x = TOWER_SPEC.shaftX - 5.2;
+          const exitX = this.deck === 'helipad' ? TOWER_SPEC.x + 17.5
+            : this.deck === 'skylounge' ? TOWER_SPEC.x + 19.5
+            : TOWER_SPEC.shaftX - 5.5;
+          p.x = exitX;
           p.z = TOWER_SPEC.shaftZ;
           p.y = this.elev.targetY;
           p.h = -Math.PI / 2;
-          if (this.G.hero && this.G.hero.g) this.G.hero.g.position.set(p.x, p.y, p.z);
+          p.vx = 0; p.vy = 0; p.vz = 0; p.grounded = true;
+          this.G.camYaw = p.h;
+          if (this.G.hero && this.G.hero.g) {
+            this.G.hero.g.position.set(p.x, p.y, p.z);
+            this.G.hero.g.rotation.set(0, p.h, 0);
+          }
         }
         if (this.deck === 'penthouse') this._markDiscovery('visitedPenthouse', '🛋️ Bem-vindo à Cobertura Mansão 360° (506m)!');
         if (this.deck === 'ground') this._markDiscovery('visitedMall', '🛍️ De volta ao Shopping Ondulado!');
       }
     }
 
-    // Detecção de proximidade (shopping, elevador, escada, helicóptero)
+    // Sincronização automática de andar + detecção de proximidade
     this.nearElev = false;
     this.nearHeli = false;
     this.nearStair = false;
     if (p && !p.vehicle && !this.elev.riding && !this.heli.active) {
       const distCenter = Math.hypot(p.x - TOWER_SPEC.x, p.z - TOWER_SPEC.z);
+      if (this.deck === 'ground' && distCenter < 35) {
+        if (Math.abs(p.y - TOWER_SPEC.helipadY) < 6) this.deck = 'helipad';
+        else if (Math.abs(p.y - TOWER_SPEC.penthouseY) < 6) this.deck = 'penthouse';
+        else if (Math.abs(p.y - TOWER_SPEC.skyLoungeY) < 6) this.deck = 'skylounge';
+      } else if (this.deck !== 'ground' && p.y < 100) {
+        this.deck = 'ground';
+      }
       if (this.deck === 'ground' && distCenter < TOWER_SPEC.mallR - 2 && Math.abs(p.y - TOWER_SPEC.groundY) < 4) {
         this._markDiscovery('visitedMall', '🛍️ Você entrou no Shopping Futurístico Ondulado!');
       }
-      const dElev = Math.hypot(p.x - (TOWER_SPEC.shaftX - 3.5), p.z - TOWER_SPEC.shaftZ);
+      const elevDoorX = this.deck === 'helipad' ? TOWER_SPEC.x + 19.0 : TOWER_SPEC.shaftX - 3.5;
+      const dElev = Math.hypot(p.x - elevDoorX, p.z - TOWER_SPEC.shaftZ);
       if (dElev < 7.5) this.nearElev = true;
 
       if (this.deck === 'penthouse' && Math.hypot(p.x - (TOWER_SPEC.x - 22), p.z - TOWER_SPEC.z) < 5.5) {
         this.nearStair = true;
       }
       const dHeli = Math.hypot(p.x - this.heli.x, p.z - this.heli.z);
-      if (dHeli < 6.8 && Math.abs(p.y - this.heli.y) < 5.0) {
+      if (dHeli < 7.5 && Math.abs(p.y - this.heli.y) < 5.5) {
         this.nearHeli = true;
       }
     }
@@ -1295,8 +1341,19 @@ export class Torre524 {
     const p = this.G.player;
     if (!p) return false;
 
-    // 1) Durante a viagem de elevador, trava movimento normal
-    if (this.elev.riding) return true;
+    // 1) Durante a viagem de elevador, permite girar 360° livremente para admirar a cidade (mouse, toque, teclado ou analógico)
+    if (this.elev.riding) {
+      if (Math.abs(mx) > 0.04) this.G.camYaw = (this.G.camYaw != null ? this.G.camYaw : Math.PI / 2) - mx * dt * 2.2;
+      if (Math.abs(my) > 0.04) this.G.camPitch = clamp((this.G.camPitch != null ? this.G.camPitch : 0.08) - my * dt * 1.1, -0.45, 0.65);
+      const lookYaw = this.G.camYaw != null ? this.G.camYaw : Math.PI / 2;
+      p.h = lookYaw;
+      if (this.G.hero && this.G.hero.g) {
+        this.G.hero.g.rotation.y = lookYaw;
+        this.G.hero.g.rotation.x = 0;
+        if (this.G.hero.pose) this.G.hero.pose('idle', 0, dt);
+      }
+      return true;
+    }
 
     // 2) Pilotando o Helicóptero de Luxo
     if (this.heli.active) {
@@ -1347,47 +1404,56 @@ export class Torre524 {
       return true;
     }
 
-    // 3) Caminhando na Cobertura Mansão 360°, Piscina Suspensa em Balanço ou Heliponto
-    if (this.deck === 'penthouse' || this.deck === 'helipad') {
+    // 3) Caminhando no Sky Lounge VIP (250m), Cobertura Mansão 360° (506m), Piscina Suspensa ou Heliponto (530m)
+    if (this.deck === 'skylounge' || this.deck === 'penthouse' || this.deck === 'helipad') {
       const camYaw = this.G.camYaw != null ? this.G.camYaw : p.h;
-      const moveLen = Math.hypot(mx, my);
-      const run = input && input.run;
-      const baseSpd = this.inPool ? 4.2 : (run ? 9.5 : 5.8);
+      const run = !!(this.G.sprintOn || this._keys.shift || (input && input.run));
+      const baseSpd = this.inPool ? 4.2 : (run ? 8.8 : 5.4);
+      // Direção idêntica ao main.js (W/S frente/trás, A/D esquerda/direita relativas à câmera)
+      const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -fz, rz = fx;
+      let mdx = fx * my + rx * mx, mdz = fz * my + rz * mx;
+      const mdl = Math.hypot(mdx, mdz);
+      const mag = Math.min(1, mdl);
+      let tvx = 0, tvz = 0;
+      if (mdl > 0.05) {
+        mdx /= mdl; mdz /= mdl;
+        tvx = mdx * baseSpd * mag;
+        tvz = mdz * baseSpd * mag;
+      }
+      const accel = mdl > 0.05 ? 22 : 28;
+      const ax = tvx - (p.vx || 0), az = tvz - (p.vz || 0), al = Math.hypot(ax, az), md = accel * dt;
+      if (al > md && al > 1e-4) { p.vx = (p.vx || 0) + (ax / al) * md; p.vz = (p.vz || 0) + (az / al) * md; }
+      else { p.vx = tvx; p.vz = tvz; }
 
-      if (moveLen > 0.05) {
-        const ang = Math.atan2(mx, my) + camYaw;
-        p.h = ang;
-        p.vx = Math.sin(ang) * baseSpd * Math.min(1, moveLen);
-        p.vz = Math.cos(ang) * baseSpd * Math.min(1, moveLen);
-      } else {
-        p.vx *= 0.72;
-        p.vz *= 0.72;
+      const speed = Math.hypot(p.vx, p.vz);
+      if (speed > 0.2) {
+        const targetH = Math.atan2(p.vx, p.vz);
+        let dh = targetH - p.h;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        p.h += dh * Math.min(1, dt * 12);
       }
 
       let nx = p.x + p.vx * dt;
       let nz = p.z + p.vz * dt;
+      let deckY = TOWER_SPEC.penthouseY;
 
       if (this.deck === 'penthouse') {
         const dx = nx - TOWER_SPEC.x;
         const dz = nz - TOWER_SPEC.z;
         const r = Math.hypot(dx, dz);
         const S = TOWER_SPEC.poolSlab;
-        const inSlab = nx >= S.x0 - 1.5 && nx <= S.x1 - 0.8 && nz >= S.z0 + 0.8 && nz <= S.z1 - 0.8;
         const maxR = TOWER_SPEC.penthouseR - 1.0;
+        const inPortal = dx > 0 && Math.abs(dz) < 9.8 && nx <= S.x1 - 0.8;
+        const inSlab = nx >= S.x0 - 2.0 && nx <= S.x1 - 0.8 && nz >= S.z0 + 0.8 && nz <= S.z1 - 0.8;
 
-        if (!inSlab && r > maxR) {
-          // Permitir sair para o balanço pelo portal Leste (dx > 0, |dz| < 10)
-          if (dx > 0 && Math.abs(dz) < 9.8 && nx <= S.x1 - 0.8) {
-            // ok, entrando na laje suspensa
-          } else {
-            const k = maxR / r;
-            nx = TOWER_SPEC.x + dx * k;
-            nz = TOWER_SPEC.z + dz * k;
-          }
+        if (!inSlab && !inPortal && r > maxR) {
+          const k = maxR / r;
+          nx = TOWER_SPEC.x + dx * k;
+          nz = TOWER_SPEC.z + dz * k;
         }
-        // Segurança 100% contra queda na laje suspensa (guarda-corpos de vidro)
-        if (nx > TOWER_SPEC.x + 25) {
-          nx = clamp(nx, TOWER_SPEC.x + 25, S.x1 - 0.8);
+        if (nx > TOWER_SPEC.x + 26.5) {
+          nx = clamp(nx, TOWER_SPEC.x + 26.5, S.x1 - 0.8);
           nz = clamp(nz, S.z0 + 0.8, S.z1 - 0.8);
         }
 
@@ -1398,34 +1464,74 @@ export class Torre524 {
           this._markDiscovery('swamPool', '🏊 Nadando na Piscina Suspensa em Balanço (506m)!');
         }
         this.inPool = nowPool;
-        const targetY = nowPool ? TOWER_SPEC.penthouseY - 0.55 : TOWER_SPEC.penthouseY;
-        p.y = lerp(p.y, targetY, clamp(dt * 12, 0, 1));
-      } else {
-        // Heliponto (círculo seguro raio 20.8m)
+        deckY = nowPool ? TOWER_SPEC.penthouseY - 0.55 : TOWER_SPEC.penthouseY;
+      } else if (this.deck === 'skylounge') {
         const dx = nx - TOWER_SPEC.x;
         const dz = nz - TOWER_SPEC.z;
         const r = Math.hypot(dx, dz);
-        const maxR = TOWER_SPEC.helipadR - 1.2;
-        if (r > maxR) {
+        const maxR = TOWER_SPEC.skyLoungeR - 1.1;
+        const onBridge = nx >= TOWER_SPEC.x + 21 && nx <= TOWER_SPEC.shaftX - 2.3 && Math.abs(dz) <= 2.9;
+        if (!onBridge && r > maxR) {
           const k = maxR / r;
           nx = TOWER_SPEC.x + dx * k;
           nz = TOWER_SPEC.z + dz * k;
         }
         this.inPool = false;
-        p.y = TOWER_SPEC.helipadY;
+        deckY = TOWER_SPEC.skyLoungeY;
+      } else {
+        // Heliponto (círculo seguro raio 20.8m + passarela panorâmica de vidro até o elevador)
+        const dx = nx - TOWER_SPEC.x;
+        const dz = nz - TOWER_SPEC.z;
+        const r = Math.hypot(dx, dz);
+        const maxR = TOWER_SPEC.helipadR - 1.2;
+        const onBridge = nx >= TOWER_SPEC.x + 17.5 && nx <= TOWER_SPEC.shaftX - 2.3 && Math.abs(dz) <= 2.8;
+        if (!onBridge && r > maxR) {
+          const k = maxR / r;
+          nx = TOWER_SPEC.x + dx * k;
+          nz = TOWER_SPEC.z + dz * k;
+        }
+        this.inPool = false;
+        deckY = TOWER_SPEC.helipadY;
+      }
+
+      // Pulo natural com gravidade + piso 100% sólido (zero queda)
+      const wantJump = !this.inPool && (this._keys.jump || (input && input.jump));
+      if (wantJump && p.y <= deckY + 0.08) {
+        this._deckVy = 6.4;
+        this._keys.jump = false;
+        if (input) input.jump = false;
+      }
+      if (this.inPool) {
+        this._deckVy = 0;
+        p.y = lerp(p.y, deckY, clamp(dt * 12, 0, 1));
+        p.grounded = false;
+      } else if (this._deckVy > 0 || p.y > deckY + 0.03) {
+        this._deckVy -= 16 * dt;
+        p.y += this._deckVy * dt;
+        if (p.y <= deckY) { p.y = deckY; this._deckVy = 0; p.grounded = true; }
+        else p.grounded = false;
+      } else {
+        p.y = deckY;
+        this._deckVy = 0;
+        p.grounded = true;
       }
 
       p.x = nx;
       p.z = nz;
-      p.grounded = !this.inPool;
+      p.vy = this._deckVy;
 
       const hero = this.G.hero;
       if (hero && hero.g) {
         hero.g.visible = true;
         hero.g.position.set(p.x, p.y, p.z);
         hero.g.rotation.y = p.h;
-        hero.g.rotation.x = this.inPool ? 0.85 : 0;
-        if (moveLen > 0.08) hero.ph = (hero.ph || 0) + dt * (this.inPool ? 6 : 10);
+        hero.g.rotation.x = lerp(hero.g.rotation.x || 0, this.inPool ? 0.85 : (run && speed > 5.8 ? 0.1 : 0), Math.min(1, dt * 8));
+        hero.ph = (hero.ph || 0) + dt * (this.inPool ? 6 : (speed > 6.2 ? 13 : 8.5)) * (speed > 0.1 ? 1 : 0);
+        if (hero.pose) {
+          const poseName = !p.grounded && !this.inPool ? 'jump' : (speed > 0.25 ? 'walk' : 'idle');
+          const poseAmt = speed > 6.2 ? 0.95 : 0.65 * Math.min(1, speed / 4.8);
+          hero.pose(poseName, poseAmt, dt);
+        }
       }
       return true;
     }
@@ -1434,11 +1540,23 @@ export class Torre524 {
   }
 
   cam(camera, dt) {
-    // 1) Câmera panorâmica no elevador de vidro olhando para fora (Baía / Praia / Cidade)
+    // 1) Câmera panorâmica 360° no elevador de vidro (gira livremente com mouse, toque, A/D ou analógico)
     if (this.elev.riding) {
-      const targetPos = new THREE.Vector3(TOWER_SPEC.shaftX - 2.6, this.elev.y + 2.3, TOWER_SPEC.shaftZ + 1.8);
-      const lookAt = new THREE.Vector3(TOWER_SPEC.shaftX + 90, this.elev.y - 12, TOWER_SPEC.shaftZ + 60);
-      camera.position.lerp(targetPos, clamp(dt * 6, 0.15, 1));
+      const yaw = this.G.camYaw != null ? this.G.camYaw : Math.PI / 2;
+      const pit = clamp(this.G.camPitch != null ? this.G.camPitch : 0.08, -0.45, 0.65);
+      const cx = TOWER_SPEC.shaftX, cy = this.elev.y + 1.85, cz = TOWER_SPEC.shaftZ;
+      const camR = 2.05;
+      const targetPos = new THREE.Vector3(
+        cx - Math.sin(yaw) * Math.cos(pit) * camR,
+        cy + 0.35 + Math.sin(pit) * 1.15,
+        cz - Math.cos(yaw) * Math.cos(pit) * camR
+      );
+      const lookAt = new THREE.Vector3(
+        cx + Math.sin(yaw) * Math.cos(pit) * 60,
+        cy - Math.sin(pit) * 32,
+        cz + Math.cos(yaw) * Math.cos(pit) * 60
+      );
+      camera.position.lerp(targetPos, clamp(dt * 10, 0.25, 1));
       camera.lookAt(lookAt);
       return true;
     }
@@ -1580,7 +1698,11 @@ export class Torre524 {
       return;
     }
 
-    if (this.deck === 'penthouse') {
+    if (this.deck === 'skylounge') {
+      this.statusHud.hidden = false;
+      this.statusBadge.textContent = '🥂 Sky Lounge VIP 360°';
+      this.statusInfo.textContent = this.name + ' · 250m';
+    } else if (this.deck === 'penthouse') {
       this.statusHud.hidden = false;
       this.statusBadge.textContent = this.inPool ? '🏊 Piscina Suspensa' : '🛋️ Cobertura Mansão 360°';
       this.statusInfo.textContent = this.inPool ? 'Balanço transparente · 506m de altura' : this.name + ' · 506m';
@@ -1623,8 +1745,9 @@ export class Torre524 {
     card.appendChild(head);
 
     const floors = [
-      { id: 'ground', icon: '🛍️', name: 'Térreo — Shopping Ondulado', sub: '0m · Vitrines futurísticas, fonte zen e saída para a cidade' },
-      { id: 'penthouse', icon: '🛋️', name: 'Cobertura Mansão 360° & Piscina Suspensa', sub: '506m · Vista 360° da cidade e piscina infinita em balanço' },
+      { id: 'ground', icon: '🛍️', name: 'Térreo — Grand Lobby & Shopping de Luxo', sub: '0m · Recepção em mármore, lounge Miami, vitrines e fonte zen' },
+      { id: 'skylounge', icon: '🥂', name: 'Andar VIP — Sky Lounge Panorâmico 360°', sub: '250m · Bar iluminado, piano lounge e vista aérea da cidade' },
+      { id: 'penthouse', icon: '🛋️', name: 'Cobertura Mansão 360° & Piscina Suspensa', sub: '506m · Arquitetura de luxo, mobília Miami e piscina em balanço' },
       { id: 'helipad', icon: '🚁', name: 'Topo — Heliponto & Helicóptero de Luxo', sub: '530m · Decole sobre toda a cidade com o ' + this.heliName },
     ];
     for (const f of floors) {
@@ -1666,6 +1789,7 @@ export class Torre524 {
       { label: '📍 Marcar no GPS', sub: 'Traça rota até a esplanada norte do Centro', fn: () => { this.setGPS(); this.closeMenu(); }, cls: 't524Btn' },
       { label: '🛍️ Ir ao Shopping Térreo', sub: 'Entrar a pé no shopping futurístico ondulado', fn: () => { this.teleportTo('mall'); this.closeMenu(); }, cls: 't524Btn pri' },
       { label: '🛗 Elevador Panorâmico', sub: 'Ir ao hall de vidro e escolher o andar', fn: () => { this.teleportTo('elevator'); this.closeMenu(); this.openElevMenu(); }, cls: 't524Btn pri' },
+      { label: '🥂 Sky Lounge VIP (250m)', sub: 'Andar intermediário panorâmico com bar e piano lounge', fn: () => { this.teleportTo('skylounge'); this.closeMenu(); }, cls: 't524Btn pri' },
       { label: '🛋️ Cobertura Mansão 360°', sub: 'Vista panorâmica luxuosa a 506m de altura', fn: () => { this.teleportTo('penthouse'); this.closeMenu(); }, cls: 't524Btn pri' },
       { label: '🏊 Piscina Suspensa em Balanço', sub: 'Nadar na laje transparente a 506m sobre a cidade', fn: () => { this.teleportTo('pool'); this.closeMenu(); }, cls: 't524Btn pri' },
       { label: '🚁 Topo — Heliponto & Helicóptero', sub: 'Decolar com o ' + this.heliName + ' a 530m', fn: () => { this.teleportTo('helipad'); this.closeMenu(); }, cls: 't524Btn gold' },
@@ -1716,12 +1840,16 @@ export class Torre524 {
         if (this.elevMenuOpen) { this.closeElevMenu(); return; }
         if (this.menuOpen) { this.closeMenu(); return; }
       }
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this._keys.shift = true;
+      if (e.code === 'Space' && !this.heli.active) this._keys.jump = true;
       if (!this.heli.active) return;
       if (e.code === 'Space') this.heli.keys.up = true;
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') this.heli.keys.down = true;
       if (e.code === 'KeyE') this.exitHelicopter();
     });
     window.addEventListener('keyup', (e) => {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this._keys.shift = false;
+      if (e.code === 'Space') this._keys.jump = false;
       if (!this.heli.active) return;
       if (e.code === 'Space') this.heli.keys.up = false;
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') this.heli.keys.down = false;
