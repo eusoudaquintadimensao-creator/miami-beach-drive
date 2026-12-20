@@ -23,13 +23,13 @@
   A.noAr = function (p, h, altAcima, chao) {
     var P = A.P(); A.p = p.slice(); A.h = h; A.terreno = chao || 0; A.alt = A.terreno + altAcima; A.V = P.vr * 1.7; A.ga = 0; A.th = 2 * RAD; A.ph = 0; A.q = 0; A.pRate = 0;
     A.solo = false; A.trem = false; A.flap = 0; A.freio = false; A.estol = false; R.ctl.setAcel(0.62); A.ap.alt = A.ap.spd = A.ap.hdg = false;
-    if (P.heli) { A.V = 0; A.vn = A.ve = 0; A.vs = 0; A.th = 0; A.trem = true; R.ctl.setAcel(0.5); }
+    if (P.heli) { A.V = 0; A.vn = A.ve = 0; A.vs = 0; A.th = 0; A.trem = true; R.ctl.setAcel(0.5); A.heliCruzeiro = false; A.partirHeli(); }
   };
   /* na cabeceira da pista, parado */
   A.naPista = function (p, h, chao) {
     var P = A.P(); A.p = p.slice(); A.h = h; A.terreno = chao || 0; A.alt = A.terreno; A.V = 0; A.ga = 0; A.th = 0; A.ph = 0; A.q = 0; A.pRate = 0;
     A.solo = true; A.trem = true; A.flap = 1; A.freio = false; A.estol = false; R.ctl.setAcel(0); A.ap.alt = A.ap.spd = A.ap.hdg = false; A.vn = A.ve = 0; A.vs = 0;
-    if (P.heli) A.flap = 0;
+    if (P.heli) { A.flap = 0; A.heliCruzeiro = false; }
   };
   A.altPasso = function () { var agl = A.alt - A.terreno; return agl < 1500 ? 150 : agl < 5000 ? 500 : 1000; };
   A.mudarAlt = function (sinal) {
@@ -89,6 +89,17 @@
      pedais (◁ ▷) = rotor de cauda (guinada). Efeito solo perto do chão, sustentação translacional a 8–25 m/s, voo pairado.
      Assistido: o coletivo pede razão de subida (meio = pairar) e, solto o cíclico, o heli freia sozinho e fica parado no ar. ---------- */
   A.vn = 0; A.ve = 0;
+  /* Heli escolhido/colocado no ar: antes ficava pairado a 0 km/h e parecia "travado no ar" (só andava com o cíclico/joystick para frente).
+     Agora sai em cruzeiro para frente e mantém esse cruzeiro sozinho até o jogador mexer no cíclico para frente/trás
+     (joystick ↑↓, W/S, setas) ou escolher uma velocidade no SPD; aí volta ao controle normal (solto, freia e paira quando quiser parar).
+     BP-22: cruzeiro ~120 km/h; depois de decolar do chão o heli também entra nesse cruzeiro
+     (a não ser que o jogador esteja puxando o cíclico para trás ou descendo para pousar). */
+  A.heliCruzeiro = false; A.heliCruzeiroV = 33;
+  A.partirHeli = function () {
+    if (!A.P().heli || A.solo) { A.heliCruzeiro = false; return false; }
+    var v = A.heliCruzeiroV; A.vn = v * Math.cos(A.h * RAD); A.ve = v * Math.sin(A.h * RAD); A.V = v;
+    A.heliCruzeiro = true; A.ap.spd = false; return true;
+  };
   function passoHeli(dt, e, chao, P) {
     var sy = e.y, puxa = -sy, ap = A.ap, kr = A.radical ? 1.8 : 1;
     var mx = e.mx || 0, my = e.my || 0, mm = Math.min(1, Math.hypot(mx, my)), man = mm > 0.08 && !A.solo;
@@ -112,12 +123,13 @@
       az = T * Math.cos(A.th) * Math.cos(A.ph) / P.m - g - 0.35 * A.vs;
     }
     /* cíclico → atitude alvo (assistido: solto, freia e paira) */
-    var thA = puxa * 22 * kr * RAD, phA = e.x * 28 * kr * RAD;
-    if (A.assist && Math.abs(puxa) < 0.05) thA = R.clamp((ap.spd ? vF - ap.spdAlvo : vF) * 0.9, -14, 14) * RAD;
+    if (A.heliCruzeiro && (Math.abs(puxa) >= 0.05 || ap.spd || A.solo)) A.heliCruzeiro = false; /* jogador assumiu o cíclico / SPD: controle normal */
+    var thA = puxa * 30 * kr * RAD, phA = e.x * 28 * kr * RAD;
+    if (A.assist && Math.abs(puxa) < 0.05) thA = R.clamp((A.heliCruzeiro ? vF - A.heliCruzeiroV : ap.spd ? vF - ap.spdAlvo : vF) * 0.9, -14, 14) * RAD;
     if (A.assist && Math.abs(e.x) < 0.05) phA = R.clamp(-vR * 1.4, -14, 14) * RAD;
     if (man) phA = R.clamp(phA + mx * 24 * RAD, -42 * RAD, 42 * RAD);
     if (A.solo) { thA = 0; phA = 0; }
-    A.th += (thA - A.th) * Math.min(1, dt * 2.6); A.ph += (phA - A.ph) * Math.min(1, dt * 3.2);
+    A.th += (thA - A.th) * Math.min(1, dt * 4.2); /* BP-22: disco responde mais rápido ao cíclico */ A.ph += (phA - A.ph) * Math.min(1, dt * 3.2);
     /* guinada: pedais + curva coordenada em velocidade + piloto automático de rumo */
     var yaw = e.leme * 45 * kr + (man ? mx * 85 : 0); /* analógico direito: guinada rápida */
 
@@ -127,10 +139,10 @@
     /* acelerações horizontais pela inclinação do disco + arrasto */
     var gz = g + az, aF = -gz * Math.tan(A.th), aR = gz * Math.tan(A.ph);
     if (A.solo) { aF = 0; aR = 0; A.vn *= Math.max(0, 1 - 3 * dt); A.ve *= Math.max(0, 1 - 3 * dt); }
-    var aN = aF * ch - aR * sh, aE = aF * sh + aR * ch, kd = 0.02 + 0.00032 * Vh;
+    var aN = aF * ch - aR * sh, aE = aF * sh + aR * ch, kd = 0.012 + 0.0002 * Vh; /* BP-22: menos arrasto: velocidade final maior */
     A.vn += (aN - A.vn * kd) * dt; A.ve += (aE - A.ve * kd) * dt;
     /* vertical */
-    if (A.solo) { if (az > 0.4 && c > 0.5) { A.solo = false; A.vs = 0.5; R.evento && R.evento("decolou"); } else A.vs = 0; }
+    if (A.solo) { if (az > 0.4 && c > 0.5) { A.solo = false; A.vs = 0.5; R.evento && R.evento("decolou"); if (puxa >= -0.05 && !ap.spd) A.partirHeli(); /* BP-22: decolou do chão: entra no cruzeiro */ } else A.vs = 0; }
     else A.vs += az * dt;
     A.alt += A.vs * dt;
     /* posição (+ vento) */
@@ -147,6 +159,8 @@
         A.ultPouso = { fpm: Math.round(fpm), nota: Math.round(nota * 10) / 10 }; R.evento && R.evento("pousou", A.ultPouso);
       } else { A.solo = true; A.vs = 0; A.vn = A.ve = 0; A.th = A.ph = 0; R.evento && R.evento("bateu", { fpm: Math.round(fpm) }); }
     }
+    /* BP-22: cruzeiro automático sem ninguém no comando: se o relevo sobe e a altura fica baixa, sobe sozinho (não vale quando o jogador desce para pousar) */
+    if (A.heliCruzeiro && !A.solo && c >= 0.45 && agl < 60 && A.vs < 4) { A.vs = 4; if (A.alt < A.terreno + 12) A.alt = A.terreno + 12; }
     if (A.solo) A.alt = A.terreno;
   }
   function passo(dt, e, chao, P) {
@@ -179,7 +193,7 @@
     else { var ex = Math.abs(A.aoa) - aS; CL = (P.cl0 + fl + P.cla * aS * (A.aoa < 0 ? -1 : 1)) * Math.max(0.35, 1 - ex * 4); }
     A.estol = !A.solo && A.aoa > aS * 0.92 && !(A.manOn && A.V > P.vr * 1.2); /* t151u: manobra rápida não acende STALL falso */
     var L = qd * P.S * CL, Dg = qd * P.S * (P.cd0 + fdg + P.k * CL * CL);
-    var T = (A.radical ? 1.35 : 1) * R.ctl.acel * P.T * Math.pow(r / 1.225, 0.7) * R.clamp((P.teto + 1500 - A.alt) / 3000, 0, 1);
+    var T = (A.radical ? 1.35 : 1) * R.ctl.acel * P.T * 1.5 /* BP-22: empuxo 1,5x */ * Math.pow(r / 1.225, 0.7) * R.clamp((P.teto + 1500 - A.alt) / 3000, 0, 1);
     var Wt = P.m * g;
     /* arfagem com inércia: o manche comanda a velocidade de arfagem */
     var alvoQ = puxa * P.pr * kr * RAD, ap = A.ap;

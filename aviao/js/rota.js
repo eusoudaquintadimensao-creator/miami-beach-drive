@@ -642,6 +642,7 @@
   }
   function quadro(t) {
     qualidadeAdaptativa(t); satPorVelocidade(t); preFrente(t); prediosPorAltitude(t);
+    var dtB = J.ultT ? (t - J.ultT) / 1000 : 0.016; /* BP-22: tempo real do quadro, sem o teto de 0,5 s (avião/helicóptero) */
     var dtR = J.ultT ? Math.min(0.5, (t - J.ultT) / 1000) : 0.016, dt = Math.min(0.25, dtR) * (J.escala || 1); J.ultT = t; /* celular fraco (poucos fps): o carro usa o tempo real em passos, para a velocidade mostrada ser a do mapa */ /* J.escala: só os testes aceleram o tempo */
     if (!R.map || !J.mapaPronto) return;
     var e = ctl.eixos();
@@ -668,7 +669,7 @@
       if (ctl.teclas["+"] || ctl.teclas["="] || ctl.teclas.shift) { ctl.setAcel(ctl.acel + dt * 0.5); A.ap.spd = false; }
       if (ctl.teclas["-"] || ctl.teclas.control) { ctl.setAcel(ctl.acel - dt * 0.5); A.ap.spd = false; }
       if (J.orbita) { camOrbita(dt / (J.escala || 1)); return; }
-      A.tick(Math.min(1, dtR) * (J.escala || 1), e, c0); /* t151u: até 1 s por quadro: num engasgo do mapa o avião segue onde estaria (antes parava no meio do caminho) */ camAviao(dt); nitroVisual(t); A.hud(J.layout); /* t148u: celular engasgando (quadro de 0,4 s) não deixa mais o avião em câmera lenta: a física anda o tempo real em passos de 20 ms */
+      A.tick(Math.min(3, dtB) * (J.escala || 1), e, c0); /* BP-22: dtR já vinha cortado em 0,5 s: abaixo de 2 fps avião/heli em câmera lenta */ /* t151u: até 1 s por quadro: num engasgo do mapa o avião segue onde estaria (antes parava no meio do caminho) */ camAviao(dt); nitroVisual(t); A.hud(J.layout); /* t148u: celular engasgando (quadro de 0,4 s) não deixa mais o avião em câmera lenta: a física anda o tempo real em passos de 20 ms */
       if (A.ap.spd) ctl.setAcel(ctl.acel);
       if (R.olho) R.olho.tick();
       if (t - (J.tAP || 0) > 250) { J.tAP = t; painelAP(); }
