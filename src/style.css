@@ -1149,3 +1149,11 @@ body.rotaOn #solaraHi,body.rotaOn .solNote,body.rotaOn #toast,body.rotaOn .toast
 #drvBrake[data-stage="tap"]{background:rgba(41,180,255,.42)!important;border-color:#5ce1ff!important}
 #drvBrake[data-stage="brake"]{background:rgba(235,55,68,.55)!important;border-color:#ff6b78!important}
 #drvBrake[data-stage="rev"]{background:rgba(255,168,38,.58)!important;border-color:#ffd23f!important}
+
+/* t527: botão discreto 🎯 Zerar (recalibrar direção por inclinação) — só dirigindo no modo Inclinar */
+#drvTiltCal{position:absolute;left:calc(var(--sal) + 60px);bottom:calc(var(--edgeB, calc(var(--sab) + 60px)) + 100px);width:46px;height:42px;border-radius:14px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;line-height:1;z-index:9;opacity:.82;pointer-events:auto;touch-action:manipulation}
+#drvTiltCal small{font-size:8px;font-weight:800;margin-top:1px;letter-spacing:.03em}
+#drvTiltCal[hidden]{display:none!important}
+body.clean #drvTiltCal,body.pintOpen #drvTiltCal,body.pintBusy #drvTiltCal{display:none!important}
+#drvTiltMsg{position:absolute;left:calc(var(--sal) + 60px);bottom:calc(var(--edgeB, 60px) + 148px);padding:4px 10px;border-radius:10px;background:rgba(8,14,24,.62);color:#dffcff;font-size:11px;font-weight:800;letter-spacing:.03em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s;z-index:9;text-shadow:0 1px 3px #000}
+#drvTiltMsg.on{opacity:1}

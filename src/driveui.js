@@ -96,6 +96,8 @@ export const DriveUI = {
     <div id="drvWheelFace"><b></b><b></b><b></b><i></i></div>
   </div>
   <div id="drvModeHint"></div>
+  <button type="button" id="drvTiltCal" class="glassDrv" hidden aria-label="Recalibrar direção por inclinação" title="Recalibrar direção">🎯<small>Zerar</small></button>
+  <div id="drvTiltMsg" role="status" aria-live="polite"></div>
   <button type="button" id="drvGear" class="glassDrv" title="Controles de direção">🎛️</button>
 </div>`;
     const hud = $('hud') || document.body;
@@ -116,6 +118,13 @@ export const DriveUI = {
     $('dsClose').onclick = () => this.closeSettings();
     $('dsCal').onclick = (e) => { e.stopPropagation(); this.calibrate(); };
     $('drvGear').onclick = (e) => { e.stopPropagation(); this.openSettings(); };
+    // t527: botão discreto de recalibrar (só aparece dirigindo no modo Inclinar)
+    const tc = $('drvTiltCal');
+    if (tc) {
+      const recal = (e) => { e.preventDefault(); e.stopPropagation(); this.recalibrateNow(); };
+      tc.addEventListener('pointerdown', (e) => e.stopPropagation());
+      tc.addEventListener('click', recal);
+    }
     // cruise slider (pointer vertical)
     const cr = $('drvCruise');
     const setFromY = (ev) => {
@@ -267,8 +276,8 @@ export const DriveUI = {
         this._renderCards();
         return;
       }
-      if (!this.cal) this.calibrate(true);
-    }
+      this.requestTiltCal(); // t527: cada ativação zera a direção na postura atual
+    } else if (m === 'inclinar') this.requestTiltCal();
     this.mode = m;
     this.persist();
     this._applyModeClass();
@@ -281,6 +290,7 @@ export const DriveUI = {
     document.body.classList.toggle('drv-inclinar', this.mode === 'inclinar');
     document.body.classList.toggle('drv-volante', this.mode === 'volante');
     const w = $('drvWheel'); if (w) w.hidden = !(this.driving && this.mode === 'volante');
+    const tc = $('drvTiltCal'); if (tc) tc.hidden = !(this.driving && this.mode === 'inclinar');
     const h = $('drvModeHint');
     if (h) {
       const t = !this.driving ? '' : this.mode === 'tocar' ? 'Segure a esquerda ou a direita para dirigir' : this.mode === 'inclinar' ? 'Incline o telefone para virar' : '';
@@ -299,6 +309,7 @@ export const DriveUI = {
         const r = await DeviceOrientationEvent.requestPermission();
         if (r !== 'granted') return false;
       }
+      try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission(); } catch { }
       this._listenOrient();
       return true;
     } catch { return false; }
@@ -308,31 +319,123 @@ export const DriveUI = {
     this._orientOn = true;
     addEventListener('deviceorientation', (ev) => {
       this._beta = ev.beta; this._gamma = ev.gamma; this._alpha = ev.alpha;
+      if (ev.beta != null || ev.gamma != null) this._orientAt = performance.now();
     }, true);
+    // t527: reserva pelo acelerômetro (gravidade) quando deviceorientation não vem ou vem nulo
+    addEventListener('devicemotion', (ev) => {
+      const a = ev.accelerationIncludingGravity;
+      if (a && (a.x != null || a.y != null)) { this._grav = { x: +a.x || 0, y: +a.y || 0, z: +a.z || 0 }; this._gravAt = performance.now(); }
+    }, true);
+    const onRot = () => this._checkScreenRot(true);
+    addEventListener('orientationchange', onRot);
+    addEventListener('resize', () => this._checkScreenRot(false));
+    try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', onRot); } catch { }
+    this._scrAng = this._screenAngle();
   },
+
+  // ---------- t527: direção por inclinação calibrada ----------
+  _screenAngle() {
+    let a = null;
+    try { if (screen.orientation && typeof screen.orientation.angle === 'number') a = screen.orientation.angle; } catch { }
+    if (a == null && typeof window.orientation === 'number') a = window.orientation;
+    if (a == null || !isFinite(a)) a = innerWidth > innerHeight ? 90 : 0;
+    a = ((Math.round(a / 90) * 90) % 360 + 360) % 360;
+    return a;
+  },
+  _checkScreenRot(force) {
+    const a = this._screenAngle();
+    if (this._scrAng == null) { this._scrAng = a; return; }
+    if (a !== this._scrAng) {
+      this._scrAng = a;
+      if (this.mode === 'inclinar') { this.requestTiltCal(); this._tiltFilt = 0; }
+    }
+  },
+  // Ângulo de rolagem da TELA em graus (+ = lado direito da tela para baixo), a partir do vetor "para cima"
+  // no sistema do aparelho. Usa beta+gamma juntos (imune a gimbal lock e à volta de ±180°) e respeita
+  // a orientação da tela: 0°, 90° (paisagem esquerda), 180°, 270°/-90° (paisagem direita).
+  _tiltAngle() {
+    let ux = null, uy = null;
+    const fresh = this._orientAt && (performance.now() - this._orientAt) < 1500;
+    const fromOrient = () => {
+      const b = this._beta * Math.PI / 180, g = this._gamma * Math.PI / 180;
+      return [-Math.cos(b) * Math.sin(g), Math.sin(b)];
+    };
+    const hasO = this._beta != null && this._gamma != null && isFinite(this._beta) && isFinite(this._gamma);
+    if (fresh && hasO) { [ux, uy] = fromOrient(); }
+    else if (this._grav) { ux = this._grav.x; uy = this._grav.y; }
+    else if (hasO) { [ux, uy] = fromOrient(); }
+    else return null;
+    const a = this._screenAngle();
+    let sx, sy;
+    if (a === 90) { sx = -uy; sy = ux; }        // paisagem esquerda: direita da tela = -Y do aparelho
+    else if (a === 180) { sx = -ux; sy = -uy; }
+    else if (a === 270) { sx = uy; sy = -ux; }  // paisagem direita: direita da tela = +Y do aparelho
+    else { sx = ux; sy = uy; }
+    if (Math.hypot(sx, sy) < 0.08) return this._tiltLast ?? null; // aparelho deitado na mesa: sem eixo definido
+    const deg = -Math.atan2(sx, sy) * 180 / Math.PI; // + = direita da tela para baixo
+    this._tiltLast = deg;
+    return deg;
+  },
+  requestTiltCal() {
+    this._tiltPending = true; this._tiltBuf = []; this._tiltZero = null; this._tiltFilt = 0;
+  },
+  _wrap180(d) { return ((d + 180) % 360 + 360) % 360 - 180; },
+  _finishCal(buf) {
+    let sx = 0, sy = 0;
+    for (const v of buf) { sx += Math.cos(v * Math.PI / 180); sy += Math.sin(v * Math.PI / 180); }
+    this._tiltZero = Math.atan2(sy, sx) * 180 / Math.PI;
+    this._tiltPending = false; this._tiltBuf = [];
+    this._tiltFilt = 0;
+    this.cal = { zero: +this._tiltZero.toFixed(2), ang: this._screenAngle() };
+  },
+  // botão antigo "Calibrar inclinação" da tela CONTROLES e botão 🎯 Zerar
   calibrate(silent) {
-    this.cal = { b: this._beta ?? 90, g: this._gamma ?? 0 };
-    this.persist();
-    if (!silent && this.G && this.G.ui) this.G.ui.toast('Inclinação calibrada', 1400);
+    const a = this._tiltAngle();
+    if (a == null) this.requestTiltCal(); else this._finishCal([a]);
+    if (!silent) this._tiltFeedback();
     this._renderCards();
   },
-  _tiltSteer() {
-    if (this._gamma == null && this._beta == null) return 0;
-    const land = innerWidth > innerHeight;
-    const calB = this.cal ? this.cal.b : (land ? 90 : 45);
-    const calG = this.cal ? this.cal.g : 0;
-    let raw;
-    if (!land) raw = (this._gamma ?? 0) - calG;
-    else {
-      const type = (screen.orientation && screen.orientation.type) || '';
-      const db = (this._beta ?? 90) - calB;
-      raw = type.includes('secondary') ? db : -db;
-      // no landscape o gamma também ajuda se o beta quase não muda
-      if (Math.abs(raw) < 3 && this._gamma != null) raw = (this._gamma - calG);
+  recalibrateNow() {
+    const a = this._tiltAngle();
+    if (a != null) this._finishCal([a]); else this.requestTiltCal();
+    this._tiltS = 0; this.steer = 0;
+    this._tiltFeedback();
+    this._buzz(10);
+  },
+  _tiltFeedback() {
+    const m = $('drvTiltMsg');
+    if (m) {
+      m.textContent = 'Direção calibrada';
+      m.classList.add('on');
+      clearTimeout(this._tiltMsgTo);
+      this._tiltMsgTo = setTimeout(() => m.classList.remove('on'), 1400);
+    } else if (this.G && this.G.ui) this.G.ui.toast('Direção calibrada', 1400);
+  },
+  _tiltSteer(dt) {
+    this._checkScreenRot(false);
+    const a = this._tiltAngle();
+    if (a == null) return 0;
+    if (this._tiltPending || this._tiltZero == null) {
+      // zero automático: média circular das 3 primeiras leituras válidas após ativar/entrar no carro/girar a tela
+      const buf = this._tiltBuf || (this._tiltBuf = []);
+      buf.push(a);
+      if (buf.length >= 3) this._finishCal(buf);
+      this._tiltFilt = 0;
+      return 0;
     }
-    const a = Math.abs(raw), D = 4, R = 32;
-    if (a < D) return 0;
-    return Math.sign(raw) * Math.min(1, (a - D) / (R - D));
+    const raw = this._wrap180(a - this._tiltZero);
+    const D = 3.5, R = 30;
+    const mag = Math.abs(raw);
+    let target = 0;
+    if (mag > D) {
+      const t = Math.min(1, (mag - D) / (R - D));
+      target = Math.sign(raw) * (t * t * (3 - 2 * t) * 0.6 + t * 0.4); // curva progressiva, clamp [-1, 1]
+    }
+    const step = Math.min(0.1, Math.max(0.001, dt || 1 / 60));
+    const k = 1 - Math.exp(-step / 0.06); // passa-baixa suave (~60 ms), sem atraso perceptível
+    this._tiltFilt = (this._tiltFilt || 0) + (target - this._tiltFilt) * k;
+    if (target === 0 && Math.abs(this._tiltFilt) < 0.004) this._tiltFilt = 0;
+    return clamp(this._tiltFilt, -1, 1);
   },
 
   _parkAct(on) {
@@ -376,7 +479,9 @@ export const DriveUI = {
       if (!ground) { this.hardBrake = false; }
       return;
     }
+    const entering = ground && (!this.driving || this._veh !== veh);
     this.driving = ground; this._veh = veh;
+    if (entering && this.mode === 'inclinar') this.requestTiltCal(); // t527: zera ao entrar no veículo
     document.body.classList.toggle('driving', ground);
     const hud = $('driveHud'); if (hud) hud.hidden = !ground;
     this._parkAct(ground);
@@ -481,7 +586,7 @@ export const DriveUI = {
     this.nitro = this._nitroT > 0;
     this.hb = this._hbT > 0;
     if (this.driving && this.mode === 'volante' && !this._wheelDrag) this._syncWheel();
-    if (this.driving && this.mode === 'inclinar') this._tiltS = this._tiltSteer();
+    if (this.driving && this.mode === 'inclinar') this._tiltS = this._tiltSteer(dt);
     if (this.driving && this.mode === 'tocar') this._recomputeTocar();
     // farol alto só à noite
     const bm = $('drvBeam');
@@ -563,7 +668,8 @@ export const DriveUI = {
     return {
       mode: this.mode, cruise: this.cruise, driving: this.driving, steer: this.steer, thr: this.thr,
       hb: this.hb, nitro: this.nitro, nitroTaps: this.nitroTaps || 0, hardBrake: this.hardBrake, reverse: !!(this.reverse || this.brakeReverse), brakeReverse: !!this.brakeReverse, brakeStage: this._brStage || 'idle', driftTaps: this.driftTaps || 0, highBeam: this.highBeam,
-      key: DRIVE_KEY, cal: this.cal, wheel: this._wheelA
+      key: DRIVE_KEY, cal: this.cal, wheel: this._wheelA,
+      tilt: { zero: this._tiltZero ?? null, pending: !!this._tiltPending, angle: this._tiltLast ?? null, screen: this._screenAngle(), btn: !!($('drvTiltCal') && !$('drvTiltCal').hidden) }
     };
   }
 };
