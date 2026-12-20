@@ -1,7 +1,7 @@
 // Veículos: modelos próprios (procedurais) e física arcade
 import * as THREE from 'three';
 import { clamp, lerp, angDiff, MeshBuilder, C, canvasTex } from './util.js';
-import { groundY, surfaceY, drivable, boatable, collide, WATER_Y, inSwamp, roadAt, HOOKS, wadeable, WADE_FLOOR } from './world.js';
+import { groundY, surfaceY, underBridgeY, drivable, boatable, collide, WATER_Y, inSwamp, roadAt, HOOKS, wadeable, WADE_FLOOR } from './world.js';
 import { waveH } from './env.js';
 import { toCreasedNormals, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -512,7 +512,7 @@ export class Vehicle {
     this.doorAngle = a;
     if (this.driverDoor) this.driverDoor.rotation.y = -a;
   }
-  place(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = this.vz = this.vf = 0; this.y = this.spec.boat ? WATER_Y : surfaceY(x, z); this.sync(0); }
+  place(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = this.vz = this.vf = 0; this.y = this.spec.boat ? WATER_Y : surfaceY(x, z); if (!this.spec.boat) { const u = underBridgeY(x, z); if (u != null) this.y = Math.max(u, -0.4); } this.sync(0); }
   get speed() { return Math.hypot(this.vx, this.vz); }
   fwd() { return [Math.sin(this.h), Math.cos(this.h)]; }
   circles() { const [fx, fz] = this.fwd(); const o = this.spec.len * 0.27; return [[this.x + fx * o, this.z + fz * o], [this.x - fx * o, this.z - fz * o]]; }
@@ -681,7 +681,8 @@ export class Vehicle {
       this.y = WATER_Y + y0 + 0.15; this.pitch = lerp(this.pitch, -(yF - y0) / 2.5 - Math.min(Math.abs(vf), 20) * 0.006, dt * 4);
       if (this.jvy || this.jy > 0) { this.jvy = (this.jvy || 0) - 17 * dt; this.jy = Math.max(0, (this.jy || 0) + this.jvy * dt); if (this.jy <= 0 && this.jvy < 0) { this.jvy = 0; this._landed = true; } this.y += this.jy; this.pitch -= clamp(this.jvy * 0.03, -0.25, 0.25); } // t434: salto na rampa de onda this.roll = lerp(this.roll, (yS - y0) / 1.1 + this.steer * Math.min(Math.abs(vf), 15) * 0.012, dt * 4);
     } else {
-      const yc = surfaceY(this.x, this.z), yf = surfaceY(this.x + ffx * sp2.wb / 2, this.z + ffz * sp2.wb / 2), yr = surfaceY(this.x - ffx * sp2.wb / 2, this.z - ffz * sp2.wb / 2);
+      let yc = surfaceY(this.x, this.z), yf = surfaceY(this.x + ffx * sp2.wb / 2, this.z + ffz * sp2.wb / 2), yr = surfaceY(this.x - ffx * sp2.wb / 2, this.z - ffz * sp2.wb / 2);
+      { const u0 = underBridgeY(this.x, this.z); if (u0 != null) { yc = u0; const ua = underBridgeY(this.x + ffx * sp2.wb / 2, this.z + ffz * sp2.wb / 2), ub = underBridgeY(this.x - ffx * sp2.wb / 2, this.z - ffz * sp2.wb / 2); if (ua != null) yf = ua; if (ub != null) yr = ub; } } // t531: carro passa por baixo da ponte da Ilha dos Esportes na areia
       const yMin = yc < -0.3 && wadeable(this.x, this.z) ? WADE_FLOOR : -0.4; if (this.airVy != null) { // t483: voo depois da rampa (altura absoluta, gravidade de arcade), pousa quando encosta no chão
         this.airVy -= 17 * dt; this.airY += this.airVy * dt; const gnd = Math.max(yc, yMin);
         if (this.airY <= gnd && this.airVy < 0) { this.landV = -this.airVy; this.airVy = null; this.y = gnd; this._landed = true; this.pv = (this.pv || 0) - Math.min(3, this.landV * 0.25); this.bv = (this.bv || 0) - Math.min(2, this.landV * 0.2); } else this.y = this.airY;

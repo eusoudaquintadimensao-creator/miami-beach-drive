@@ -26,7 +26,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 #sunoRadio{position:fixed;z-index:8;top:auto;right:8px;bottom:calc(var(--sab,0px) + 12px);width:min(320px,72vw);height:122px;border-radius:12px;overflow:hidden;background:#111;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:auto}
 #sunoRadio[hidden]{display:none}
 #sunoRadio iframe{width:100%;height:152px;border:0;background:#000;margin:0}
-body.touch #sunoRadio{top:auto;bottom:calc(var(--sab,0px) + 200px);right:8px;left:auto;width:min(200px,52vw);height:108px}
+/* t531: barra superior do player do Suno com botão ✕ (pausar e fechar) */
+#sunoRadio .sunoTop{position:absolute;left:0;right:0;top:0;height:34px;display:flex;align-items:center;gap:6px;padding:0 3px 0 10px;background:linear-gradient(180deg,rgba(8,10,16,.96),rgba(8,10,16,.86));z-index:3;box-sizing:border-box}
+#sunoRadio .sunoTopT{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffe2a0;font:700 12px system-ui,sans-serif}
+#sunoClose{flex:0 0 auto;width:32px;height:30px;border:0;border-radius:8px;background:#e23b4a;color:#fff;font:900 17px/1 system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5);padding:0}
+#sunoClose:active{background:#b51f2e}
+#sunoRadio iframe{margin-top:34px;height:calc(100% - 34px) !important}
+body.touch #sunoRadio{top:auto;bottom:calc(var(--sab,0px) + 200px);right:8px;left:auto;width:min(200px,46vw);height:108px} /* t531: fica na metade direita, fora da zona do analógico (#stickZone) */
 .sunoBar{margin-top:10px}
 .sunoNow{margin:8px 0 6px;font-weight:700;color:#e2c178;font-size:14px;text-align:center}
 .sunoNav{display:flex;gap:8px;margin:0 0 10px}
@@ -1157,3 +1163,6 @@ body.rotaOn #solaraHi,body.rotaOn .solNote,body.rotaOn #toast,body.rotaOn .toast
 body.clean #drvTiltCal,body.pintOpen #drvTiltCal,body.pintBusy #drvTiltCal{display:none!important}
 #drvTiltMsg{position:absolute;left:calc(var(--sal) + 60px);bottom:calc(var(--edgeB, 60px) + 148px);padding:4px 10px;border-radius:10px;background:rgba(8,14,24,.62);color:#dffcff;font-size:11px;font-weight:800;letter-spacing:.03em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s;z-index:9;text-shadow:0 1px 3px #000}
 #drvTiltMsg.on{opacity:1}
+
+/* t531: celular deitado — player do Suno à esquerda da coluna de botões da direita (⏸, moedas) */
+@media (orientation: landscape) and (max-height: 500px) { body.touch #sunoRadio{right:calc(var(--sar,0px) + 128px);bottom:auto;top:calc(var(--sat,0px) + 82px);} }

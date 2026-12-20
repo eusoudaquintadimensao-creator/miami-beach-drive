@@ -10,11 +10,13 @@ import { partGeos, poseFor, bodyMat } from './people.js';
 // ---- tema (o Neon Distrito troca só este bloco)
 export const ESPORTES = { name: 'Ilha dos Esportes', sign: 'ILHA DOS ESPORTES', home: 'Solara Ondas', away: 'Brisa FC', mate: 'Teco', wood: 0x8a5a33, wood2: 0x6b4426, sand: 0xe9d6a0, grass: 0x3f9b4a, neon: 0xffc23d, kitA: 0xff5fa2, kitB: 0x2bb3ff, jets: [0xff3fa8, 0x29f0ff], boat: 0xffffff, signBg: '#123a5a', signFg: '#ffd23f' };
 const E = ESPORTES;
-export const ILHA = { x0: 486, x1: 552, z0: -408, z1: -316, y: 0.7, bz: -364, bw: 4.4, bx0: 372, bx1: 394, bx2: 472, top: 8 };
+export const ILHA = { x0: 486, x1: 552, z0: -408, z1: -316, y: 0.7, bz: -364, bw: 4.4, bx0: 372, bx1: 394, bx2: 472, top: 8, sx0: 361, P0: 3.3 };
 export const CAMPO = { cx: 522, cz: -386, hw: 10, hl: 16, gw: 3, gh: 2.2 };
 const I = ILHA, F = CAMPO, hb = I.bw / 2;
 // trechos andáveis: rampa da areia, vão alto (barcos e jet skis passam por baixo), rampa até a ilha, chão da ilha
-PIERS.push({ x0: I.bx0, x1: I.bx1, z0: I.bz - hb, z1: I.bz + hb, ramp: [I.bx0, -0.38, I.bx1, I.top], overY: 3.0 }, { x0: I.bx1, x1: I.bx2, z0: I.bz - hb, z1: I.bz + hb, y: I.top, over: true },
+// t531: a rampa da areia começa alta (P0, sobre pilares) com escada de acesso a oeste (sx0..bx0); carros/SUVs/motos passam por baixo dela na areia (carUnder)
+PIERS.push({ x0: I.sx0, x1: I.bx0 + 0.01, z0: I.bz - hb, z1: I.bz + hb, ramp: [I.sx0, -0.36, I.bx0, I.P0], stair: true },
+  { x0: I.bx0, x1: I.bx1, z0: I.bz - hb, z1: I.bz + hb, ramp: [I.bx0, I.P0, I.bx1, I.top], overY: 3.0, carUnder: true }, { x0: I.bx1, x1: I.bx2, z0: I.bz - hb, z1: I.bz + hb, y: I.top, over: true },
   { x0: I.bx2, x1: I.x0, z0: I.bz - hb, z1: I.bz + hb, ramp: [I.bx2, I.top, I.x0, I.y], overY: 3.0 }, { x0: I.x0, x1: I.x1, z0: I.z0, z1: I.z1, y: I.y });
 if (BEACH && BEACH.keep) BEACH.keep.push({ x: 381, z: I.bz, hw: 11, hl: 4.5 }); // sem palmeiras/guarda-sóis na rampa
 const COURTS = [{ k: 'volei', x: 503, z: -345, hw: 4.5, hl: 8, col: 0xf0dca8 }, { k: 'basquete', x: 530, z: -342, hw: 7, hl: 10, col: 0x2f6fb0 }, { k: 'tenis', x: 498, z: -386, hw: 5, hl: 8, col: 0xd9774a }];
@@ -40,7 +42,8 @@ export class Esportes505 {
     // ponte de madeira: rampas, vão, guarda-corpo, pilares
     const deck = (xa, ya, xb, yb) => { const dx = xb - xa, dy = yb - ya, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx); B.push([(xa + xb) / 2 + Math.sin(a) * 0.2, (ya + yb) / 2 - Math.cos(a) * 0.2, I.bz, L, 0.4, I.bw, E.wood, a]);
       for (const s of [-1, 1]) { B.push([(xa + xb) / 2, (ya + yb) / 2 + 1.0, I.bz + s * (hb - 0.08), L, 0.12, 0.12, E.wood2, a]); for (let u = 0; u <= L; u += 3) { const x = xa + dx * u / L, y = ya + dy * u / L; B.push([x, y + 0.5, I.bz + s * (hb - 0.08), 0.14, 1.0, 0.14, E.wood2]); } } };
-    deck(I.bx0, -0.38, I.bx1, I.top); deck(I.bx1, I.top, I.bx2, I.top); deck(I.bx2, I.top, I.x0, I.y);
+    deck(I.sx0, -0.36, I.bx0, I.P0); deck(I.bx0, I.P0, I.bx1, I.top); // t531: escada de acesso + rampa alta sobre a areia
+    for (const s of [-1, 1]) { B.push([I.bx0 + 0.3, (I.P0 - 0.4 - 4) / 2, I.bz + s * (hb - 0.3), 0.5, I.P0 - 0.4 + 4, 0.5, E.wood2]); B.push([I.sx0 + 4, (1.0 - 4) / 2, I.bz + s * (hb - 0.3), 0.36, 5.0, 0.36, E.wood2]); } // pilares da entrada alta e da escada deck(I.bx1, I.top, I.bx2, I.top); deck(I.bx2, I.top, I.x0, I.y);
     for (const x of [I.bx1, I.bx1 + 20, I.bx1 + 40, I.bx2]) { for (const s of [-1, 1]) B.push([x, (I.top - 0.4 - 5) / 2, I.bz + s * (hb - 0.3), 0.55, I.top - 0.4 + 5, 0.55, E.wood2]); B.push([x, I.top - 0.7, I.bz, 0.4, 0.4, I.bw, E.wood2]); } // t506: vão livre amplo (x 434..472) sem pilares no canal navegável
     for (let x = I.bx1; x <= I.bx2; x += 6) for (const s of [-1, 1]) B.push([x, I.top + 1.35, I.bz + s * (hb - 0.08), 0.1, 0.1, 0.1, E.neon]);
     // campo de futebol
