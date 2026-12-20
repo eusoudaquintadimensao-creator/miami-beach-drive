@@ -121,7 +121,7 @@ function landBase(x, z) {
   return false;
 }
 export function groundY(x, z) {
-  if (x > 280) for (const f of HOOKS.grounds) { const y = f(x, z); if (y != null) return y; } // tabuleiro da ponte sobre o mar
+  for (const f of HOOKS.grounds) { const y = f(x, z); if (y != null) return y; }
   return baseGroundY(x, z);
 }
 // chão sem o tabuleiro da ponte (o que fica EMBAIXO dela: mar ou terra) — usado por quem voa por baixo da ponte
@@ -393,7 +393,7 @@ export function buildWorld(scene, Q) {
   const roads = new MeshBuilder(), walks = new MeshBuilder();
   const W = C(0xffffff);
   const R = rng(2026);
-  const lampPos = [], palmPos = [], treePos = [], umbrellas = [], towels = [];
+  const lampPos = [], palmPos = [], treePos = [], umbrellas = [], towels = [], inAr = (x, z) => x > -858 && x < -666 && z > 186 && z < 374;
   const cafePos = []; const hr = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); }; // t439: mesinhas de café (sorteio próprio: não mexe no resto da cidade)
 
   // ---- chão
@@ -484,7 +484,7 @@ export function buildWorld(scene, Q) {
         const off = c + sd * (w + SW * 0.62), x = along ? off : t, z = along ? t : off; if (hr(x, z) > (Q.level === 'low' ? 0.17 : 0.3) || onBridge(x, z)) continue; cafePos.push([x, z, along]);
       }
     } else {
-      for (let t = lo + 20; t < hi; t += 45) treePos.push(along ? [c + (R() < 0.5 ? -1 : 1) * (w + 4 + R() * 10), t] : [t, c + (R() < 0.5 ? -1 : 1) * (w + 4 + R() * 10)]);
+      for (let t = lo + 20; t < hi; t += 45) { const p = along ? [c + (R() < 0.5 ? -1 : 1) * (w + 4 + R() * 10), t] : [t, c + (R() < 0.5 ? -1 : 1) * (w + 4 + R() * 10)]; if (!inAr(p[0], p[1])) treePos.push(p); }
     }
   }
   for (const n of NODES) { // cruzamentos
@@ -712,8 +712,8 @@ export function buildWorld(scene, Q) {
     addBox(-969, -154, -961, -146, 13);
     ch.misc.box(-700, 2, 30, 10, 4, 8, C(0x8a6a48)); ch.misc.box(-700, 4.4, 30, 11.5, 0.6, 9.5, C(0x4a6a3a)); addBox(-705, 26, -695, 34, 5);
     LANDMARKS.push({ id: 'glades', name: 'Mirante dos Glades', x: -935, z: -150, r: 20, look: [-1000, 3, -150] });
-    for (let i = 0; i < 260; i++) { const x = -1080 + R() * 400, z = -700 + R() * 1400; if (Math.abs(z) < 12 || Math.abs(x + 860) < 10 || inTrackZone(x, z, 3) || inSerpZone(x, z, 6)) continue; treePos.push([x, z]); }
-    for (let i = 0; i < 50; i++) { const pp = [-1080 + R() * 400, -700 + R() * 1400, 0.6 + R() * 0.4]; if (!inTrackZone(pp[0], pp[1], 3) && !inSerpZone(pp[0], pp[1], 6)) palmPos.push(pp); }
+    for (let i = 0; i < 260; i++) { const x = -1080 + R() * 400, z = -700 + R() * 1400; if (Math.abs(z) < 12 || Math.abs(x + 860) < 10 || inTrackZone(x, z, 3) || inSerpZone(x, z, 6) || inAr(x, z)) continue; treePos.push([x, z]); }
+    for (let i = 0; i < 50; i++) { const pp = [-1080 + R() * 400, -700 + R() * 1400, 0.6 + R() * 0.4]; if (!inTrackZone(pp[0], pp[1], 3) && !inSerpZone(pp[0], pp[1], 6) && !inAr(pp[0], pp[1])) palmPos.push(pp); }
   }
   // poças e canais do pântano (água escura que reflete o céu)
   {
@@ -845,7 +845,7 @@ export function buildWorld(scene, Q) {
     const gt = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); const r = rng(3); for (let i = 0; i < 46; i++) { const x = r() * w, hh = h * (0.45 + r() * 0.55); g.strokeStyle = `rgb(${90 + r() * 60},${110 + r() * 60},${40 + r() * 30})`; g.lineWidth = 2 + r() * 2; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + (r() - 0.5) * 20, h - hh * 0.6, x + (r() - 0.5) * 30, h - hh); g.stroke(); } }, { clamp: true });
     const gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, map: gt, alphaTest: 0.5 });
     const cnt = Q.level === 'low' ? 500 : 1600; const gmesh = new THREE.InstancedMesh(gb.geometry(), gm, cnt);
-    for (let i = 0; i < cnt; i++) { const x = -1080 + R() * 400, z = -700 + R() * 1400; mtx.makeRotationY(R() * 6).premultiply(new THREE.Matrix4().makeScale(1 + R(), 0.6 + R() * 0.9, 1 + R())).setPosition(x, (inTrackZone(x, z, 2) || inSerpZone(x, z, 6)) ? -60 : 0, z); gmesh.setMatrixAt(i, mtx); }
+    for (let i = 0; i < cnt; i++) { const x = -1080 + R() * 400, z = -700 + R() * 1400; mtx.makeRotationY(R() * 6).premultiply(new THREE.Matrix4().makeScale(1 + R(), 0.6 + R() * 0.9, 1 + R())).setPosition(x, (inTrackZone(x, z, 2) || inSerpZone(x, z, 6) || inAr(x, z)) ? -60 : 0, z); gmesh.setMatrixAt(i, mtx); }
     scene.add(gmesh);
   }
   // ---- postes de luz

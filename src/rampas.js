@@ -100,16 +100,28 @@ export class Rampas {
     if (!this.built) { if (d < 260) this.build(); else return; }
     this.g.visible = d < 520; if (!this.g.visible) return;
     if (this.shotsDone < this.ramps.length && G.started) this.shoot();
-    const pv = p.vehicle;
+    const pv = p.vehicle, mt = G.monster530 && G.monster530.activeTruck;
     for (const r of this.ramps) {
-      // carros (o seu e qualquer outro em movimento) cruzando o topo: pulo + vidro
+      // carros (o seu e qualquer outro em movimento) + Big Truck cruzando o topo: pulo + vidro
       const movers = pv ? [pv] : []; for (const c of this.cars) if (c !== pv && Math.abs(c.vf || 0) > 3) movers.push(c);
       for (const v of movers) {
         if (v.spec.boat || v.spec.air) continue; const s = Math.sign(v.z - r.z) || 1, key = v === pv ? 'p' : this.cars.indexOf(v), was = r.prevS[key]; r.prevS[key] = s;
         if (Math.abs(v.x - r.x) > R.W / 2 + 0.6 || Math.abs(v.z - r.z) > 3) continue;
         if (was && was !== s) { const spd = Math.abs(v.vf || Math.hypot(v.vx, v.vz));
-          if (spd > 7 && v.airVy == null) { v.airY = v.y; v.airVy = clamp(spd * 0.26, 2.5, 9.5); this.jumps++; }
+          if (spd > 6 && v.airVy == null) { v.airY = Math.max(v.y, baseGroundY(v.x, v.z) + R.H); v.airVy = clamp(spd * 0.34, 6.2, 11.5); this.jumps++; }
           if (r.up && spd > 3 && v.y < baseGroundY(r.x, r.z) + R.H + 3.2) this.shatter(r, v, spd); }
+      }
+      if (mt) {
+        const s = Math.sign(mt.z - r.z) || 1, was = r.prevS['mt']; r.prevS['mt'] = s;
+        if (Math.abs(mt.x - r.x) <= R.W / 2 + 1.4 && Math.abs(mt.z - r.z) <= 3.6 && was && was !== s) {
+          const spd = Math.hypot(mt.vx || 0, mt.vz || 0);
+          if (spd > 6 && (!mt.airborne || (mt.vy || 0) < 4)) {
+            mt.y = Math.max(mt.y, baseGroundY(mt.x, mt.z) + R.H);
+            mt.vy = clamp(spd * 0.38, 7.8, 13.8);
+            mt.airborne = true; mt.airStartY = mt.y; mt.bodyPitch = -0.22; this.jumps++;
+          }
+          if (r.up && spd > 3) this.shatter(r, mt, spd);
+        }
       }
       if (!r.up) { r.downT -= dt; const pd = Math.hypot((pv || p).x - r.x, (pv || p).z - r.z); if (r.downT <= 0 && pd > 25) { r.up = true; r.glass.visible = true; r.gm.opacity = 0; } }
       else if (r.gm.opacity < 0.86) r.gm.opacity = Math.min(0.86, r.gm.opacity + dt * 0.6);

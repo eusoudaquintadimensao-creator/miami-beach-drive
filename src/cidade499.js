@@ -41,6 +41,7 @@ export class Cidade499 {
   constructor(G) { this.G = G; this.t = 0; this.built = false; this.wait = 0; this.holos = []; this.chunks = []; this.trees = 0; this.inst = []; this.grid = new Map(); this.falling = []; this.broken = 0; this.sfxN = 0; }
   ok(x, z, m = 3, sand = false) { // lugar livre: terra firme, fora de vias/trilhos/píer/ponte, longe de prédios e estações
     if (!(x > BOUNDS.x0 + 10 && x < BOUNDS.x1 - 10 && z > BOUNDS.z0 + 10 && z < BOUNDS.z1 - 10)) return false;
+    if (x > -858 && x < -666 && z > 186 && z < 374) return false;
     if (surfaceY(x, z) < WATER_Y + (sand ? 0.08 : 0.5)) return false; if (inTrackZone(x, z, 6) || inSerpZone(x, z, 8) || inKeep(x, z, 3)) return false;
     for (const [dx, dz] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (isRoad(x + dx, z + dz) || onPier(x + dx, z + dz) || onBridge(x + dx, z + dz)) return false;
     const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (this.occ.has(k)) return false;
