@@ -123,7 +123,7 @@ export class Links542 {
       card.dataset.v = v.id;
       card.style.setProperty('--c', v.col);
       if (cur) card.setAttribute('aria-current', 'page');
-      else { card.href = v.url; card.target = '_blank'; card.rel = 'noopener noreferrer'; card.setAttribute('aria-label', 'Abrir ' + v.name + ' em nova aba'); }
+      else { card.href = (() => { try { const u = new URL(v.url); u.searchParams.set('via', 'celular'); return u.href; } catch (e) { return v.url; } })(); /* t544: a outra versão mostra o botão ⛶ Tela inteira */ card.target = '_blank'; card.rel = 'noopener noreferrer'; card.setAttribute('aria-label', 'Abrir ' + v.name + ' em nova aba'); }
       card.appendChild(el('span', 'l542Ic', v.emoji)).setAttribute('aria-hidden', 'true');
       const tx = el('span', 'l542Tx');
       tx.appendChild(el('b', null, v.name));
