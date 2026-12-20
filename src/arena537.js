@@ -930,9 +930,79 @@ export class Arena537 {
     const btn = mk('button', 'pointer-events:auto;margin-top:2px;background:#ff6b35;color:#fff;border:0;border-radius:10px;padding:5px 12px;font-weight:800;cursor:pointer;font-size:13px;', '↺ Recompor pista');
     btn.id = 'arena538reset';
     btn.addEventListener('click', () => this.resetProps());
+    // BP-19 (Big Truck): no celular em pé/deitado, placar, avisos e 'Recompor pista' ficam compactos no canto superior direito
+    if (!document.getElementById('arena538css')) {
+      const st = document.createElement('style'); st.id = 'arena538css';
+      st.textContent =
+        '@media (pointer:coarse),(max-width:900px),(max-height:500px){' +
+        '#arena538hud.bt19{left:auto!important;transform:none!important;align-items:flex-end!important;text-align:right;gap:3px!important;max-width:min(210px,46vw)}' +
+        '#arena538hud.bt19 .bt19score{font-size:11px!important;padding:3px 8px!important;border-width:1.5px!important;border-radius:9px!important;background:rgba(10,15,30,.55)!important;line-height:1.3;letter-spacing:.2px!important;max-width:100%;box-sizing:border-box}' +
+        '#arena538hud.bt19 .bt19msg{font-size:14px!important;text-shadow:0 2px 0 #b91c1c,0 0 10px #ff9f1c!important;line-height:1.15;max-width:100%;pointer-events:auto;cursor:pointer}' +
+        '#arena538hud.bt19 .bt19msg:empty{display:none}' +
+        '#arena538hud.bt19 .bt19btn{font-size:10.5px!important;padding:3px 8px!important;border-radius:8px!important;margin-top:0!important;opacity:.88}' +
+        '}' +
+        '@media (max-height:500px){#arena538hud.bt19{max-width:min(200px,30vw)}}';
+      document.head.appendChild(st);
+    }
+    score.classList.add('bt19score'); msg.classList.add('bt19msg'); btn.classList.add('bt19btn');
+    msg.title = 'Toque para fechar';
+    msg.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.hud.msgT = 0; msg.style.opacity = '0'; msg.style.transform = 'scale(.6)'; });
     box.append(score, msg, btn);
     document.body.appendChild(box);
     this.hud = { box, score, msg, btn, msgT: 0 };
+  }
+
+
+  _hudMobile() {
+    if (typeof window === 'undefined') return false;
+    try { if (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) return true; } catch (e) { }
+    return window.innerWidth <= 900 || window.innerHeight <= 500;
+  }
+
+  // BP-19: posiciona o HUD do show do Big Truck no canto superior direito do celular, sem cobrir outros botões/painéis
+  _placeHud() {
+    const hud = this.hud; if (!hud || typeof window === 'undefined') return;
+    const box = hud.box;
+    if (!this._hudMobile()) {
+      if (box.classList.contains('bt19')) { box.classList.remove('bt19'); box.style.right = ''; box.style.top = ''; box.style.maxWidth = ''; }
+      return;
+    }
+    box.classList.add('bt19');
+    const W = window.innerWidth, H = window.innerHeight, land = W > H;
+    const cs = getComputedStyle(document.documentElement);
+    const sat = parseFloat(cs.getPropertyValue('--sat')) || 0, sar = parseFloat(cs.getPropertyValue('--sar')) || 0;
+    const vis = (e) => { if (!e || e.hidden) return false; const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || parseFloat(c.opacity) < 0.05) return false; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
+    const rects = [];
+    for (const e of document.querySelectorAll('#topR, #topBar, #edgeCol, #bPause, #mapw, #eyes, #bClean, #bEye2, #bEye3, #vida489Hud, #mt530Hud, #fs544, #fs544Tip, #sair543, .solNote, #solaraHi, #note, #mt530ExitVehBtn, #mt530NitroBtn, #btns')) {
+      if (box.contains(e) || !vis(e)) continue;
+      const r = e.getBoundingClientRect(); if (r.width > W * 0.97 && r.height > H * 0.6) continue;
+      rects.push(r);
+    }
+    const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    // BP-19: reserva a altura com o aviso visível, para o HUD não crescer por cima de outro painel quando o aviso aparece
+    const msg = hud.msg, msgHidden = getComputedStyle(msg).display === 'none';
+    if (msgHidden) msg.style.setProperty('display', 'block', 'important');
+    const maxW = land ? Math.min(200, W * 0.30) : Math.min(210, W * 0.46);
+    box.style.maxWidth = Math.round(maxW) + 'px';
+    const br = box.getBoundingClientRect();
+    const bw = Math.min(br.width || maxW, maxW), bh = br.height || 40;
+    if (msgHidden) msg.style.removeProperty('display');
+    const clear = (r) => r.left >= W * 0.34 && r.right <= W && r.bottom <= H * 0.62 && !rects.some(o => hit(r, o));
+    const top0 = Math.round(sat + 6);
+    const rights = [Math.round(W - sar - (land ? 46 : 8))];
+    const tops = [top0];
+    for (const o of rects) { rights.push(Math.round(o.left - 6)); tops.push(Math.round(o.bottom + 4)); }
+    let best = null;
+    for (const t of tops) for (const re of rights) {
+      const c = { left: re - bw, right: re, top: t, bottom: t + bh };
+      if (!clear(c)) continue;
+      // mais alto primeiro; empate: mais à direita
+      if (!best || c.top < best.top - 1 || (Math.abs(c.top - best.top) <= 1 && c.right > best.right)) best = c;
+    }
+    if (!best) best = { left: W - rights[0] - bw, right: W - rights[0], top: top0, bottom: top0 + bh };
+    box.style.right = Math.round(W - best.right) + 'px';
+    const chosen = best.top;
+    box.style.top = chosen + 'px';
   }
 
   _say(text, big) {
@@ -940,8 +1010,9 @@ export class Arena537 {
     if (!this.hud) return;
     this.hud.msg.textContent = text;
     this.hud.msg.style.fontSize = big ? '44px' : '32px';
+    this._sayBig = !!big;
     this.hud.msg.style.opacity = '1'; this.hud.msg.style.transform = 'scale(1)';
-    this.hud.msgT = 1.8;
+    this.hud.msgT = this._hudMobile() ? 1.3 : 1.8;
     this.stats.messages.push(text);
     if (this.stats.messages.length > 30) this.stats.messages.shift();
   }
@@ -1130,7 +1201,7 @@ export class Arena537 {
     const px = G.player ? G.player.x : 0, pz = G.player ? G.player.z : 0;
     const near = px > ARENA_SPEC.x0 - 60 && px < ARENA_SPEC.x1 + 60 && pz > ARENA_SPEC.z0 - 60 && pz < ARENA_SPEC.z1 + 60;
     const insideAny = this._inside(px, pz) || !!(this._mt() && this._mt().activeTruck && this._inside(this._mt().activeTruck.x, this._mt().activeTruck.z));
-    if (this.hud) this.hud.box.style.display = insideAny ? 'flex' : 'none';
+    if (this.hud) { this.hud.box.style.display = insideAny ? 'flex' : 'none'; if (insideAny) this._placeHud(); }
 
     // props: respawn e animações
     for (const p of this.props) {
