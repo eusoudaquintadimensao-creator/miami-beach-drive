@@ -97,6 +97,24 @@ export class AudioSys {
     this.onChange && this.onChange(info);
     return info;
   }
+  // t531: botão ✕ no canto superior direito do player do Suno — pausa a música e esconde o player da tela
+  _sunoBoxUI(box) {
+    if (box.querySelector('#sunoClose')) return;
+    const bar = document.createElement('div'); bar.className = 'sunoTop';
+    const t = document.createElement('span'); t.className = 'sunoTopT'; t.id = 'sunoTopT';
+    const x = document.createElement('button'); x.type = 'button'; x.id = 'sunoClose'; x.textContent = '✕';
+    x.title = 'Pausar e fechar a música'; x.setAttribute('aria-label', 'Pausar e fechar a música do Suno');
+    const stop = (e) => { e.stopPropagation(); };
+    for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown']) x.addEventListener(ev, stop);
+    x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.closeSuno(); });
+    bar.appendChild(t); bar.appendChild(x); box.insertBefore(bar, box.firstChild);
+  }
+  closeSuno() {
+    this.stopSuno();
+    const st = STATIONS[this.station];
+    if (st && st.kind === 'suno') { this.radioOn = false; if (this.ok && this.music) this.music.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
+    this.onSunoClose && this.onSunoClose();
+  }
   _playSunoEmbed(tr) {
     if (!tr || !tr.uuid) return;
     let box = document.getElementById('sunoRadio');
@@ -106,6 +124,8 @@ export class AudioSys {
       box.innerHTML = '<iframe title="Águia Solar Som" allow="autoplay; encrypted-media; clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
       document.body.appendChild(box);
     }
+    this._sunoBoxUI(box);
+    { const t = box.querySelector('#sunoTopT'); if (t) t.textContent = '🎵 ' + (tr.title || 'Águia Solar Som'); }
     box.hidden = false;
     const f = box.querySelector('iframe');
     f.src = tr.embed || ('https://suno.com/embed/' + tr.uuid);

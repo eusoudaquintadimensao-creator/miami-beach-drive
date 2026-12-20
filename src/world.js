@@ -134,9 +134,14 @@ export function baseGroundY(x, z) {
 export function isWaterDeep(x, z) { if (onBridge(x, z)) return bayBridgeHigh(x); const p = onPier(x, z); if (p) { if (p.over) return true; if (p.ramp && p.overY != null) { const ry = p.ramp[1] + (p.ramp[3] - p.ramp[1]) * clamp((x - p.ramp[0]) / (p.ramp[2] - p.ramp[0]), 0, 1); if (ry >= p.overY) return true; } return false; } return baseGroundY(x, z) < -1.2; } // t483/t506: píer/rampa alta e Ponte do Mar deixam barcos e jet skis passarem por baixo
 // t420: carro entra no mar raso pela praia (água até ~metade do carro); mais fundo que isso o carro para com suavidade
 export const CAR_WADE = 0.72, WADE_FLOOR = WATER_Y - CAR_WADE;
-export function wadeable(x, z) { if (!(x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1)) return false; const g = groundY(x, z); return g <= -0.3 && g >= WADE_FLOOR && !onPier(x, z) && !onBridge(x, z); }
+export function wadeable(x, z) { if (!(x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1)) return false; const g = groundY(x, z); if (onPier(x, z)) { const u = underBridgeY(x, z); return u != null && u <= -0.3 && u >= WADE_FLOOR; } return g <= -0.3 && g >= WADE_FLOOR && !onBridge(x, z); } // t531
+// t531: embaixo da ponte da Ilha dos Esportes, na areia (trecho carUnder): altura do chão de areia/mar ali embaixo
+export const BRIDGE_CLEAR = 2.75; // altura livre mínima embaixo do tabuleiro para carros, SUVs, jipes e motos
+function pierTopY(p, x) { return p.ramp ? p.ramp[1] + (p.ramp[3] - p.ramp[1]) * clamp((x - p.ramp[0]) / (p.ramp[2] - p.ramp[0]), 0, 1) : p.y !== undefined ? p.y : 0.3; }
+function sandUnderY(x) { return x > 330 ? -(x - 330) * 0.011 : 0; }
+export function underBridgeY(x, z) { const p = onPier(x, z); if (!p || !p.carUnder) return null; const s = sandUnderY(x); return pierTopY(p, x) - 0.45 - s >= BRIDGE_CLEAR ? s : null; }
 export function walkable(x, z) { return x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1 && groundY(x, z) > -0.45; }
-export function drivable(x, z) { return walkable(x, z) && groundY(x, z) > -0.3 && !onPier(x, z); }
+export function drivable(x, z) { const u = underBridgeY(x, z); if (u != null) return x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1 && u > -0.3; return walkable(x, z) && groundY(x, z) > -0.3 && !onPier(x, z); } // t531
 export function boatable(x, z) { return x > BOUNDS.x0 && x < BOUNDS.x1 + 300 && z > BOUNDS.z0 - 200 && z < BOUNDS.z1 + 200 && isWaterDeep(x, z) && (!onBridge(x, z) || bayBridgeHigh(x)); } // t522: barcos passam sob o vão alto
 export function inSwamp(x, z) { if (inTrackZone(x, z)) return false; for (const p of POOLS) if ((x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r) return true; return false; }
 export function roadAt(x, z) { // via mais próxima (para o GPS e nomes de rua)
