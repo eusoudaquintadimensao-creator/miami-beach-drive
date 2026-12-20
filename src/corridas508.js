@@ -82,6 +82,58 @@ export const FESTIVAL = {
     { id: 'r48', name: 'Tour Ilha & Metrópole', cat: 'Endurance Ultra', laps: 2, color: 0x10b981, hex: '#10b981', rewards: [105,68,44,26], pts: [[-420,-150],[-420,-450],[60,-450],[180,-450],[180,450],[-420,450],[-420,-150]] },
     { id: 'r49', name: 'Grande Circuito Tropical', cat: 'Endurance Ultra', laps: 2, color: 0xffb703, hex: '#ffb703', rewards: [118,78,50,30], pts: [[180,-240],[180,-450],[-300,-450],[-660,-450],[-660,450],[-300,450],[180,450],[180,-240]] },
     { id: 'r50', name: 'Copa Festival Solara', cat: 'Endurance Ultra', laps: 2, color: 0xf97316, hex: '#f97316', rewards: [125,82,54,32], pts: [[300,-30],[300,450],[60,450],[-300,450],[-300,0],[-540,0],[-540,-450],[60,-450],[300,-450],[300,-30]] },
+
+    // 51-100: Expansão t520 (+50 novas corridas pela cidade)
+    { id: 'r51', name: 'Sprint Mirante da Praia', cat: 'Sprint na Orla', laps: 1, color: 0xffb703, hex: '#ffb703', rewards: [36,22,14,8], pts: [[300,600],[300,300],[300,0],[300,-300]] },
+    { id: 'r52', name: 'Reta das Ondas Claras', cat: 'Sprint na Orla', laps: 1, color: 0x00e5a0, hex: '#00e5a0', rewards: [38,24,15,9], pts: [[300,-600],[300,-300],[180,-300],[180,150],[300,150]] },
+    { id: 'r53', name: 'Corrida Calçadão Sul', cat: 'Sprint na Orla', laps: 1, color: 0xfb8500, hex: '#fb8500', rewards: [38,24,15,9], pts: [[180,600],[180,300],[300,300],[300,-150],[180,-150]] },
+    { id: 'r54', name: 'Disparo Sol Poente', cat: 'Sprint na Orla', laps: 1, color: 0x00b4d8, hex: '#00b4d8', rewards: [40,25,16,10], pts: [[60,-600],[60,-150],[180,-150],[180,300],[300,300]] },
+    { id: 'r55', name: 'Sprint Barra Dourada', cat: 'Sprint na Orla', laps: 1, color: 0xff595e, hex: '#ff595e', rewards: [38,24,15,9], pts: [[300,-120],[300,150],[180,150],[180,450],[60,450]] },
+    { id: 'r56', name: 'Avenida dos Coqueiros', cat: 'Sprint na Orla', laps: 1, color: 0x06d6a0, hex: '#06d6a0', rewards: [40,25,16,10], pts: [[180,-600],[180,-150],[300,-150],[300,300],[180,300]] },
+    { id: 'r57', name: 'Sprint Brisa Tropical', cat: 'Sprint na Orla', laps: 1, color: 0xff9f1c, hex: '#ff9f1c', rewards: [38,24,15,9], pts: [[60,600],[60,150],[180,150],[180,-300],[60,-300]] },
+    { id: 'r58', name: 'Corrida Farol do Norte', cat: 'Sprint na Orla', laps: 1, color: 0x38bdf8, hex: '#38bdf8', rewards: [40,25,16,10], pts: [[300,-420],[300,-150],[60,-150],[60,300],[180,300]] },
+    { id: 'r59', name: 'Circuito Praça do Sol', cat: 'Circuito de Rua', laps: 2, color: 0x10b981, hex: '#10b981', rewards: [48,30,18,10], pts: [[180,-360],[180,-600],[60,-600],[60,-300],[180,-300],[180,-360]] },
+    { id: 'r60', name: 'Anel do Calçadão', cat: 'Circuito de Rua', laps: 2, color: 0xf59e0b, hex: '#f59e0b', rewards: [48,30,18,10], pts: [[300,270],[300,300],[60,300],[60,-150],[300,-150],[300,270]] },
+    { id: 'r61', name: 'Circuito Coqueiral Sul', cat: 'Circuito de Rua', laps: 2, color: 0xec4899, hex: '#ec4899', rewards: [48,30,18,10], pts: [[180,360],[180,600],[60,600],[60,300],[180,300],[180,360]] },
+    { id: 'r62', name: 'Volta de Collins Central', cat: 'Circuito de Rua', laps: 2, color: 0x3b82f6, hex: '#3b82f6', rewards: [50,32,19,11], pts: [[60,-90],[60,-300],[300,-300],[300,150],[60,150],[60,-90]] },
+    { id: 'r63', name: 'Circuito Costa Clara', cat: 'Circuito de Rua', laps: 2, color: 0x14b8a6, hex: '#14b8a6', rewards: [46,28,17,10], pts: [[300,360],[300,600],[180,600],[180,300],[300,300],[300,360]] },
+    { id: 'r64', name: 'Anel da Brisa Norte', cat: 'Circuito de Rua', laps: 2, color: 0xa855f7, hex: '#a855f7', rewards: [48,30,18,10], pts: [[300,-510],[300,-600],[180,-600],[180,-300],[300,-300],[300,-510]] },
+    { id: 'r65', name: 'Circuito Avenida Mar', cat: 'Circuito de Rua', laps: 2, color: 0xfb7185, hex: '#fb7185', rewards: [50,32,19,11], pts: [[180,-180],[180,0],[300,0],[300,-450],[180,-450],[180,-180]] },
+    { id: 'r66', name: 'Volta Ilha Dourada', cat: 'Circuito de Rua', laps: 1, color: 0x22c55e, hex: '#22c55e', rewards: [54,35,21,12], pts: [[180,240],[180,600],[300,600],[300,-600],[60,-600],[60,300],[180,300],[180,240]] },
+    { id: 'r67', name: 'Circuito Torre Central', cat: 'Circuito Urbano', laps: 2, color: 0xef4444, hex: '#ef4444', rewards: [48,30,18,10], pts: [[-420,-360],[-420,-600],[-660,-600],[-660,-300],[-420,-300],[-420,-360]] },
+    { id: 'r68', name: 'Anel Metrópole Sul', cat: 'Circuito Urbano', laps: 2, color: 0x0ea5e9, hex: '#0ea5e9', rewards: [48,30,18,10], pts: [[-300,210],[-300,450],[-540,450],[-540,150],[-300,150],[-300,210]] },
+    { id: 'r69', name: 'Circuito Bulevar Oeste', cat: 'Circuito Urbano', laps: 2, color: 0xf97316, hex: '#f97316', rewards: [50,32,19,11], pts: [[-540,360],[-540,600],[-300,600],[-300,300],[-540,300],[-540,360]] },
+    { id: 'r70', name: 'Volta das Galerias', cat: 'Circuito Urbano', laps: 2, color: 0x8b5cf6, hex: '#8b5cf6', rewards: [48,30,18,10], pts: [[-660,-90],[-660,-300],[-420,-300],[-420,150],[-660,150],[-660,-90]] },
+    { id: 'r71', name: 'Circuito Centro Leste', cat: 'Circuito Urbano', laps: 2, color: 0x06b6d4, hex: '#06b6d4', rewards: [48,30,18,10], pts: [[-300,-240],[-300,-450],[-420,-450],[-420,0],[-300,0],[-300,-240]] },
+    { id: 'r72', name: 'Anel das Torres Altas', cat: 'Circuito Urbano', laps: 2, color: 0xeab308, hex: '#eab308', rewards: [50,32,19,11], pts: [[-540,-390],[-540,-600],[-300,-600],[-300,-150],[-540,-150],[-540,-390]] },
+    { id: 'r73', name: 'Sprint Quadra Financeira', cat: 'Circuito Urbano', laps: 1, color: 0x10b981, hex: '#10b981', rewards: [44,28,17,10], pts: [[-660,540],[-660,150],[-540,150],[-540,-150],[-420,-150],[-420,-450]] },
+    { id: 'r74', name: 'Circuito Avenida 5', cat: 'Circuito Urbano', laps: 2, color: 0xf43f5e, hex: '#f43f5e', rewards: [48,30,18,10], pts: [[-660,-360],[-660,-600],[-540,-600],[-540,-150],[-660,-150],[-660,-360]] },
+    { id: 'r75', name: 'Sprint Ponte da Alvorada', cat: 'Circuito das Pontes', laps: 1, color: 0x38bdf8, hex: '#38bdf8', rewards: [48,30,18,10], pts: [[180,-450],[60,-450],[-300,-450],[-420,-450],[-420,0]] },
+    { id: 'r76', name: 'Travessia Sol & Baía', cat: 'Circuito das Pontes', laps: 1, color: 0xfb923c, hex: '#fb923c', rewards: [50,32,19,11], pts: [[180,450],[60,450],[-300,450],[-420,450],[-420,-150]] },
+    { id: 'r77', name: 'Ponte Sul Express', cat: 'Circuito das Pontes', laps: 1, color: 0x06b6d4, hex: '#06b6d4', rewards: [48,30,18,10], pts: [[-660,450],[-300,450],[60,450],[180,450],[180,0]] },
+    { id: 'r78', name: 'Ponte Norte Turbo', cat: 'Circuito das Pontes', laps: 1, color: 0xfacc15, hex: '#facc15', rewards: [48,30,18,10], pts: [[-600,-450],[-300,-450],[60,-450],[300,-450],[300,-150]] },
+    { id: 'r79', name: 'Circuito Baía Espelhada', cat: 'Circuito das Pontes', laps: 1, color: 0x60a5fa, hex: '#60a5fa', rewards: [56,36,22,13], pts: [[-200,-450],[60,-450],[60,450],[-300,450],[-300,-450],[-200,-450]] },
+    { id: 'r80', name: 'Travessia Costa a Costa', cat: 'Circuito das Pontes', laps: 1, color: 0xa855f7, hex: '#a855f7', rewards: [54,35,21,12], pts: [[300,450],[60,450],[-300,450],[-660,450],[-660,0]] },
+    { id: 'r81', name: 'Rali Pântano Norte', cat: 'Rali & Trilha', laps: 1, color: 0x4ade80, hex: '#4ade80', rewards: [44,28,17,10], pts: [[-860,-180],[-860,0],[-1040,0]] },
+    { id: 'r82', name: 'Rali Pântano Sul', cat: 'Rali & Trilha', laps: 1, color: 0x34d399, hex: '#34d399', rewards: [44,28,17,10], pts: [[-860,180],[-860,0],[-660,0],[-660,450]] },
+    { id: 'r83', name: 'Sprint Fronteira Verde', cat: 'Rali & Trilha', laps: 1, color: 0xa3e635, hex: '#a3e635', rewards: [46,29,18,10], pts: [[-1040,0],[-860,0],[-660,0],[-660,-450]] },
+    { id: 'r84', name: 'Trilha do Horizonte', cat: 'Rali & Trilha', laps: 1, color: 0x2dd4bf, hex: '#2dd4bf', rewards: [46,29,18,10], pts: [[-860,-320],[-860,320]] },
+    { id: 'r85', name: 'Rali Glades Express', cat: 'Rali & Trilha', laps: 1, color: 0xfbbf24, hex: '#fbbf24', rewards: [48,30,18,11], pts: [[-860,320],[-860,0],[-660,0],[-420,0],[-420,300]] },
+    { id: 'r86', name: 'Expedição Oeste Total', cat: 'Rali & Trilha', laps: 1, color: 0xfb923c, hex: '#fb923c', rewards: [50,32,19,11], pts: [[-740,0],[-860,0],[-860,-360],[-860,0],[-660,0],[-660,300]] },
+    { id: 'r87', name: 'Reta Supersônica Av. 4', cat: 'Desafio de Velocidade', laps: 1, color: 0xef4444, hex: '#ef4444', rewards: [42,26,16,9], pts: [[-420,-580],[-420,-150],[-420,150],[-420,580]] },
+    { id: 'r88', name: 'Reta Supersônica Oeste', cat: 'Desafio de Velocidade', laps: 1, color: 0xf43f5e, hex: '#f43f5e', rewards: [42,26,16,9], pts: [[-660,580],[-660,150],[-660,-150],[-660,-580]] },
+    { id: 'r89', name: 'Slalom da Orla Sul', cat: 'Desafio de Velocidade', laps: 1, color: 0x06b6d4, hex: '#06b6d4', rewards: [48,30,18,10], pts: [[60,480],[60,300],[180,300],[180,0],[300,0],[300,-300],[180,-300],[180,-600]] },
+    { id: 'r90', name: 'Zigue-Zague Metropolitano', cat: 'Desafio de Velocidade', laps: 1, color: 0xff9f1c, hex: '#ff9f1c', rewards: [48,30,18,10], pts: [[-300,-540],[-300,-300],[-420,-300],[-420,0],[-540,0],[-540,300],[-660,300]] },
+    { id: 'r91', name: 'Disparo Relâmpago Av. 3', cat: 'Desafio de Velocidade', laps: 1, color: 0xf59e0b, hex: '#f59e0b', rewards: [44,28,17,10], pts: [[-540,-580],[-540,-150],[-540,150],[-540,580]] },
+    { id: 'r92', name: 'Circuito Cais do Sol', cat: 'Circuito da Marina', laps: 2, color: 0x0ea5e9, hex: '#0ea5e9', rewards: [48,30,18,10], pts: [[60,-360],[60,-600],[180,-600],[180,-300],[60,-300],[60,-360]] },
+    { id: 'r93', name: 'Circuito Enseada Azul', cat: 'Circuito da Marina', laps: 2, color: 0x38bdf8, hex: '#38bdf8', rewards: [48,30,18,10], pts: [[60,240],[60,600],[180,600],[180,150],[60,150],[60,240]] },
+    { id: 'r94', name: 'Volta do Píer Central', cat: 'Circuito da Marina', laps: 2, color: 0x2dd4bf, hex: '#2dd4bf', rewards: [48,30,18,10], pts: [[-300,-120],[-300,150],[-420,150],[-420,-300],[-300,-300],[-300,-120]] },
+    { id: 'r95', name: 'Sprint Porto das Águias', cat: 'Circuito da Marina', laps: 1, color: 0x60a5fa, hex: '#60a5fa', rewards: [46,29,18,10], pts: [[60,-420],[60,0],[60,450],[180,450],[180,150]] },
+    { id: 'r96', name: 'Grande Maratona das Pontes', cat: 'Endurance Ultra', laps: 2, color: 0xff9f1c, hex: '#ff9f1c', rewards: [110,72,46,26], pts: [[120,-450],[-300,-450],[-300,450],[300,450],[300,-450],[120,-450]] },
+    { id: 'r97', name: 'Ultra Volta Solara Total', cat: 'Endurance Ultra', laps: 2, color: 0xff595e, hex: '#ff595e', rewards: [125,82,54,32], pts: [[300,120],[300,600],[60,600],[60,450],[-660,450],[-660,-450],[60,-450],[60,-600],[300,-600],[300,120]] },
+    { id: 'r98', name: 'Endurance Ilha & Centro', cat: 'Endurance Ultra', laps: 2, color: 0x10b981, hex: '#10b981', rewards: [115,75,48,28], pts: [[-540,-30],[-540,-450],[300,-450],[300,450],[-540,450],[-540,-30]] },
+    { id: 'r99', name: 'Copa Diamante da Baía', cat: 'Endurance Ultra', laps: 2, color: 0xffb703, hex: '#ffb703', rewards: [118,78,50,30], pts: [[-180,450],[180,450],[180,-450],[-420,-450],[-420,450],[-180,450]] },
+    { id: 'r100', name: 'Grande Final Festival 100', cat: 'Endurance Ultra', laps: 2, color: 0xf97316, hex: '#f97316', rewards: [140,92,60,36], pts: [[300,-180],[300,-450],[-660,-450],[-660,450],[300,450],[300,-180]] },
   ],
 };
 const T = FESTIVAL;
@@ -137,9 +189,38 @@ export const RACES = T.races.map(r => {
   const km = Math.round((total / 1000) * 100) / 100;
   const distTier = classifyDist(km);
   const tierMeta = DIST_TIERS[distTier];
+  // t514u: posiciona checkpoints de curva ~14-22 m ANTES do vértice (na reta de aproximação)
+  const cpPts = [];
+  for (let i = 0; i < fullPts.length; i++) {
+    const [vx, vz] = fullPts[i];
+    if (i === 0) {
+      cpPts.push({ x: vx, z: vz, isTurn: false, pullBack: 0, vertexX: vx, vertexZ: vz, h: segs[0].h });
+    } else if (i === fullPts.length - 1) {
+      const ls = segs[segs.length - 1];
+      cpPts.push({ x: vx, z: vz, isTurn: false, pullBack: 0, vertexX: vx, vertexZ: vz, h: ls.h });
+    } else {
+      const inS = segs[i - 1], outS = segs[i];
+      const ix = inS.dx / inS.len, iz = inS.dz / inS.len;
+      const ox = outS.dx / outS.len, oz = outS.dz / outS.len;
+      const dot = Math.max(-1, Math.min(1, ix * ox + iz * oz));
+      const ang = Math.acos(dot);
+      const isTurn = ang >= 0.436;
+      const pullBack = isTurn ? (inS.len >= 42 ? 18 : Math.max(0, Math.min(18, Math.round(inS.len - 22)))) : 0;
+      cpPts.push({
+        x: vx - ix * pullBack,
+        z: vz - iz * pullBack,
+        isTurn,
+        pullBack,
+        vertexX: vx,
+        vertexZ: vz,
+        h: inS.h,
+      });
+    }
+  }
   return Object.assign({}, r, {
     basePts: r.pts,
     pts: fullPts,
+    cpPts,
     segs,
     totalLen: total,
     km,
@@ -395,6 +476,92 @@ function saveDifficulty(d) {
   try { localStorage.setItem(T.storageKey + '-diff', d); } catch (e) { }
 }
 
+// t520: Progressão persistente de medalhas (Ouro/Prata/Bronze) com proteção anti-adulteração
+const PROG_KEY = T.storageKey + '-prog';
+export const MEDAL_META = {
+  1: { icon: '🥇', label: 'Ouro', color: '#ffd700', hex: 0xffd700, emissive: 0x6b4f00 },
+  2: { icon: '🥈', label: 'Prata', color: '#d8e2ee', hex: 0xd8e2ee, emissive: 0x455164 },
+  3: { icon: '🥉', label: 'Bronze', color: '#d97736', hex: 0xd97736, emissive: 0x5c2b0a },
+  4: { icon: '🏁', label: 'Concluída', color: '#94a3b8', hex: 0x94a3b8, emissive: 0x1e293b },
+};
+
+function progSig(entries) {
+  const keys = Object.keys(entries).sort();
+  let h = 2166136261 >>> 0;
+  const salt = T.storageKey + '|t520|medals|v1';
+  for (let i = 0; i < salt.length; i++) { h ^= salt.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i], e = entries[k];
+    const s = k + ':' + e.bestPos + ':' + e.bestTimeMs + ':' + e.wins + ':' + e.runs + ';';
+    for (let j = 0; j < s.length; j++) { h ^= s.charCodeAt(j); h = Math.imul(h, 16777619) >>> 0; }
+  }
+  return h.toString(36);
+}
+
+function loadProgress() {
+  const empty = { entries: {}, tamper: false };
+  try {
+    const raw = localStorage.getItem(PROG_KEY);
+    if (!raw) return empty;
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object' || !obj.entries || typeof obj.entries !== 'object') {
+      return { entries: {}, tamper: true };
+    }
+    const clean = {};
+    let dropped = false;
+    const keys = Object.keys(obj.entries);
+    if (keys.length > RACES.length) dropped = true;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (!VALID_IDS.has(k)) { dropped = true; continue; }
+      const v = obj.entries[k];
+      if (!v || typeof v !== 'object') { dropped = true; continue; }
+      const bestPos = v.bestPos;
+      const bestTimeMs = v.bestTimeMs;
+      const wins = v.wins;
+      const runs = v.runs;
+      if (
+        !Number.isInteger(bestPos) || bestPos < 1 || bestPos > 4 ||
+        !Number.isInteger(bestTimeMs) || bestTimeMs < 1000 || bestTimeMs > 7200000 ||
+        !Number.isInteger(wins) || wins < 0 || wins > 99999 ||
+        !Number.isInteger(runs) || runs < 1 || runs > 99999 ||
+        wins > runs || (wins > 0 && bestPos !== 1)
+      ) {
+        dropped = true;
+        continue;
+      }
+      clean[k] = { bestPos, bestTimeMs, wins, runs };
+    }
+    if (dropped || typeof obj.sig !== 'string' || obj.sig !== progSig(clean)) {
+      return { entries: {}, tamper: true };
+    }
+    return { entries: clean, tamper: false };
+  } catch (e) {
+    return { entries: {}, tamper: true };
+  }
+}
+
+function saveProgress(entries) {
+  try {
+    localStorage.setItem(PROG_KEY, JSON.stringify({ v: 1, entries, sig: progSig(entries) }));
+  } catch (e) { }
+}
+
+function makeStarterFlagTex() {
+  return canvasTex(128, 84, (ctx, w, h) => {
+    const cols = 6, rows = 4, cw = w / cols, ch = h / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#0f172a';
+        ctx.fillRect(c * cw, r * ch, cw, ch);
+      }
+    }
+    ctx.strokeStyle = '#ffb703';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, w - 6, h - 6);
+  });
+}
+
 function fmtTime(sec) {
   const s = Math.max(0, sec);
   const m = Math.floor(s / 60);
@@ -448,6 +615,15 @@ export class Corridas508 {
     this._selectedRace = null;
     this.difficulty = loadDifficulty();
     this.records = loadRecords();
+    const _pl = loadProgress();
+    this.progress = _pl.entries;
+    this.tamperDetected = _pl.tamper;
+    this._dismissedPortalId = null;
+    this._phoneHooked = false;
+    this._phoneFilter = 'all';
+    this.solaraStarter = null;
+    this.solaraArmL = null;
+    this.solaraArmR = null;
     this.lastResult = null;
     this.meshes = 0;
     this.activeCones = 0;
@@ -491,7 +667,10 @@ export class Corridas508 {
     const flagGeo = new THREE.BoxGeometry(0.45, 2.2, 0.45);
     const pillarGeo = new THREE.CylinderGeometry(0.42, 0.72, 26, 8, 1, true);
     const signGeo = new THREE.PlaneGeometry(12.2, 2.0);
-    const sharedSignTex = makePortalTex(T.brand, '50 CORRIDAS · ACEITE A 30 M', T.signBorder);
+    const sharedSignTex = makePortalTex(T.brand, '100 CORRIDAS · ACEITE A 30 M', T.signBorder);
+    const medalRingGeo = new THREE.TorusGeometry(1.15, 0.22, 8, 18);
+    const medalDiscGeo = new THREE.CylinderGeometry(0.92, 0.92, 0.22, 16);
+    medalDiscGeo.rotateX(Math.PI / 2);
     const signMat = new THREE.MeshBasicMaterial({ map: sharedSignTex, side: THREE.DoubleSide });
 
     for (let i = 0; i < MAX_PORTALS; i++) {
@@ -508,10 +687,19 @@ export class Corridas508 {
       const pMat = new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
       const pillar = new THREE.Mesh(pillarGeo, pMat); pillar.position.set(0, 14, 0);
       g.add(pillar);
+      // t520: Medalha 3D metálica flutuando no topo do portal (Ouro/Prata/Bronze)
+      const medalMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x6b4f00, roughness: 0.24, metalness: 0.85 });
+      const medalGroup = new THREE.Group();
+      const mRing = new THREE.Mesh(medalRingGeo, medalMat);
+      const mDisc = new THREE.Mesh(medalDiscGeo, medalMat);
+      medalGroup.add(mRing, mDisc);
+      medalGroup.position.set(0, 9.45, 0);
+      medalGroup.visible = false;
+      g.add(medalGroup);
       g.visible = false;
       root.add(g);
-      this.portalPool.push({ g, colMat, pMat, raceId: null });
-      this.meshes += 6;
+      this.portalPool.push({ g, colMat, pMat, medalGroup, medalMat, raceId: null, medalPos: 0 });
+      this.meshes += 8;
     }
 
     // 2. Checkpoints ativos (atual + próximo)
@@ -675,36 +863,50 @@ export class Corridas508 {
       }
     }
 
-    // 8. Marcadores das 50 corridas no mapa (desenho 2D leve)
-    this._mapFn = (g, M) => {
+    // 7b. t515u: Solara 3D dando o sinal de largada (3, 2, 1, JÁ!) com bandeira luminosa
+    this._buildSolaraStarter(root);
+
+    // 8. Marcadores das 100 corridas no mapa e minimapa com medalhas (Ouro/Prata/Bronze)
+    this._mapFn = (g, X, Z) => {
+      if (typeof X !== 'function' || typeof Z !== 'function') return;
+      g.save();
       for (let i = 0; i < RACES.length; i++) {
         const r = RACES[i];
-        const [mx, my] = M(r.startX, r.startZ);
-        g.fillStyle = r.hex;
-        g.beginPath();
-        g.arc(mx, my, r.distTier === 'ultra' ? 4.6 : 3.6, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = '#ffffff';
-        g.lineWidth = 1;
-        g.stroke();
-      }
-      if (this.active) {
-        const A = this.active;
-        const pts = A.race.pts;
-        g.strokeStyle = A.race.hex;
-        g.lineWidth = 2.5;
-        g.beginPath();
-        for (let i = 0; i < pts.length; i++) {
-          const [px, py] = M(pts[i][0], pts[i][1]);
-          if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        const mx = X(r.startX), my = Z(r.startZ);
+        const pr = this.progress[r.id];
+        const bp = pr ? pr.bestPos : 0;
+        if (bp >= 1 && bp <= 3) {
+          const mm = MEDAL_META[bp];
+          g.fillStyle = mm.color;
+          g.beginPath();
+          g.arc(mx, my, 5.2, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = '#0b1324';
+          g.lineWidth = 1.4;
+          g.stroke();
+          g.fillStyle = '#0b1324';
+          g.font = 'bold 7px system-ui,sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(String(bp), mx, my + 0.5);
+        } else {
+          g.fillStyle = r.hex;
+          g.beginPath();
+          g.arc(mx, my, r.distTier === 'ultra' ? 4.4 : 3.3, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = '#ffffff';
+          g.lineWidth = 1;
+          g.stroke();
         }
-        g.stroke();
       }
+      g.restore();
     };
     HOOKS.map.push(this._mapFn);
+    try { if (G.ui && typeof G.ui.refreshMap === 'function') G.ui.refreshMap(); } catch (e) { }
 
     this._buildUI();
-    this._updatePortalPool();
+    this._hookPhone();
+    this._updatePortalPool(true);
   }
 
   _buildUI() {
@@ -738,7 +940,28 @@ export class Corridas508 {
       flexShrink: '0', padding: '2px 7px', borderRadius: '999px',
       font: '800 11px system-ui,sans-serif', color: '#0b1324', background: '#ffb703', whiteSpace: 'nowrap',
     });
-    hdr.append(this.cardTitle, this.cardBadge);
+    this.cardMedal = el('span', '');
+    this.cardMedal.id = 'corr508MedalBadge';
+    Object.assign(this.cardMedal.style, {
+      flexShrink: '0', padding: '2px 7px', borderRadius: '999px',
+      font: '800 11px system-ui,sans-serif', color: '#e2e8f0',
+      background: 'rgba(255,255,255,.12)', whiteSpace: 'nowrap', display: 'none',
+    });
+    const bCardClose = this.bCardClose = el('button', '✕');
+    bCardClose.type = 'button';
+    bCardClose.id = 'corr508Close';
+    bCardClose.title = 'Fechar convite de corrida';
+    bCardClose.setAttribute('aria-label', 'Fechar convite de corrida');
+    Object.assign(bCardClose.style, {
+      flexShrink: '0', width: '28px', height: '28px', borderRadius: '999px',
+      border: '1px solid rgba(255,255,255,.28)', background: 'rgba(255,255,255,.14)',
+      color: '#ffffff', font: '800 14px system-ui,sans-serif', cursor: 'pointer',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0',
+      lineHeight: '1', marginLeft: '2px',
+    });
+    bCardClose.addEventListener('pointerdown', e => e.stopPropagation());
+    bCardClose.addEventListener('click', (e) => { e.stopPropagation(); this.dismissCard(); });
+    hdr.append(this.cardTitle, this.cardMedal, this.cardBadge, bCardClose);
 
     // Linha 2: Dificuldade (Fácil / Média / Difícil)
     const diffRow = el('div');
@@ -909,6 +1132,30 @@ export class Corridas508 {
     fin.append(this.finTitle, this.finSub, finBtns);
     hud.appendChild(fin);
 
+    // t515u: Contagem regressiva 3, 2, 1, JÁ! com a Solara na largada
+    const cd = this.cdOverlay = el('div');
+    cd.id = 'corr508Countdown';
+    cd.hidden = true;
+    Object.assign(cd.style, {
+      position: 'absolute', zIndex: 47, left: '50%', top: '20%', transform: 'translate(-50%,-50%)',
+      display: 'none', flexDirection: 'column', alignItems: 'center', gap: '3px',
+      padding: '7px 22px', borderRadius: '18px',
+      background: 'rgba(10,18,34,.84)', border: '2px solid ' + T.signBorder,
+      boxShadow: '0 8px 28px rgba(0,0,0,.55)', pointerEvents: 'none',
+      textAlign: 'center',
+    });
+    this.cdWho = el('div', '☀️ SOLARA · LARGADA');
+    Object.assign(this.cdWho.style, {
+      font: '800 11px system-ui,sans-serif', letterSpacing: '1.1px', color: '#ffd166',
+    });
+    this.cdNum = el('div', '3');
+    Object.assign(this.cdNum.style, {
+      font: '900 44px system-ui,sans-serif', lineHeight: '1', color: '#ffb703',
+      textShadow: '0 4px 18px rgba(0,0,0,.5)',
+    });
+    cd.append(this.cdWho, this.cdNum);
+    hud.appendChild(cd);
+
     this._syncCardUI();
 
     this._kd = (e) => {
@@ -968,6 +1215,19 @@ export class Corridas508 {
     if (race) {
       const multTxt = diff.coinMult > 1 ? (' · ' + diff.coinMult.toFixed(2).replace(/\.00$/, '').replace('.', ',') + 'x') : '';
       this.cardTitle.textContent = '🏁 ' + race.name;
+      const pr = this.progress[race.id];
+      if (this.cardMedal) {
+        if (pr && pr.bestPos >= 1 && pr.bestPos <= 3) {
+          const mm = MEDAL_META[pr.bestPos];
+          this.cardMedal.textContent = mm.icon + ' ' + mm.label;
+          this.cardMedal.style.background = mm.color;
+          this.cardMedal.style.color = '#0b1324';
+          this.cardMedal.style.display = 'inline-block';
+        } else {
+          this.cardMedal.textContent = '';
+          this.cardMedal.style.display = 'none';
+        }
+      }
       this.cardBadge.textContent = race.distLabel + ' · ' + fmtKm(race.km);
       this.cardBadge.style.background = race.distColor;
       for (const id of DIST_ORDER) {
@@ -999,7 +1259,7 @@ export class Corridas508 {
     this.finCard.style.display = 'none';
   }
 
-  _updatePortalPool() {
+  _updatePortalPool(force = false) {
     const p = this.G.player;
     const px = p ? p.x : 300, pz = p ? p.z : 380;
     const ranked = RACES.map(r => {
@@ -1015,7 +1275,9 @@ export class Corridas508 {
         continue;
       }
       const r = item.r;
-      if (slot.raceId !== r.id) {
+      const pr = this.progress[r.id];
+      const bp = pr && pr.bestPos >= 1 && pr.bestPos <= 3 ? pr.bestPos : 0;
+      if (force || slot.raceId !== r.id) {
         slot.raceId = r.id;
         const gy = Math.max(0, groundY(r.startX, r.startZ));
         slot.g.position.set(r.startX, gy, r.startZ);
@@ -1023,8 +1285,374 @@ export class Corridas508 {
         slot.colMat.color.setHex(r.color);
         slot.pMat.color.setHex(r.color);
       }
+      if (force || slot.medalPos !== bp) {
+        slot.medalPos = bp;
+        if (slot.medalGroup) {
+          if (bp >= 1 && bp <= 3) {
+            const mm = MEDAL_META[bp];
+            slot.medalMat.color.setHex(mm.hex);
+            slot.medalMat.emissive.setHex(mm.emissive);
+            slot.medalGroup.visible = true;
+          } else {
+            slot.medalGroup.visible = false;
+          }
+        }
+      }
       slot.g.visible = true;
     }
+  }
+
+  dismissCard() {
+    this._dismissedPortalId = this.nearPortal ? this.nearPortal.id : '__dismissed__';
+    if (this.card) {
+      this.card.hidden = true;
+      this.card.style.display = 'none';
+    }
+    if (this.bStart) this.bStart.hidden = true;
+    return true;
+  }
+
+  reloadProgress() {
+    const _pl = loadProgress();
+    this.progress = _pl.entries;
+    this.tamperDetected = _pl.tamper;
+    this._updatePortalPool(true);
+    try { if (this.G.ui && typeof this.G.ui.refreshMap === 'function') this.G.ui.refreshMap(); } catch (e) { }
+    return this.getProgressSummary();
+  }
+
+  recordProgress(raceId, place, timeSec) {
+    if (!VALID_IDS.has(raceId)) return null;
+    const pos = Math.max(1, Math.min(4, Math.round(Number(place) || 4)));
+    const timeMs = Math.max(1000, Math.min(7200000, Math.round((Number(timeSec) || 1) * 1000)));
+    const prev = this.progress[raceId];
+    const prevPos = prev ? prev.bestPos : 5;
+    const newPos = prev ? Math.min(prev.bestPos, pos) : pos;
+    const newTimeMs = prev ? Math.min(prev.bestTimeMs, timeMs) : timeMs;
+    const wins = (prev ? prev.wins : 0) + (pos === 1 ? 1 : 0);
+    const runs = (prev ? prev.runs : 0) + 1;
+    this.progress[raceId] = { bestPos: newPos, bestTimeMs: newTimeMs, wins, runs };
+    saveProgress(this.progress);
+    const improvedMedal = newPos < prevPos && newPos <= 3;
+    const firstGold = newPos === 1 && prevPos > 1;
+    this._updatePortalPool(true);
+    try { if (this.G.ui && typeof this.G.ui.refreshMap === 'function') this.G.ui.refreshMap(); } catch (e) { }
+    if (document.getElementById('corr520PhonePage')) this._renderPhoneProgress(this._phoneFilter);
+    return { prevPos: prev ? prev.bestPos : null, newPos, improvedMedal, firstGold, isTimeRecord: !prev || timeMs < prev.bestTimeMs };
+  }
+
+  getProgressSummary() {
+    let completed = 0, gold = 0, silver = 0, bronze = 0, totalWins = 0, totalRuns = 0;
+    for (let i = 0; i < RACES.length; i++) {
+      const e = this.progress[RACES[i].id];
+      if (!e) continue;
+      completed++;
+      if (e.bestPos === 1) gold++;
+      else if (e.bestPos === 2) silver++;
+      else if (e.bestPos === 3) bronze++;
+      totalWins += e.wins || 0;
+      totalRuns += e.runs || 0;
+    }
+    const total = RACES.length;
+    const remaining = Math.max(0, total - completed);
+    const pct = total > 0 ? Math.round((completed / total) * 1000) / 10 : 0;
+    return { total, completed, remaining, pct, gold, silver, bronze, totalWins, totalRuns };
+  }
+
+  _buildSolaraStarter(root) {
+    const g = this.solaraStarter = new THREE.Group();
+    g.name = 'solaraStarter520';
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe6b48a, roughness: 0.55 });
+    const hair = new THREE.MeshStandardMaterial({ color: 0x241610, roughness: 0.65 });
+    const jacket = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0x5c3c00, roughness: 0.3, metalness: 0.6 });
+    const pants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+    const shoe = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+
+    for (const sx of [-0.13, 0.13]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.78, 8), pants);
+      leg.position.set(sx, 0.48, 0);
+      const snk = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.26), shoe);
+      snk.position.set(sx, 0.055, 0.04);
+      g.add(leg, snk);
+    }
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.16, 0.56, 10), jacket);
+    torso.position.set(0, 1.15, 0);
+    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.10, 0.24), goldMat);
+    sash.position.set(0, 1.18, 0);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.06, 10), goldMat);
+    belt.position.set(0, 0.88, 0);
+    g.add(torso, sash, belt);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.10, 8), skin);
+    neck.position.set(0, 1.48, 0);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), skin);
+    head.position.set(0, 1.62, 0);
+    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.156, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hair);
+    hairTop.position.set(0, 1.64, -0.01);
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.12), hair);
+    hairBack.position.set(0, 1.48, -0.11);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.018, 6, 16), goldMat);
+    band.rotation.x = Math.PI / 2 - 0.15;
+    band.position.set(0, 1.69, 0.01);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    for (const ex of [-0.048, 0.048]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), eyeMat);
+      eye.position.set(ex, 1.63, 0.132);
+      g.add(eye);
+    }
+    g.add(neck, head, hairTop, hairBack, band);
+
+    const armL = this.solaraArmL = new THREE.Group();
+    armL.position.set(-0.24, 1.38, 0);
+    const aLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.52, 8), jacket);
+    aLMesh.position.set(0, -0.24, 0);
+    const hL = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), skin);
+    hL.position.set(0, -0.52, 0);
+    armL.add(aLMesh, hL);
+    g.add(armL);
+
+    const armR = this.solaraArmR = new THREE.Group();
+    armR.position.set(0.24, 1.38, 0);
+    const aRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.52, 8), jacket);
+    aRMesh.position.set(0, -0.24, 0);
+    const hR = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), skin);
+    hR.position.set(0, -0.52, 0);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.25, 6), goldMat);
+    pole.position.set(0, -1.0, 0.08);
+    const flagTex = makeStarterFlagTex();
+    const flagMat = new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide });
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.54), flagMat);
+    flag.position.set(0.42, -1.36, 0.08);
+    armR.add(aRMesh, hR, pole, flag);
+    g.add(armR);
+
+    g.scale.setScalar(1.22);
+    g.visible = false;
+    root.add(g);
+    this.meshes += 16;
+  }
+
+  _hookPhone() {
+    const ui = this.G.ui;
+    if (!ui || ui._corr520Hooked) return;
+    ui._corr520Hooked = true;
+    this._phoneHooked = true;
+
+    const origHome = ui.phoneHome.bind(ui);
+    ui.phoneHome = () => {
+      origHome();
+      const apps = document.querySelector('#phBody .apps');
+      if (!apps || apps.querySelector('[data-p="corridas520"]')) return;
+      const btn = document.createElement('button');
+      btn.className = 'app';
+      btn.dataset.p = 'corridas520';
+      const ic = document.createElement('i');
+      ic.style.background = 'linear-gradient(135deg,#ffb703,#f97316)';
+      ic.textContent = '🏆';
+      btn.appendChild(ic);
+      btn.appendChild(document.createTextNode('Progresso Corridas'));
+      btn.onclick = () => ui.phonePage('corridas520');
+      apps.appendChild(btn);
+    };
+
+    const origPage = ui.phonePage.bind(ui);
+    ui.phonePage = (p) => {
+      if (p === 'corridas520') {
+        const back = document.getElementById('phBack');
+        if (back) back.hidden = false;
+        this._renderPhoneProgress(this._phoneFilter);
+        return;
+      }
+      origPage(p);
+    };
+  }
+
+  _renderPhoneProgress(filter = 'all') {
+    this._phoneFilter = filter || 'all';
+    const body = document.getElementById('phBody');
+    if (!body) return;
+    body.replaceChildren();
+
+    const s = this.getProgressSummary();
+    const wrap = el('div');
+    wrap.id = 'corr520PhonePage';
+    Object.assign(wrap.style, {
+      display: 'flex', flexDirection: 'column', gap: '8px', color: '#f8fafc',
+      font: '600 12px system-ui,sans-serif',
+    });
+
+    const title = el('h3', '🏆 Progresso Corridas (' + T.brand + ')');
+    Object.assign(title.style, { margin: '0', fontSize: '14px', color: '#ffd166' });
+    wrap.appendChild(title);
+
+    const barBox = el('div');
+    Object.assign(barBox.style, {
+      background: 'rgba(255,255,255,.08)', borderRadius: '12px', padding: '8px 10px',
+      border: '1px solid rgba(255,255,255,.14)',
+    });
+    const barHdr = el('div');
+    Object.assign(barHdr.style, { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' });
+    const barLbl = el('span', 'Progresso geral');
+    const pctEl = el('strong', s.pct.toFixed(1).replace('.0', '') + '%');
+    pctEl.id = 'corr520Pct';
+    Object.assign(pctEl.style, { fontSize: '15px', color: '#00e5a0' });
+    barHdr.append(barLbl, pctEl);
+
+    const track = el('div');
+    Object.assign(track.style, { width: '100%', height: '10px', borderRadius: '999px', background: 'rgba(255,255,255,.14)', overflow: 'hidden' });
+    const fill = el('div');
+    fill.id = 'corr520BarFill';
+    Object.assign(fill.style, {
+      width: Math.max(0, Math.min(100, s.pct)) + '%', height: '100%',
+      background: 'linear-gradient(90deg,#ffb703,#00e5a0)', borderRadius: '999px',
+    });
+    track.appendChild(fill);
+    barBox.append(barHdr, track);
+    wrap.appendChild(barBox);
+
+    const statGrid = el('div');
+    Object.assign(statGrid.style, { display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '5px' });
+    const mkStat = (id, lbl, val, col) => {
+      const c = el('div');
+      Object.assign(c.style, {
+        background: 'rgba(255,255,255,.07)', borderRadius: '10px', padding: '6px 4px',
+        textAlign: 'center', border: '1px solid rgba(255,255,255,.12)',
+      });
+      const v = el('div', String(val));
+      v.id = id;
+      Object.assign(v.style, { font: '800 15px system-ui,sans-serif', color: col });
+      const l = el('div', lbl);
+      Object.assign(l.style, { font: '600 10px system-ui,sans-serif', color: '#cbd5e1', marginTop: '2px' });
+      c.append(v, l);
+      return c;
+    };
+    statGrid.append(
+      mkStat('corr520Done', 'Concluídas', s.completed, '#00e5a0'),
+      mkStat('corr520Left', 'Faltam', s.remaining, '#ffb703'),
+      mkStat('corr520Total', 'Total', s.total, '#38bdf8'),
+      mkStat('corr520PctCard', 'Concluído', Math.round(s.pct) + '%', '#f8fafc')
+    );
+    wrap.appendChild(statGrid);
+
+    const medGrid = el('div');
+    Object.assign(medGrid.style, { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' });
+    const mkMed = (id, icon, lbl, val, col) => {
+      const c = el('div');
+      Object.assign(c.style, {
+        background: 'rgba(255,255,255,.07)', borderRadius: '10px', padding: '7px 5px',
+        textAlign: 'center', border: '1px solid ' + col + '66',
+      });
+      const v = el('div', icon + ' ' + val);
+      v.id = id;
+      Object.assign(v.style, { font: '800 15px system-ui,sans-serif', color: col });
+      const l = el('div', lbl);
+      Object.assign(l.style, { font: '600 10px system-ui,sans-serif', color: '#e2e8f0', marginTop: '2px' });
+      c.append(v, l);
+      return c;
+    };
+    medGrid.append(
+      mkMed('corr520Gold', '🥇', '1º Ouro', s.gold, '#ffd700'),
+      mkMed('corr520Silver', '🥈', '2º Prata', s.silver, '#d8e2ee'),
+      mkMed('corr520Bronze', '🥉', '3º Bronze', s.bronze, '#d97736')
+    );
+    wrap.appendChild(medGrid);
+
+    const fRow = el('div');
+    Object.assign(fRow.style, { display: 'flex', gap: '4px', flexWrap: 'wrap' });
+    const filters = [
+      ['all', 'Todas (' + s.total + ')'],
+      ['done', 'Concluídas (' + s.completed + ')'],
+      ['left', 'Faltam (' + s.remaining + ')'],
+      ['gold', '🥇 Ouro (' + s.gold + ')'],
+    ];
+    for (const [fk, fl] of filters) {
+      const b = el('button', fl);
+      b.type = 'button';
+      const on = this._phoneFilter === fk;
+      Object.assign(b.style, {
+        flex: '1', borderRadius: '999px', padding: '4px 6px', cursor: 'pointer',
+        border: '1px solid ' + (on ? '#ffb703' : 'rgba(255,255,255,.2)'),
+        background: on ? '#ffb703' : 'rgba(255,255,255,.08)',
+        color: on ? '#0b1324' : '#e2e8f0', font: '700 10.5px system-ui,sans-serif', whiteSpace: 'nowrap',
+      });
+      b.addEventListener('click', () => this._renderPhoneProgress(fk));
+      fRow.appendChild(b);
+    }
+    wrap.appendChild(fRow);
+
+    const tblWrap = el('div');
+    Object.assign(tblWrap.style, {
+      maxHeight: '210px', overflowY: 'auto', borderRadius: '10px',
+      border: '1px solid rgba(255,255,255,.14)', background: 'rgba(10,18,34,.55)',
+    });
+    const tbl = el('table');
+    tbl.id = 'corr520Table';
+    Object.assign(tbl.style, { width: '100%', borderCollapse: 'collapse', fontSize: '11px' });
+    const thead = el('thead');
+    const htr = el('tr');
+    for (const htxt of ['#', 'Corrida', 'Medalha', 'Tempo', 'GPS']) {
+      const th = el('th', htxt);
+      Object.assign(th.style, {
+        textAlign: 'left', padding: '5px 6px', borderBottom: '1px solid rgba(255,255,255,.15)',
+        color: '#94a3b8', fontSize: '10px', position: 'sticky', top: '0', background: '#0c1628',
+      });
+      htr.appendChild(th);
+    }
+    thead.appendChild(htr);
+    tbl.appendChild(thead);
+
+    const tbody = el('tbody');
+    let shown = 0;
+    for (let i = 0; i < RACES.length; i++) {
+      const r = RACES[i];
+      const pr = this.progress[r.id];
+      if (this._phoneFilter === 'done' && !pr) continue;
+      if (this._phoneFilter === 'left' && pr) continue;
+      if (this._phoneFilter === 'gold' && (!pr || pr.bestPos !== 1)) continue;
+      shown++;
+      const tr = el('tr');
+      Object.assign(tr.style, { borderBottom: '1px solid rgba(255,255,255,.07)' });
+      const tdN = el('td', String(i + 1));
+      Object.assign(tdN.style, { padding: '5px 6px', color: '#94a3b8' });
+      const tdName = el('td', r.name);
+      Object.assign(tdName.style, { padding: '5px 6px', color: '#f8fafc', fontWeight: '700' });
+      const medTxt = pr ? (MEDAL_META[pr.bestPos] ? MEDAL_META[pr.bestPos].icon + ' ' + MEDAL_META[pr.bestPos].label : '🏁') : '—';
+      const tdMed = el('td', medTxt);
+      Object.assign(tdMed.style, { padding: '5px 6px', whiteSpace: 'nowrap', color: pr && MEDAL_META[pr.bestPos] ? MEDAL_META[pr.bestPos].color : '#64748b' });
+      const tdTime = el('td', pr ? fmtTime(pr.bestTimeMs / 1000) : '—');
+      Object.assign(tdTime.style, { padding: '5px 6px', whiteSpace: 'nowrap', color: '#cbd5e1' });
+      const tdGps = el('td');
+      Object.assign(tdGps.style, { padding: '4px 6px' });
+      const bGps = el('button', 'GPS');
+      bGps.type = 'button';
+      Object.assign(bGps.style, {
+        border: '0', borderRadius: '6px', padding: '2px 7px', cursor: 'pointer',
+        background: '#0ea5e9', color: '#fff', font: '700 10px system-ui,sans-serif',
+      });
+      bGps.addEventListener('click', () => {
+        if (this.G.ui) {
+          this.G.ui.waypoint = [r.startX, r.startZ];
+          this.G.ui.closePhone();
+          this.G.ui.toast('📍 GPS: ' + r.name, 2600);
+        }
+      });
+      tdGps.appendChild(bGps);
+      tr.append(tdN, tdName, tdMed, tdTime, tdGps);
+      tbody.appendChild(tr);
+    }
+    if (shown === 0) {
+      const tr = el('tr');
+      const td = el('td', 'Nenhuma corrida neste filtro ainda.');
+      td.colSpan = 5;
+      Object.assign(td.style, { padding: '12px', textAlign: 'center', color: '#94a3b8' });
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+    tbl.appendChild(tbody);
+    tblWrap.appendChild(tbl);
+    wrap.appendChild(tblWrap);
+    body.appendChild(wrap);
   }
 
   _clearCourseProps() {
@@ -1507,7 +2135,11 @@ export class Corridas508 {
     const rx = -fz, rz = fx;
     const px = race.startX - fx * 6 + rx * 2.4;
     const pz = race.startZ - fz * 6 + rz * 2.4;
-    this._ensureCar(px, pz, startH);
+    const gridCar = this._ensureCar(px, pz, startH);
+    const gx = gridCar ? gridCar.x : px;
+    const gz = gridCar ? gridCar.z : pz;
+    const gh = gridCar ? gridCar.h : startH;
+    if (G.player) { G.player.x = gx; G.player.z = gz; }
 
     // posiciona os 3 rivais no grid de largada
     const gridOffsets = [
@@ -1519,7 +2151,7 @@ export class Corridas508 {
       const rv = this.rivals[i];
       const go = gridOffsets[i];
       rv.s = Math.max(0, 4 - go.back);
-      rv.speed = 6 * diff.speedMult;
+      rv.speed = 0;
       rv.finished = false;
       rv.finishTime = 0;
       rv.x = race.startX - fx * go.back + rx * go.side;
@@ -1534,10 +2166,32 @@ export class Corridas508 {
 
     this.active = {
       race, diff, cpIdx: 1, t: 0, playerS: 0, pos: 4,
-      finished: false, lastCoins: 0,
+      finished: false, lastCoins: 0, lastCash: 0,
       bestBefore: this.records[race.id] || null,
       spokenCp: new Set(),
+      gridX: gx, gridZ: gz, gridH: gh,
+      countdown: 2.7, countdownStep: 3, _cdLastMs: performance.now(), goFlash: 0, solaraStay: 0,
+      released: false, revving: false,
     };
+    if (this.solaraStarter) {
+      const sx = race.startX + fx * 5.2 + rx * 4.4;
+      const sz = race.startZ + fz * 5.2 + rz * 4.4;
+      const sgy = Math.max(0, groundY(sx, sz));
+      this.solaraStarter.position.set(sx, sgy, sz);
+      this.solaraStarter.rotation.y = startH + Math.PI;
+      if (this.solaraArmR) this.solaraArmR.rotation.x = -2.55;
+      if (this.solaraArmL) this.solaraArmL.rotation.x = -0.5;
+      this.solaraStarter.visible = true;
+    }
+    if (this.cdOverlay) {
+      this.cdWho.textContent = '☀️ SOLARA · PREPARE-SE';
+      this.cdNum.textContent = '3';
+      this.cdNum.style.color = '#ffb703';
+      this.cdOverlay.style.borderColor = '#ffb703';
+      this.cdOverlay.hidden = false;
+      this.cdOverlay.style.display = 'flex';
+    }
+    try { G.audio && G.audio.chime && G.audio.chime('coin'); } catch (e) { }
     this._syncRaceRoute();
     this._lastRaceId = race.id;
     this._setupCourseProps(race);
@@ -1553,7 +2207,7 @@ export class Corridas508 {
     this._hudTick = 99;
     this._updateHud(0, 0);
 
-    try { G.ui && G.ui.toast('🏁 ' + race.name + ' · ' + race.distLabel + ' (' + fmtKm(race.km) + ') · ' + diff.label + ' — Largada!', 3000); } catch (e) { }
+    try { G.ui && G.ui.toast('🏁 ' + race.name + ' · ' + race.distLabel + ' (' + fmtKm(race.km) + ') · ' + diff.label + ' — Prepare-se: 3, 2, 1!', 2600); } catch (e) { }
     return true;
   }
 
@@ -1564,26 +2218,24 @@ export class Corridas508 {
       this.nextCpGroup.visible = false;
       return;
     }
-    const pts = A.race.pts;
+    const cpPts = A.race.cpPts;
     const i = A.cpIdx;
-    if (i >= pts.length) {
+    if (i >= cpPts.length) {
       this.cpGroup.visible = false;
       this.nextCpGroup.visible = false;
       return;
     }
-    const [cx, cz] = pts[i];
-    const [px, pz] = pts[i - 1];
-    const h = Math.atan2(cx - px, cz - pz);
-    const gy = Math.max(0, groundY(cx, cz));
-    this.cpGroup.position.set(cx, gy, cz);
-    this.cpGroup.rotation.y = h;
-    this.cpMat.color.setHex(i === pts.length - 1 ? 0x00ff9d : A.race.color);
+    const cp = cpPts[i];
+    const gy = Math.max(0, groundY(cp.x, cp.z));
+    this.cpGroup.position.set(cp.x, gy, cp.z);
+    this.cpGroup.rotation.y = cp.h;
+    this.cpMat.color.setHex(i === cpPts.length - 1 ? 0x00ff9d : A.race.color);
     this.cpGroup.visible = true;
 
-    if (i + 1 < pts.length) {
-      const [nx, nz] = pts[i + 1];
-      const ngy = Math.max(0, groundY(nx, nz));
-      this.nextCpGroup.position.set(nx, ngy, nz);
+    if (i + 1 < cpPts.length) {
+      const ncp = cpPts[i + 1];
+      const ngy = Math.max(0, groundY(ncp.x, ncp.z));
+      this.nextCpGroup.position.set(ncp.x, ngy, ncp.z);
       this.nextCpMat.color.setHex(A.race.color);
       this.nextCpGroup.visible = true;
     } else {
@@ -1597,6 +2249,10 @@ export class Corridas508 {
     this.active = null;
     this.cpGroup.visible = false;
     this.nextCpGroup.visible = false;
+    if (this.solaraStarter) this.solaraStarter.visible = false;
+    if (this.cdOverlay) { this.cdOverlay.hidden = true; this.cdOverlay.style.display = 'none'; }
+    const _pv = this.G.player && this.G.player.vehicle;
+    if (_pv && _pv.body) _pv.body.position.y = 0;
     if (this.holoGroup) this.holoGroup.visible = false;
     this._holoState.visible = false;
     this.G.raceRoute = null;
@@ -1628,8 +2284,22 @@ export class Corridas508 {
       saveRecords(this.records);
     }
 
+    // t520: salva medalha persistente (sem regressão) + prêmio em dinheiro ($) e moedas (🪙)
+    const progRes = this.recordProgress(race.id, place, finalT) || { improvedMedal: false, firstGold: false, newPos: place };
+    const posBaseCash = [1000, 650, 400, 180][Math.min(3, Math.max(0, place - 1))] || 180;
+    const tierCashMult = { curta: 1.0, media: 1.25, longa: 1.55, ultra: 2.1 }[race.distTier] || 1.0;
+    const diffCashMult = { facil: 0.85, media: 1.0, dificil: 1.35 }[diff.id] || 1.0;
+    const baseCash = Math.round((posBaseCash * tierCashMult * diffCashMult) / 10) * 10;
+    const bonusCash = progRes.firstGold ? 500 : (progRes.improvedMedal ? 250 : 0);
+    const totalCash = baseCash + bonusCash;
+    try {
+      if (typeof this.G.addMoney === 'function') this.G.addMoney(totalCash);
+      if (typeof this.G.saveNow === 'function') this.G.saveNow();
+    } catch (e) { }
+    A.lastCash = totalCash;
+
     const baseCoins = race.rewards[Math.min(race.rewards.length - 1, Math.max(0, place - 1))] || 10;
-    const coins = Math.round(baseCoins * diff.coinMult);
+    const coins = Math.min(60, Math.round(baseCoins * diff.coinMult));
     let granted = false;
     try {
       const vida = this.G.nov && this.G.nov.get('vida');
@@ -1637,13 +2307,28 @@ export class Corridas508 {
     } catch (e) { }
     A.lastCoins = granted ? coins : 0;
 
-    const medals = ['🏆 1º LUGAR!', '🥈 2º LUGAR!', '🥉 3º LUGAR!', '🏁 4º LUGAR!'];
+    const medals = ['🥇 1º LUGAR (OURO)!', '🥈 2º LUGAR (PRATA)!', '🥉 3º LUGAR (BRONZE)!', '🏁 4º LUGAR!'];
     this.finTitle.textContent = (medals[place - 1] || ('🏁 ' + place + 'º LUGAR!')) + ' · ' + race.name;
     const recTxt = isRecord ? ' · ⭐ Novo recorde!' : (' · Recorde: ' + fmtTime(prevBest));
-    const coinTxt = granted ? (' · +' + coins + ' moedas') : '';
-    this.finSub.textContent = diff.label + ' · ' + race.distLabel + ' (' + fmtKm(race.km) + ') · Tempo: ' + fmtTime(finalT) + recTxt + coinTxt;
+    const bonusTxt = progRes.firstGold ? ' · 🌟 Bônus 1º Ouro (+$500)!' : (progRes.improvedMedal ? ' · ⬆️ Nova medalha (+$250)!' : '');
+    const cashTxt = ' · +$' + totalCash.toLocaleString('pt-BR');
+    const coinTxt = granted ? (' · +' + coins + ' 🪙') : '';
+    this.finSub.textContent = diff.label + ' · ' + race.distLabel + ' (' + fmtKm(race.km) + ') · Tempo: ' + fmtTime(finalT) + cashTxt + coinTxt + bonusTxt + recTxt;
 
-    this.lastResult = { raceId: race.id, difficulty: diff.id, distTier: race.distTier, place, time: finalT, record: isRecord, coins: A.lastCoins };
+    try {
+      if (this.G.audio && this.G.audio.chime) this.G.audio.chime('coin');
+      if (this.G.ui && this.G.ui.toast) {
+        const mIcon = MEDAL_META[place] ? MEDAL_META[place].icon : '🏁';
+        this.G.ui.toast(mIcon + ' ' + race.name + ' · +$' + totalCash.toLocaleString('pt-BR') + (granted ? (' · +' + coins + ' 🪙') : ''), 3600);
+      }
+    } catch (e) { }
+
+    this.lastResult = {
+      raceId: race.id, difficulty: diff.id, distTier: race.distTier, place,
+      medal: MEDAL_META[place] ? MEDAL_META[place].label : 'Concluída',
+      bestPos: progRes.newPos, improvedMedal: progRes.improvedMedal, firstGold: progRes.firstGold,
+      time: finalT, record: isRecord, cash: totalCash, bonusCash, coins: A.lastCoins,
+    };
     this.stopRace('finish');
     this.finCard.hidden = false;
     this.finCard.style.display = 'flex';
@@ -1733,6 +2418,77 @@ export class Corridas508 {
     return false;
   }
 
+  _tickCountdown(dt) {
+    const A = this.active;
+    if (!A || A.countdown <= 0) return false;
+    const G = this.G, p = G.player;
+    const now = performance.now();
+    const cdDt = Math.min(0.6, Math.max(0, (now - (A._cdLastMs || now)) / 1000));
+    A._cdLastMs = now;
+    if (cdDt > 0) A.countdown = Math.max(0, A.countdown - cdDt);
+    const step = Math.ceil(A.countdown / 0.9);
+    if (step !== A.countdownStep && step >= 1) {
+      A.countdownStep = step;
+      if (this.cdOverlay) {
+        this.cdNum.textContent = String(step);
+        const col = step === 3 ? '#ffb703' : (step === 2 ? '#fb8500' : '#ff595e');
+        this.cdNum.style.color = col;
+        this.cdOverlay.style.borderColor = col;
+      }
+      try { G.audio && G.audio.chime && G.audio.chime('coin'); } catch (e) { }
+    }
+    if (this.solaraStarter && this.solaraStarter.visible) {
+      const beat = Math.sin(((A.countdown % 0.9) / 0.9) * Math.PI);
+      if (this.solaraArmR) this.solaraArmR.rotation.x = -2.45 - beat * 0.35;
+      if (this.solaraArmL) this.solaraArmL.rotation.x = -0.55 - beat * 0.2;
+    }
+    if (A.countdown <= 0) {
+      A.released = true;
+      A.goFlash = 1.15;
+      const _dm = A.diff ? A.diff.speedMult : 1;
+      for (let i = 0; i < this.rivals.length; i++) this.rivals[i].speed = 9 * _dm;
+      A.solaraStay = 3.4;
+      const _pv = p && p.vehicle;
+      if (_pv && _pv.body) _pv.body.position.y = 0;
+      if (this.solaraArmR) this.solaraArmR.rotation.x = -0.15;
+      if (this.solaraArmL) this.solaraArmL.rotation.x = -1.6;
+      if (this.cdOverlay) {
+        this.cdWho.textContent = '☀️ SOLARA';
+        this.cdNum.textContent = 'JÁ!';
+        this.cdNum.style.color = '#00e5a0';
+        this.cdOverlay.style.borderColor = '#00e5a0';
+      }
+      try { G.audio && G.audio.chime && G.audio.chime('coin'); } catch (e) { }
+      try { G.ui && G.ui.toast('🟢 JÁ! Boa corrida!', 1600); } catch (e) { }
+      return false;
+    }
+    return true;
+  }
+
+  // t515u: trava o carro no grid durante a contagem 3, 2, 1 (permite roncar o motor sem sair do lugar)
+  drive(dt, mx, my, input) {
+    const A = this.active;
+    if (!A || A.countdown <= 0) return false;
+    if (!this._tickCountdown(dt)) return false;
+    const p = this.G.player;
+    const v = p && p.vehicle;
+    if (v) {
+      v.x = A.gridX;
+      v.z = A.gridZ;
+      v.h = A.gridH;
+      if (typeof v.vx === 'number') v.vx = 0;
+      if (typeof v.vz === 'number') v.vz = 0;
+      if (typeof v.yawV === 'number') v.yawV = 0;
+      const keys = input && input.keys;
+      const rev = (typeof my === 'number' && my > 0.08) || !!(keys && (keys.KeyW || keys.ArrowUp));
+      A.revving = rev;
+      if (v.body) v.body.position.y = rev ? Math.sin(performance.now() * 0.06) * 0.018 : 0;
+      if (typeof v.sync === 'function') v.sync(0);
+      p.x = v.x; p.z = v.z; p.y = v.y;
+    }
+    return true;
+  }
+
   update(dt, t) {
     if (!this.built) {
       if (this.G._tryBuild && !this.G._tryBuild()) return;
@@ -1741,9 +2497,16 @@ export class Corridas508 {
     const G = this.G, p = G.player;
     if (!p) return;
 
+    if (!this._phoneHooked) this._hookPhone();
     const pulse = 0.22 + 0.08 * Math.sin(t * 2.6);
     for (let i = 0; i < this.portalPool.length; i++) {
-      if (this.portalPool[i].g.visible) this.portalPool[i].pMat.opacity = pulse;
+      const slot = this.portalPool[i];
+      if (!slot.g.visible) continue;
+      slot.pMat.opacity = pulse;
+      if (slot.medalGroup && slot.medalGroup.visible) {
+        slot.medalGroup.rotation.y = t * 1.65;
+        slot.medalGroup.position.y = 9.45 + Math.sin(t * 2.8 + i) * 0.24;
+      }
     }
 
     if (!this.active) {
@@ -1764,8 +2527,14 @@ export class Corridas508 {
       const changed = (nextNear ? nextNear.id : null) !== (this.nearPortal ? this.nearPortal.id : null);
       this.nearPortal = nextNear;
       if (this.nearPortal) {
-        if (changed || !this._selectedRace) this._selectedRace = this.nearPortal;
-        if (this.card.hidden || changed) {
+        if (changed) {
+          this._selectedRace = this.nearPortal;
+          if (this._dismissedPortalId && this._dismissedPortalId !== this.nearPortal.id) this._dismissedPortalId = null;
+        } else if (!this._selectedRace) {
+          this._selectedRace = this.nearPortal;
+        }
+        const dismissed = this._dismissedPortalId === this.nearPortal.id;
+        if (!dismissed && (this.card.hidden || changed)) {
           this.card.hidden = false;
           this.card.style.display = 'flex';
           this.bStart.hidden = false;
@@ -1773,6 +2542,7 @@ export class Corridas508 {
         }
       } else {
         this._selectedRace = null;
+        this._dismissedPortalId = null;
         if (!this.card.hidden) {
           this.card.hidden = true;
           this.card.style.display = 'none';
@@ -1784,6 +2554,28 @@ export class Corridas508 {
 
     // ---- Corrida ativa
     const A = this.active;
+
+    // t515u: Contagem regressiva 3, 2, 1 com Solara à frente dando o sinal de largada
+    if (A.countdown > 0) {
+      if (this._tickCountdown(dt)) return;
+    }
+
+    if (A.goFlash > 0) {
+      A.goFlash -= dt;
+      if (A.goFlash <= 0 && this.cdOverlay) {
+        this.cdOverlay.hidden = true;
+        this.cdOverlay.style.display = 'none';
+      }
+    }
+    if (A.solaraStay > 0) {
+      A.solaraStay -= dt;
+      if (this.solaraStarter && this.solaraStarter.visible) {
+        if (this.solaraArmR) this.solaraArmR.rotation.x = -0.15 + Math.sin(t * 7) * 0.12;
+        if (this.solaraArmL) this.solaraArmL.rotation.x = -1.8 + Math.sin(t * 8) * 0.25;
+      }
+      if (A.solaraStay <= 0 && this.solaraStarter) this.solaraStarter.visible = false;
+    }
+
     A.t += dt;
 
     // Pisca giroflex dos caminhões/carros bloqueadores
@@ -1811,24 +2603,24 @@ export class Corridas508 {
     }
     A.pos = 1 + ahead;
 
-    const target = A.race.pts[A.cpIdx];
-    const dx = target[0] - p.x, dz = target[1] - p.z;
+    const target = A.race.cpPts[A.cpIdx];
+    const dx = target.x - p.x, dz = target.z - p.z;
     if (dx * dx + dz * dz <= 18 * 18) {
       A.cpIdx++;
-      if (A.cpIdx >= A.race.pts.length) {
+      if (A.cpIdx >= A.race.cpPts.length) {
         this._finishRace();
         return;
       }
       this._syncCheckpointVisuals();
       this._syncRaceRoute();
-      try { G.ui && G.ui.toast('⚡ Portal ' + (A.cpIdx - 1) + '/' + (A.race.pts.length - 1) + '!', 1000); } catch (e) { }
+      try { G.ui && G.ui.toast('⚡ Portal ' + (A.cpIdx - 1) + '/' + (A.race.cpPts.length - 1) + '!', 1000); } catch (e) { }
     }
 
     this._hudTick += dt;
     if (this._hudTick >= 0.065) {
       this._hudTick = 0;
-      const curTarget = A.race.pts[A.cpIdx];
-      this._updateHud(curTarget[0] - p.x, curTarget[1] - p.z);
+      const curTarget = A.race.cpPts[A.cpIdx];
+      this._updateHud(curTarget.x - p.x, curTarget.z - p.z);
     }
   }
 
@@ -1839,7 +2631,13 @@ export class Corridas508 {
         cpIdx: this.active.cpIdx, totalCp: this.active.race.pts.length - 1,
         pos: this.active.pos, distTier: this.active.race.distTier,
         difficulty: this.active.diff ? this.active.diff.id : this.difficulty,
+        countdown: Math.round(this.active.countdown * 100) / 100,
+        released: !!this.active.released,
+        solaraVisible: !!(this.solaraStarter && this.solaraStarter.visible),
       } : null,
+      progressSummary: this.getProgressSummary(),
+      tamperDetected: !!this.tamperDetected,
+      dismissedPortalId: this._dismissedPortalId,
       difficulty: this.difficulty,
       nearPortal: this.nearPortal ? this.nearPortal.id : null,
       selectedRace: this._selectedRace ? this._selectedRace.id : null,
@@ -1876,6 +2674,8 @@ export class Corridas508 {
         rivalsVisible: this.rivals.filter(r => r.group.visible).length,
       } : null,
       records: this.records,
+      progressSummary: this.getProgressSummary(),
+      tamperDetected: !!this.tamperDetected,
       lastResult: this.lastResult || null,
     };
   }
