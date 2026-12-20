@@ -160,7 +160,7 @@ export class Race {
     G.drift.bank(); // fecha o combo em andamento
     this.driftPts = G.drift.total; if (this.driftPts > this.data.driftBest) { this.data.driftBest = this.driftPts; this.newDrift = true; } else this.newDrift = false;
     this.saveData();
-    const prize = PRIZE[pos - 1] + Math.round(this.driftPts / 100); this.prize = prize; G.addMoney(prize); G.addFollowers(FOLS[pos - 1]); G.save.done++; G.persist();
+    const prize = PRIZE[pos - 1] + Math.round(this.driftPts / 100); this.prize = prize; G.addMoney(prize); G.addFollowers(FOLS[pos - 1]); if (G.fama529) G.fama529.recordRace({ category: 'circuito', name: 'Circuito da Cidade', place: pos, medal: pos === 1 ? 'gold' : pos === 2 ? 'silver' : pos === 3 ? 'bronze' : 'none', prize, score: this.driftPts, vehicleLabel: 'Carro de Circuito' }); G.save.done++; G.persist();
     G.ui.big(pos === 1 ? '1º LUGAR!' : `${pos}º LUGAR`); G.audio.chime('win');
     G.ui.phoneNote(this.cars[0] ? this.cars[0].racer : '@luna.turbo', pos === 1 ? 'Você voou no Autódromo! Revanche? 🔥' : 'Boa corrida! Bora mais uma? 😎');
   }

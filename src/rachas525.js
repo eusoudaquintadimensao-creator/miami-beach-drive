@@ -1542,6 +1542,7 @@ export class Rachas525 {
     if (this.G.addMoney) this.G.addMoney(earned);
 
     const rec = this.recordResult(R.def.id, place, R.elapsed);
+    if (this.G.fama529) this.G.fama529.recordRace({ category: 'rua', name: R.def.name, place, medal: rec.medal, prize: earned, vehicleLabel: 'Carro de Racha' });
     playCountdownBeep(this.G.A, true);
     this._sayRacer('finish', true);
     this._showToast('🏁 ' + place + 'º lugar em ' + R.def.name + '! ' + MEDAL_ICON[rec.medal] + ' +$' + earned);

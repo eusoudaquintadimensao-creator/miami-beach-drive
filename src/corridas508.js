@@ -2294,6 +2294,7 @@ export class Corridas508 {
     const totalCash = baseCash + bonusCash;
     try {
       if (typeof this.G.addMoney === 'function') this.G.addMoney(totalCash);
+      if (this.G.fama529) this.G.fama529.recordRace({ category: 'circuito', name: race.name, place, medal: place === 1 ? 'gold' : place === 2 ? 'silver' : place === 3 ? 'bronze' : 'none', prize: totalCash, vehicleLabel: 'Carro de Corrida' });
       if (typeof this.G.saveNow === 'function') this.G.saveNow();
     } catch (e) { }
     A.lastCash = totalCash;

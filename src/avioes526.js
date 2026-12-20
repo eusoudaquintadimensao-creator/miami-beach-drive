@@ -1007,6 +1007,7 @@ export class Avioes526 {
     this._saveProgress();
 
     if (this.G.addMoney) this.G.addMoney(prize);
+    if (this.G.fama529) this.G.fama529.recordRace({ category: 'aviao', name: r.name, place, medal, prize, vehicleLabel: 'Hidroavião' });
     const medalStr = medal !== 'none' ? (' ' + MEDAL_ICON[medal]) : '';
     this._showBanner('🏁 Chegada em ' + place + 'º/5!' + medalStr + ' +$' + prize, '#ffd23f');
     if (this.G.ui && this.G.ui.toast) {
