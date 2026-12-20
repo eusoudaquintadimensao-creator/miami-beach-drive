@@ -1155,6 +1155,7 @@ export class Agua523 {
     this._saveProgress();
 
     if (this.G.addMoney) this.G.addMoney(totalPrize);
+    if (this.G.fama529) this.G.fama529.recordRace({ category: 'jetski', name: this.isNeon ? R.def.neonName : R.def.name, place, medal: medal || 'none', prize: totalPrize, score: R.pts, vehicleLabel: 'Jet Ski' });
     if (this.G.saveNow) this.G.saveNow();
     this._playBeep(true);
 

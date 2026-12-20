@@ -934,6 +934,7 @@ export class Drift528 {
     const multPrize = earned === 'gold' ? 1.0 : earned === 'silver' ? 0.72 : earned === 'bronze' ? 0.48 : 0.25;
     const prize = Math.round(R.def.prize * multPrize);
     if (this.G.addMoney) this.G.addMoney(prize);
+    if (this.G.fama529) this.G.fama529.recordRace({ category: 'drift', name: this.raceName(R.def), place: R.place, medal: earned, prize, score, vehicleLabel: 'Carro de Drift' });
 
     this._playChime(780, 0.35);
     this._sayDrift('finish');
