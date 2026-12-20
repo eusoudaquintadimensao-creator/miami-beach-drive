@@ -924,7 +924,7 @@ export class Vehicle {
         if (this.spotTgt) { this.spotTgt.position.z = high ? 110 : 55; this.spotTgt.position.y = high ? 0.6 : 0.15; }
         s.visible = true;
       }
-    } else if (this.spot) { this.spot.intensity = 0; this.spot.visible = false; }
+    } else if (this.spot) { this.spot.intensity = 0; }
   }
   sync(dt) {
     this.root.position.set(this.x, this.y, this.z); this.root.rotation.set(0, this.h, 0);

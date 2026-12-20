@@ -91,8 +91,6 @@ export class Arcade495 {
     const kx = X1 - 8, kz = A.z; add(new THREE.CylinderGeometry(1.8, 1.8, 1.05, 20), std({ color: 0xfff1d6, roughness: 0.4 }), kx, 0.52, kz); add(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), std({ color: 0x888888 }), kx, 2.2, kz);
     add(new THREE.ConeGeometry(2.4, 0.9, 20, 1, true), std({ color: new THREE.Color(A.neon), roughness: 0.5, side: THREE.DoubleSide }), kx, 3.4, kz);
     const ks = tex(512, 128, (c, w, h) => { c.fillStyle = '#1a1226'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '800 56px sans-serif'; c.fillText('🥤 Sucos & Pipoca', w / 2, 84); }); add(new THREE.PlaneGeometry(3.2, 0.8), bas({ map: ks }), kx + 1.82, 1.6, kz, Math.PI / 2);
-    // luz quente + acentos coloridos
-    const L1 = new THREE.PointLight(0xffc98f, 34, 46, 1.5); L1.position.set(A.x, y0 + H - 1.6, A.z); g.add(L1); const L2 = new THREE.PointLight(new THREE.Color(A.neon), 12, 26, 1.6); L2.position.set(A.x - 10, y0 + 4, Z0 + 4); g.add(L2); const L3 = new THREE.PointLight(new THREE.Color(A.neon2), 12, 26, 1.6); L3.position.set(A.x + 4, y0 + 4, Z1 - 4); g.add(L3);
     // máquinas grandes, lado a lado, com telas animadas e letreiros
     const bodyM = std({ color: 0x1d1830, roughness: 0.35, metalness: 0.35 }); const cabG = new THREE.BoxGeometry(1.4, 2.5, 1.1).translate(0, 1.25, 0); own.push(cabG);
     const scan = tex(64, 256, (c, w, h) => { for (let y = 0; y < h; y += 4) { c.fillStyle = 'rgba(255,255,255,' + (0.05 + 0.1 * Math.abs(Math.sin(y / 18))) + ')'; c.fillRect(0, y, w, 2); } }); scan.wrapT = THREE.RepeatWrapping; I.scan = scan;

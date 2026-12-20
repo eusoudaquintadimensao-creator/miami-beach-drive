@@ -525,11 +525,7 @@ export class LojasOrla518 {
     const mGeo = new THREE.PlaneGeometry(2.6, 1.6); own.push(mGeo);
     const menuBoard = new THREE.Mesh(mGeo, mMat); menuBoard.position.set(0, 2.55, -hd + 0.45); g.add(menuBoard);
 
-    // Luz interna suave (só liga quando o jogador está perto)
-    const pl = s.lightObj = new THREE.PointLight(s.light, 1.15, 18);
-    pl.position.set(0, 3.5, 0);
-    pl.visible = false;
-    g.add(pl);
+    s.lightObj = null;
 
     // 5. NPCs animados dentro da loja: 1 atendente atrás do balcão + 4 clientes sentados comendo e interagindo!
     const P = partGeos();

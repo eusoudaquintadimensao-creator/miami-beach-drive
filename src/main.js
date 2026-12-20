@@ -242,6 +242,7 @@ async function boot() {
   // pré-aquecimento
   G.env.update(0.016, 0, camera.position); G.env.updateEnv();
   updateCamera(0.016, true); mark('warm');
+  if (Q.level !== 'low') { headlight = new THREE.SpotLight(0xfff2d8, 0, 60, 0.75, 0.9, 1.2); heliSpot = new THREE.SpotLight(0xfff4dc, 0, 320, 0.2, 0.6, 1.1); scene.add(headlight, headlight.target, heliSpot, heliSpot.target); }
   renderer.compile(scene, camera); mark('compile');
   $('play').disabled = false; $('play').textContent = '▶  JOGAR'; $('raceBtn').disabled = false;
   if (BOOT && BOOT.handoff) { G.flyT = BOOT.t; BOOT.handoff(); } else document.body.classList.add('ldDone', 'menuIn');
@@ -957,7 +958,7 @@ function updateAllLights() {
     if (!v.updateBeams) continue;
     const isP = v === pv;
     if (!isP) {
-      if (night < 0.32 || budget <= 0) { if (v.fakeBeam) v.fakeBeam.visible = false; if (v.spot) v.spot.visible = false; if (v.tailGlow) v.tailGlow.visible = !!(v.brakeOn && v.tailGlow.visible); continue; }
+      if (night < 0.32 || budget <= 0) { if (v.fakeBeam) v.fakeBeam.visible = false; if (v.spot) v.spot.intensity = 0; if (v.tailGlow) v.tailGlow.visible = !!(v.brakeOn && v.tailGlow.visible); continue; }
       if (v._ld > 9025) { if (v.fakeBeam) v.fakeBeam.visible = false; if (v.tailGlow) v.tailGlow.visible = false; continue; }
       budget--;
     }

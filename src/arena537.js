@@ -1112,12 +1112,16 @@ export class Arena537 {
     }
   }
 
-  update(dt, t) {
+  update(dt, t, camera) {
     if (!this.group) return;
+    const G0 = this.G;
     if (!this._showBuilt) {
+      if (G0 && G0._tryBuild && !G0._tryBuild()) return;
       this._showBuilt = true;
       try { this._buildShow(); } catch (e) { this.stats.showErr = String(e && e.message || e); console.warn('arena538 show', e); }
     }
+    const camP = (camera && camera.position) || (G0 && G0.player);
+    if (camP) { const acx = (ARENA_SPEC.x0 + ARENA_SPEC.x1) * 0.5, acz = (ARENA_SPEC.z0 + ARENA_SPEC.z1) * 0.5; const dA = Math.hypot(camP.x - acx, camP.z - acz); this.group.visible = dA < 380; if (!this.group.visible) { if (this.hud) this.hud.box.style.display = 'none'; return; } }
     dt = Math.min(dt || 0.016, 0.1);
     this._dt = dt;
     this.time = (this.time || 0) + dt;

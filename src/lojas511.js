@@ -676,12 +676,6 @@ export class Lojas511 {
     this.intStats.propCount = props;
     b.flush(g);
 
-    // Iluminação aconchegante interna (2 PointLights)
-    const pt1 = new THREE.PointLight(s.light, 2.6, 20, 1.4);
-    pt1.position.set(0, H - 0.6, -1.5);
-    const pt2 = new THREE.PointLight(0xffffff, 1.8, 18, 1.5);
-    pt2.position.set(0, H - 0.6, 2.8);
-    g.add(pt1, pt2);
 
     // 3 NPCs instanciados (1 atendente atrás do balcão + 2 clientes passeando/olhando)
     const npcs = this.npcs = [

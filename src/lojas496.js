@@ -80,7 +80,6 @@ export class Lojas496 {
     const fg = new THREE.PlaneGeometry(s.W - 0.4, s.D - 0.4).rotateX(-Math.PI / 2); own.push(fg); const fl = new THREE.Mesh(fg, std({ map: ft, roughness: 0.6 })); fl.position.y = 0.04; g.add(fl);
     const cg = new THREE.PlaneGeometry(s.W - 0.4, s.D - 0.4).rotateX(Math.PI / 2); own.push(cg); const ce = new THREE.Mesh(cg, std({ color: 0xf6f1ea, roughness: 0.9 })); ce.position.y = H - 0.05; g.add(ce);
     const lm = bas({ color: 0xfff0d6 }); for (const x of [-hw / 2, 0, hw / 2]) box(1.8, 0.06, 0.6, x, H - 0.1, 0, lm);
-    const L = new THREE.PointLight(0xffe2b8, 14, 22, 1.6); L.position.set(0, H - 0.8, 0); g.add(L);
     const trimM = std({ color: s.facade, roughness: 0.5 }), wood = std({ color: 0x8a5a3c, roughness: 0.7 });
     box(5.2, 1.05, 0.9, 0, 0.53, -hd + 1.7, trimM); box(5.4, 0.08, 1.0, 0, 1.09, -hd + 1.7, wood); // balcão
     const cols = [0xff6b6b, 0x5fd0ff, 0xffd166, 0x7dff9a, 0xb388ff, 0xff9f43]; const shelfM = std({ color: 0xe9e2d6, roughness: 0.8 });
