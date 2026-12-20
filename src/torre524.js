@@ -1252,9 +1252,14 @@ export class Torre524 {
   }
 
   // ---- Loop principal (update, drive, cam, act) ----
-  update(dt, t) {
+  update(dt, t, camera) {
     this._t = t || (this._t + dt);
     const p = this.G.player;
+    const cp = (camera && camera.position) || p;
+    if (cp && this.group && this.group.children.length > 1) {
+      const nearT = this.heli.active || (this.elev && this.elev.riding) || this.deck !== 'ground' || Math.hypot(cp.x - TOWER_SPEC.x, cp.z - TOWER_SPEC.z) < 240;
+      for (let i = 1; i < this.group.children.length; i++) this.group.children[i].visible = nearT;
+    }
 
     // Animações sutis da torre (fonte, escultura, lareira, água da piscina, beacons, rotores)
     if (this._mallSculp) this._mallSculp.rotation.y += dt * 0.7;

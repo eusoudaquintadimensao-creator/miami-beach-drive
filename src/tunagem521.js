@@ -1176,12 +1176,7 @@ export class Tunagem521 {
       v._tun521Flames.push({ group: fg, outer: outerM, core: coreM });
     }
 
-    // Luz traseira dinâmica para o Super Nitro e estouros
-    const rearLight = new THREE.PointLight(0xff8822, 0, 9.5, 1.8);
-    rearLight.position.set(0, ey + 0.18, ez - 0.65);
-    rearLight.visible = false;
-    exhG.add(rearLight);
-    v._tun521RearLight = rearLight;
+    v._tun521RearLight = null;
     grp.add(exhG);
 
     // 7. Rodas / Aros 3D (acoplados dentro de cada v.wheels[i] para girar com as rodas!)
@@ -1637,11 +1632,6 @@ export class Tunagem521 {
     this.open = true;
     this.applyAllToVehicle(v);
 
-    // Iluminação de estúdio + plataforma luminosa ao redor do carro
-    if (!this._studioLight && this.G.scene) {
-      this._studioLight = new THREE.PointLight(0xfff4e0, 2.4, 18, 1.4);
-      this.G.scene.add(this._studioLight);
-    }
     if (!this._turntable && this.G.scene) {
       const accent = this.isNeon ? 0x00f0ff : 0xffb800;
       const ring = new THREE.Mesh(

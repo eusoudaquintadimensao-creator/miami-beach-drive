@@ -19,8 +19,7 @@ export class Aviso539 {
       { id: 'rc525PortalPrompt', d: () => this.portalD('rachas525') },
       { id: 'dr528PortalPrompt', d: () => this.portalD('drift528') },
     ];
-    this.tick = this.tick.bind(this);
-    this.raf = requestAnimationFrame(this.tick);
+    this._st = 0; this._mq = false;
   }
   portalD(k) {
     const m = this.G.nov && this.G.nov.get(k); if (!m || !m.portals || m.race) return null;
@@ -34,15 +33,15 @@ export class Aviso539 {
   }
   check(it) {
     const el = document.getElementById(it.id); if (!el) return;
-    if (!this.watched.has(el)) { this.watched.add(el); if (!this.mo) this.mo = new MutationObserver(() => this.sweep()); this.mo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style'] }); }
+    if (!this.watched.has(el)) { this.watched.add(el); if (!this.mo) this.mo = new MutationObserver(() => { if (this._mq) return; this._mq = true; queueMicrotask(() => { this._mq = false; this.sweep(); this._lt = 0; this.layout(); }); }); this.mo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style'] }); }
     const d = it.d();
     if (!vis(el)) { if (d == null || d > HIDE) this.armed[it.id] = false; return; }
     if (!this.allow(it.id, d)) { el.hidden = true; if (el.style.display && el.style.display !== 'none') el.style.display = 'none'; this.stats.hidden++; }
   }
   sweep() { if (this._in) return; this._in = true; for (const it of this.list) { try { this.check(it); } catch (e) { } } this._in = false; }
   layout() { const n = performance.now(); if (this._lt && n - this._lt < 120) return; this._lt = n; try { this.fixLayout(); } catch (e) { } }
-  tick() { this.sweep(); this.layout(); this.raf = requestAnimationFrame(this.tick); }
-  update() { this.sweep(); this.layout(); }
+  tick() { this.sweep(); this.layout(); }
+  update() { const n = performance.now(); if (n - this._st >= 80) { this._st = n; this.sweep(); } this.layout(); }
   state() { const o = {}; for (const it of this.list) { const el = document.getElementById(it.id); let d = null; try { d = it.d(); } catch (e) { d = 'err'; } o[it.id] = { vis: vis(el), d: typeof d === 'number' ? +d.toFixed(1) : d }; } return o; }
 }
 
@@ -60,11 +59,14 @@ const shift = (r, dx, dy) => ({ left: r.left + dx, top: r.top + dy, right: r.rig
 Aviso539.prototype.fixLayout = function () {
   const W = innerWidth, H = innerHeight;
   const all = TIPS.map(id => document.getElementById(id)).filter(Boolean);
+  let any = false;
   for (const el of all) {
-    if (!shown(el) && el._t539) { el.classList.remove('t539show'); el.style.removeProperty('translate'); if (el._t539.tr) el.style.translate = el._t539.tr; el._t539 = null; }
+    const s = shown(el);
+    if (s) any = true;
+    else if (el._t539) { el.classList.remove('t539show'); el.style.removeProperty('translate'); if (el._t539.tr) el.style.translate = el._t539.tr; el._t539 = null; }
   }
+  if (!any) return;
   let tips = all.filter(shown);
-  if (!tips.length) return;
   // cartões maiores primeiro: os menores se acomodam em volta deles
   tips = tips.map((el, i) => [el, i]).sort((a, b) => { const ra = rectOf(a[0]), rb = rectOf(b[0]); return rb.width * rb.height - ra.width * ra.height || a[1] - b[1]; }).map(x => x[0]);
   const obstacles = [];

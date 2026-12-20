@@ -683,9 +683,11 @@ export class Bikes536 {
   }
 
   // ---- Loop principal: update, drive, cam ----
-  update(dt, t) {
+  update(dt, t, camera) {
     const step = clamp(safeNum(dt, 0.016), 0.001, 0.1);
     this._t = safeNum(t, this._t + step);
+    const cp = (camera && camera.position) || (this.G && this.G.player);
+    if (cp) { for (let i = 0; i < this.stations.length; i++) { const st = this.stations[i]; if (st.group) st.group.visible = Math.hypot(cp.x - st.x, cp.z - st.z) < 220; } }
 
     // Pulsa os aros das estações na praia
     const pulse = 0.88 + 0.22 * (0.5 + 0.5 * Math.sin(this._t * 3.6));

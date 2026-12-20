@@ -1,24 +1,37 @@
-// t483: central lazy-load das novidades.
-// Um gancho só em main.js. Os módulos são baixados SÓ DEPOIS que o jogo começa (import dinâmico): não pesam no
-// carregamento inicial dos celulares fracos. Cada parte é criada com proteção — se uma falhar, o resto segue normal.
-const MODS = [['rampas', './rampas.js', 'Rampas'], ['jetpier', './jetpier.js', 'JetPier'], ['metro', './metro.js', 'Metro'], ['avioes', './avioes.js', 'Avioes'], ['encontros', './encontros.js', 'Encontros'], ['panoramico', './panoramico.js', 'Panoramico'], ['vida', './vida489.js', 'Vida489'], ['calcada', './calcada489.js', 'Calcada489'], ['bordo', './bordo490.js', 'Bordo490'], ['jettune', './jettune490.js', 'JetTune490'], ['gfx', './gfx490.js', 'Gfx490'], ['hud', './hud492.js', 'Hud492'], ['arcade', './arcade495.js', 'Arcade495'], ['ride', './ride495.js', 'Ride495'], ['lojas', './lojas496.js', 'Lojas496'], ['cidade', './cidade499.js', 'Cidade499'], ['janelas', './janelas503.js', 'Janelas503'], ['orla', './orla504.js', 'Orla504'], ['esportes', './esportes505.js', 'Esportes505'], ['onibus', './onibus507.js', 'Onibus507'], ['corridas', './corridas508.js', 'Corridas508'], ['ilhas509', './ilhas509.js', 'Ilhas509'], ['lojas511', './lojas511.js', 'Lojas511'], ['racemenu512', './racemenu512.js', 'RaceMenu512'], ['re513', './re513.js', 'Re513'], ['prancha517', './prancha517.js', 'Prancha517'], ['lojasOrla518', './lojasOrla518.js', 'LojasOrla518'], ['armaduras519', './armaduras519.js', 'Armaduras519'], ['tunagem521', './tunagem521.js', 'Tunagem521'], ['agua523', './agua523.js', 'Agua523'], ['torre524', './torre524.js', 'Torre524'], ['rachas525', './rachas525.js', 'Rachas525'], ['avioes526', './avioes526.js', 'Avioes526'], ['drift528', './drift528.js', 'Drift528'], ['fama529', './fama529.js', 'Fama529'], ['monster530', './monster530.js', 'Monster530'], ['vidro531', './vidro531.js', 'Vidro531'], ['torre533', './torre533.js', 'Torre533'], ['dualstick534', './dualstick534.js', 'DualStick534'], ['voo535', './voo535.js', 'Voo535'], ['bikes536', './bikes536.js', 'Bikes536'], ['ponte538', './ponte538.js', 'Ponte538'], ['arena537', './arena537.js', 'Arena537'], ['aviso539', './aviso539.js', 'Aviso539']]; /* t489: moedas, energia, barbearia, missões no metrô */ // t215u: encontros de carros + Linha Panorâmica
+// t483/t540: central lazy-load das novidades com time-slicing por orçamento de quadro (<= 8 ms).
+const MODS = [['rampas', './rampas.js', 'Rampas'], ['jetpier', './jetpier.js', 'JetPier'], ['metro', './metro.js', 'Metro'], ['avioes', './avioes.js', 'Avioes'], ['encontros', './encontros.js', 'Encontros'], ['panoramico', './panoramico.js', 'Panoramico'], ['vida', './vida489.js', 'Vida489'], ['calcada', './calcada489.js', 'Calcada489'], ['bordo', './bordo490.js', 'Bordo490'], ['jettune', './jettune490.js', 'JetTune490'], ['gfx', './gfx490.js', 'Gfx490'], ['hud', './hud492.js', 'Hud492'], ['arcade', './arcade495.js', 'Arcade495'], ['ride', './ride495.js', 'Ride495'], ['lojas', './lojas496.js', 'Lojas496'], ['cidade', './cidade499.js', 'Cidade499'], ['janelas', './janelas503.js', 'Janelas503'], ['orla', './orla504.js', 'Orla504'], ['esportes', './esportes505.js', 'Esportes505'], ['onibus', './onibus507.js', 'Onibus507'], ['corridas', './corridas508.js', 'Corridas508'], ['ilhas509', './ilhas509.js', 'Ilhas509'], ['lojas511', './lojas511.js', 'Lojas511'], ['racemenu512', './racemenu512.js', 'RaceMenu512'], ['re513', './re513.js', 'Re513'], ['prancha517', './prancha517.js', 'Prancha517'], ['lojasOrla518', './lojasOrla518.js', 'LojasOrla518'], ['armaduras519', './armaduras519.js', 'Armaduras519'], ['tunagem521', './tunagem521.js', 'Tunagem521'], ['agua523', './agua523.js', 'Agua523'], ['torre524', './torre524.js', 'Torre524'], ['rachas525', './rachas525.js', 'Rachas525'], ['avioes526', './avioes526.js', 'Avioes526'], ['drift528', './drift528.js', 'Drift528'], ['fama529', './fama529.js', 'Fama529'], ['monster530', './monster530.js', 'Monster530'], ['vidro531', './vidro531.js', 'Vidro531'], ['torre533', './torre533.js', 'Torre533'], ['dualstick534', './dualstick534.js', 'DualStick534'], ['voo535', './voo535.js', 'Voo535'], ['bikes536', './bikes536.js', 'Bikes536'], ['ponte538', './ponte538.js', 'Ponte538'], ['arena537', './arena537.js', 'Arena537'], ['aviso539', './aviso539.js', 'Aviso539']];
 
 export class Novidades {
-  constructor(G) { this.G = G; this.parts = {}; this.errs = []; this.loaded = false; this.loading = null; this._initQ = null; this._fid = 0; G._tryBuild = () => { if (G._bf === this._fid) return false; G._bf = this._fid; return true; }; }
+  constructor(G) { this.G = G; this.parts = {}; this.errs = []; this.loaded = false; this.loading = null; this._initQ = []; this._impDone = false; this._fid = 0; G._tryBuild = () => { if (G._bf === this._fid) return false; G._bf = this._fid; return true; }; }
   load() {
     if (this.loading) return this.loading;
-    this.loading = Promise.all(MODS.map(([k, f, c]) => import(new URL(f, import.meta.url).href).then(m => [k, m[c]]).catch(e => { this.errs.push(k + ': ' + e.message); return [k, null]; })))
-      .then(list => { this._initQ = list; });
+    this.loading = (async () => {
+      for (let i = 0; i < MODS.length; i += 6) {
+        const batch = await Promise.all(MODS.slice(i, i + 6).map(([k, f, c]) => import(new URL(f, import.meta.url).href).then(m => [k, m[c]]).catch(e => { this.errs.push(k + ': ' + e.message); return [k, null]; })));
+        for (const it of batch) this._initQ.push(it);
+      }
+      this._impDone = true;
+    })();
     return this.loading;
   }
   get(k) { return this.parts[k]; }
   update(dt, t, camera) {
     if (!this.loading) { if (this.G.started) this.load(); return; }
+    dt = Math.max(0, Math.min(0.05, dt || 0));
     this._fid++;
-    if (this._initQ) { const t0 = performance.now(), G = this.G; let n = 0; while (this._initQ.length && n < 2 && (n === 0 || performance.now() - t0 < 4)) { const [k, C] = this._initQ.shift(); if (!C) continue; try { this.parts[k] = new C(G); } catch (e) { this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } n++; } if (!this._initQ.length) { this._initQ = null; this.loaded = true; } }
+    const G = this.G;
+    if (this._initQ.length) {
+      const t0 = performance.now(); let n = 0;
+      G._bf = this._fid;
+      while (this._initQ.length && n < 3 && (n === 0 || performance.now() - t0 < 8)) {
+        const [k, C] = this._initQ.shift();
+        if (C) { try { this.parts[k] = new C(G); } catch (e) { this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } }
+        n++;
+      }
+    } else if (this._impDone && !this.loaded) { this.loaded = true; }
     for (const k in this.parts) { const p = this.parts[k]; if (!p.update || p.dead) continue; try { p.update(dt, t, camera); } catch (e) { p.dead = true; this.errs.push(k + ': ' + e.message); console.warn('t483', k, e); } }
   }
-  act() { for (const k in this.parts) { const p = this.parts[k]; if (p.act && !p.dead && p.act()) return true; } return false; }
-  cam(camera, dt) { for (const k in this.parts) { const p = this.parts[k]; if (p.cam && !p.dead && p.cam(camera, dt)) return true; } return false; }
-  drive(dt, mx, my, input) { for (const k in this.parts) { const p = this.parts[k]; if (p.drive && !p.dead && p.drive(dt, mx, my, input)) return true; } return false; }
+  act() { for (const k in this.parts) { const p = this.parts[k]; if (p.act && !p.dead) { try { if (p.act()) return true; } catch (e) { p.dead = true; this.errs.push(k + ': ' + e.message); } } } return false; }
+  cam(camera, dt) { for (const k in this.parts) { const p = this.parts[k]; if (p.cam && !p.dead) { try { if (p.cam(camera, dt)) return true; } catch (e) { p.dead = true; this.errs.push(k + ': ' + e.message); } } } return false; }
+  drive(dt, mx, my, input) { for (const k in this.parts) { const p = this.parts[k]; if (p.drive && !p.dead) { try { if (p.drive(dt, mx, my, input)) return true; } catch (e) { p.dead = true; this.errs.push(k + ': ' + e.message); } } } return false; }
 }

@@ -54,10 +54,13 @@ export class Cidade499 {
     for (const c of (Mo && Mo.cols) || []) st.push([c.x, c.z, 3]); for (const c of (Pn && Pn.cols) || []) st.push([c.x, c.z, 4]);
     if (Pn && Pn.stations) for (const s of Pn.stations) st.push([s.kx, s.kz, 16]);
   }
-  build() {
-    this.built = true; const G = this.G, lo = (G.Q || {}).level === 'low', g = this.g = new THREE.Group(); g.name = 'cidade499'; G.scene.add(g); this.lo = lo; this.prep();
-    this.buildTurbine(); this.buildHolos(); this.buildGreen(lo);
+  buildStep() {
+    const G = this.G, s = this._bStep || 0;
+    if (s === 0) { const lo = (G.Q || {}).level === 'low', g = this.g = new THREE.Group(); g.name = 'cidade499'; G.scene.add(g); this.lo = lo; this.prep(); this.buildTurbine(); this._bStep = 1; }
+    else if (s === 1) { this.buildHolos(); this._bStep = 2; }
+    else { this.buildGreen(this.lo); this.built = true; }
   }
+  build() { while (!this.built) this.buildStep(); }
   // ---- turbina eólica: torre+nacele+cubo = 1 malha, pás = 1 malha que gira
   buildTurbine() {
     const T = C.turbine, y0 = Math.max(WATER_Y, surfaceY(T.x, T.z)), H = 118, m = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.45, metalness: 0.1 }); this.turbM = m;
@@ -105,7 +108,7 @@ export class Cidade499 {
     this.trees = n;
   }
   update(dt, t, camera) {
-    const G = this.G; if (!G.started) return; if (!this.built) { const now = performance.now(); if (!this.t0) this.t0 = now; if (now - this.t0 > 2400 && (!G._tryBuild || G._tryBuild())) this.build(); return; } // espera os outros módulos (estações/colunas) existirem
+    const G = this.G; if (!G.started) return; if (!this.built) { const now = performance.now(); if (!this.t0) this.t0 = now; if (now - this.t0 > 2400 && (!G._tryBuild || G._tryBuild())) this.buildStep(); return; } // espera os outros módulos (estações/colunas) existirem
     const cx = camera.position.x, cz = camera.position.z; this.t += dt;
     if (this.rotor) { this.rotor.rotation.z -= dt * 0.35; this.lamp.visible = Math.sin(t * 3) > 0; }
     this.breakUpdate(dt, camera);

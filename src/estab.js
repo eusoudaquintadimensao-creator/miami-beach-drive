@@ -154,7 +154,7 @@ export class Estab {
     const lampM = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: s.light, emissiveIntensity: 1.6 }); own.push(lampM);
     const lamps = []; for (let x = E.x0 + 4; x < E.x1 - 2; x += 6) for (const z of [s.z0 + 6, s.z1 - 6]) lamps.push([x - 0.5, E.H - 0.06, z - 0.5, x + 0.5, E.H - 0.01, z + 0.5]);
     const lm = new THREE.Mesh(boxes(lamps), lampM); lm.position.y = y0; inner.add(lm); own.push(lm.geometry);
-    s.light3 = new THREE.PointLight(s.light, 18, 26, 1.6); s.light3.position.set(s.cx, y0 + E.H - 0.8, s.cz); s.light3.visible = false; inner.add(s.light3);
+    s.light3 = null;
     // mesas e cadeiras (instanciadas)
     const chairs = []; for (const [x, z] of L.tables) { chairs.push([x - 0.75, z, Math.PI / 2], [x + 0.75, z, -Math.PI / 2]); }
     const tm = mk(K.table, K.mat.paint, L.tables.length, true); L.tables.forEach(([x, z], i) => put(tm, i, x, 0, z, 0, 1, 1, 1, s.k === 'lanche' ? 0xe8e8e8 : s.k === 'cafe' ? 0x6b4a32 : 0xffffff));

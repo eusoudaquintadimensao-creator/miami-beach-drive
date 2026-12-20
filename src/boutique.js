@@ -67,8 +67,7 @@ export class Boutique {
     const lampM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: s.light, emissiveIntensity: 1.6, toneMapped: false }); const lampG = new THREE.CylinderGeometry(0.55, 0.55, 0.12, 20);
     const inner = new THREE.Group(); g.add(inner); s.inner = inner;
     for (let k = 0; k < 5; k++) for (const x of [271, 283]) { const m = new THREE.Mesh(lampG, lampM); m.position.set(x, y0 + H - 1.4, s.z0 + 8 + k * (D - 16) / 4); inner.add(m); const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 4), new THREE.MeshBasicMaterial({ color: 0x333333 })); cord.position.set(x, y0 + H - 0.7, m.position.z); inner.add(cord); }
-    s.lights = [new THREE.PointLight(s.light, 40, 34, 1.6), new THREE.PointLight(s.light, 40, 34, 1.6)]; s.lights[0].position.set(s.cx, y0 + H - 2, s.z0 + D * 0.28); s.lights[1].position.set(s.cx, y0 + H - 2, s.z0 + D * 0.72);
-    for (const l of s.lights) { l.visible = false; g.add(l); }
+    s.lights = [];
     s.boxes = [];
     if (hero) this.buildArsenal(s, box, y0); else this.buildBoutique(s, box, y0);
     // espelho grande na parede oeste (moldura dourada / holográfica)
