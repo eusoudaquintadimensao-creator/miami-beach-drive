@@ -53,6 +53,8 @@ const CSS = '' +
   '#rm512Menu[hidden]{display:none!important}' +
   '#rm512Menu button{height:36px;min-width:168px;padding:0 12px;border-radius:10px;border:0;color:#fff;font:800 13px system-ui,sans-serif;text-align:left;cursor:pointer;white-space:nowrap}' +
   '#rm512Unstuck{background:rgba(22,152,118,.94)}#rm512Restart{background:rgba(38,120,214,.92)}#rm512Quit{background:rgba(200,48,62,.92)}#rm512Exit{background:rgba(214,104,24,.94)}' +
+  '#rm512Medal{padding:5px 10px;border-radius:9px;background:rgba(255,255,255,.1);color:#ffd166;font:700 11.5px system-ui,sans-serif;white-space:nowrap;text-align:center}' +
+  '#rm512Medal[hidden]{display:none!important}' +
   'body.rm512On #ponteQuit{display:none!important}';
 
 export class RaceMenu512 {
@@ -72,7 +74,8 @@ export class RaceMenu512 {
     const br = this.bRestart = document.createElement('button'); br.id = 'rm512Restart'; br.type = 'button'; br.textContent = '🔄 Reiniciar corrida';
     const bq = this.bQuit = document.createElement('button'); bq.id = 'rm512Quit'; bq.type = 'button'; bq.textContent = '✕ Desistir da corrida';
     const be = this.bExit = document.createElement('button'); be.id = 'rm512Exit'; be.type = 'button'; be.textContent = '🚪 Sair do circuito'; be.hidden = true;
-    menu.append(bu, br, bq, be); root.append(b, menu);
+    const bm = this.bMedal = document.createElement('div'); bm.id = 'rm512Medal'; bm.hidden = true;
+    menu.append(bm, bu, br, bq, be); root.append(b, menu);
     ($('hud') || document.body).appendChild(root);
     root.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     root.addEventListener('touchstart', (ev) => ev.stopPropagation(), { passive: true });
@@ -134,11 +137,26 @@ export class RaceMenu512 {
     this.bRestart.hidden = !m.restart;
     this.bQuit.hidden = !m.quit;
     this.bExit.hidden = !m.exit;
+    if (this.bMedal) {
+      if (m.key === 'festival') {
+        const C = festival(this.G);
+        const rid = C && C.active && C.active.race ? C.active.race.id : null;
+        const pr = rid && C.progress ? C.progress[rid] : null;
+        const sum = C && typeof C.getProgressSummary === 'function' ? C.getProgressSummary() : null;
+        const mTxt = pr && pr.bestPos === 1 ? '🥇 Ouro' : (pr && pr.bestPos === 2 ? '🥈 Prata' : (pr && pr.bestPos === 3 ? '🥉 Bronze' : '🏁 Sem medalha'));
+        const totTxt = sum ? (' · 🥇' + sum.gold + ' 🥈' + sum.silver + ' 🥉' + sum.bronze) : '';
+        this.bMedal.textContent = mTxt + totTxt;
+        this.bMedal.hidden = false;
+      } else {
+        this.bMedal.hidden = true;
+      }
+    }
   }
 
   menuH() {
     const n = [this.bUnstuck, this.bRestart, this.bQuit, this.bExit].filter(x => !x.hidden).length || 3;
-    return n * 36 + Math.max(0, n - 1) * 5 + 14;
+    const extra = (this.bMedal && !this.bMedal.hidden) ? 32 : 0;
+    return n * 36 + Math.max(0, n - 1) * 5 + 14 + extra;
   }
 
   update() {
