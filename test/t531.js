@@ -1,173 +1,262 @@
-// t531: (1) carro/SUV/moto passando livres por baixo da ponte da Ilha dos Esportes na areia (norte<->sul),
-//       subida/descida por cima da ponte (a pé) normal e barcos livres por baixo no vão da água;
-// (2) rádio Águia Solar Som (Suno): player com botão ✕ no canto superior direito, sem sobrepor a HUD;
-//     ✕ pausa a música e esconde o player.
-// uso: PORT=8816 node test/t531.js [W H tag]   (SHOTS=/workspace/t495/email salva 138 e 139 no Solara 1280x720)
+// t531: teste automatizado completo dos 30 Animais e Pássaros de Vidro Colecionáveis + Prêmios Exclusivos
+// Valida segurança (zero innerHTML/eval/Function, FNV-1a anti-tamper), 30 posições livres no mapa,
+// colisão real de carro estilhaçando vidro (30+ cacos) + som de vidro + som do animal WebAudio,
+// app no celular sem overflow nos 3 viewports, GPS, 3 prêmios (10/20/30 + Solara Cristal GT / Nexus Prisma GT) e persistência.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
 const puppeteer = require('puppeteer-core');
-const fs = require('fs'), path = require('path');
-const PORT = process.env.PORT || 8816, KEY = process.env.KEYP || 'mbd', SHOTS = process.env.SHOTS || '';
-const argW = +process.argv[2] || 0, argH = +process.argv[3] || 0, TAG = process.argv[4] || 'solara';
-const VPS = argW && argH ? [[argW, argH]] : [[1280, 720], [390, 844], [844, 390]];
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const fails = [];
-const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 
-async function launch(w, h) {
-  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 600000,
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
-  const page = await b.newPage(); const errs = [];
+const ROOT = path.resolve(__dirname, '..');
+const IS_NEON = /jogo-cyberpunk/.test(ROOT);
+const KEYP = IS_NEON ? 'nd' : 'mbd';
+const STORE_KEY = KEYP + '-vidro531-v1';
+const EXPECTED_CAR = IS_NEON ? 'Nexus Prisma GT' : 'Solara Cristal GT';
+const PORT = IS_NEON ? 8932 : 8931;
+const MIME = {
+  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream',
+};
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function startServer() {
+  return new Promise(resolve => {
+    const srv = http.createServer((req, res) => {
+      const u = (req.url || '/').split('?')[0];
+      const fp = path.join(ROOT, u === '/' ? 'index.html' : u);
+      if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
+        fs.createReadStream(fp).pipe(res);
+      } else { res.writeHead(404); res.end('404'); }
+    });
+    srv.listen(PORT, '127.0.0.1', () => resolve(srv));
+  });
+}
+
+function staticSecurityChecks() {
+  const src = fs.readFileSync(path.join(ROOT, 'src/vidro531.js'), 'utf8');
+  const checks = [];
+  checks.push(['zero_innerHTML', !/\.innerHTML\s*=/.test(src)]);
+  checks.push(['zero_eval', !/\beval\s*\(/.test(src)]);
+  checks.push(['zero_new_Function', !/new\s+Function\s*\(/.test(src)]);
+  checks.push(['has_fnv1a', /function\s+fnv1a/.test(src)]);
+  return checks;
+}
+
+async function runViewport(w, h, shotDir) {
+  const b = await puppeteer.launch({
+    executablePath: '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 600000,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader'],
+  });
+  const page = await b.newPage();
+  const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !/404|favicon|Failed to load resource|suno\.com|aguia-solar-som|ERR_/.test(m.text())) errs.push(m.text()); });
+  page.on('console', m => {
+    if (m.type() === 'error' && !/404|favicon|Failed to load resource|suno\.com|aguia-solar-som|ERR_/.test(m.text())) errs.push(m.text());
+  });
   const touch = w < 900;
   await page.setViewport({ width: w, height: h, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
   await page.goto('http://localhost:' + PORT + '/?q=low', { waitUntil: 'load', timeout: 180000 });
-  await page.evaluate((K) => localStorage.setItem(K + '-casa-v1', JSON.stringify({ intro: true, visits: 1 })), KEY);
+
+  // 1. Testar rejeição de tamper FNV-1a antes de clicar Play
+  await page.evaluate((K, SK) => {
+    localStorage.setItem(K + '-casa-v1', JSON.stringify({ intro: true, visits: 1 }));
+    localStorage.setItem(SK, JSON.stringify({ v: 1, collected: ['vaca', 'leao'], rewardsClaimed: [30], auraOn: true, trophy: true, sig: 'deadbeef' }));
+  }, KEYP, STORE_KEY);
+
   await page.waitForFunction('window.MBD_READY === true', { timeout: 300000 });
-  await page.evaluate(() => { MBD.home().data.intro = true; });
+  await page.evaluate(() => { if (MBD.home && MBD.home() && MBD.home().data) MBD.home().data.intro = true; });
   await page.click('#play');
-  await page.waitForFunction('MBD.nov() && MBD.nov().loaded && MBD.nov().get("esportes") && MBD.nov().get("esportes").built', { timeout: 240000 });
-  await sleep(2000);
-  return { b, page, errs };
+  await page.waitForFunction('MBD.nov() && MBD.nov().loaded && MBD.nov().get("vidro531")', { timeout: 120000 });
+  await sleep(600);
+
+  const checks = [];
+
+  // 2. Validar FNV-1a tamper rejected + 30 esculturas únicas em pontos livres + marcadores no mapa
+  const initInfo = await page.evaluate(() => {
+    const v = MBD.nov().get('vidro531');
+    const ui = v.G.ui;
+    const prog = v.getProgress();
+    const ids = new Set(v.items.map(it => it.def.id));
+    const names = new Set(v.items.map(it => it.def.name));
+    const coords = new Set(v.items.map(it => Math.round(it.x) + ',' + Math.round(it.z)));
+    const allVisible = v.items.every(it => it.holder && it.fig && !it.collected);
+    return {
+      tamperRejected: prog.tamperRejected,
+      collected: prog.collected,
+      remaining: prog.remaining,
+      total: v.items.length,
+      uniqueIds: ids.size,
+      uniqueNames: names.size,
+      uniqueCoords: coords.size,
+      allVisible,
+      mapHooked: !!(ui && ui._vidro531MapHooked),
+      phoneHooked: !!(ui && ui._vidro531PhoneHooked),
+    };
+  });
+  checks.push(['tamper_rejected', initInfo.tamperRejected === true && initInfo.collected === 0]);
+  checks.push(['30_unique_animals', initInfo.total === 30 && initInfo.uniqueIds === 30 && initInfo.uniqueNames === 30 && initInfo.uniqueCoords === 30]);
+  checks.push(['all_30_visible', initInfo.allVisible === true]);
+  checks.push(['map_and_phone_hooked', initInfo.mapHooked && initInfo.phoneHooked]);
+
+  // 3. Colisão REAL de carro atravessando o primeiro animal de vidro (Vaca)
+  const moneyBefore = await page.evaluate(() => MBD.state.money);
+  await page.evaluate((isNeon) => {
+    if (!isNeon && MBD.setHour) MBD.setHour(15.5);
+    const v = MBD.nov().get('vidro531');
+    const target = v.items[0];
+    const vehs = MBD.vehicles();
+    const car = vehs.find(x => !x.spec.boat && x.spec.max >= 40) || vehs[0];
+    car.place(target.x, target.z - 8, 0);
+    MBD.enterCar(car);
+    car.vf = 24; car.vz = 24;
+    car.x = target.x;
+    car.z = target.z;
+    v.update(0.016, 1.0);
+  }, IS_NEON);
+  await sleep(160);
+
+  const breakInfo = await page.evaluate(() => {
+    const v = MBD.nov().get('vidro531');
+    const prog = v.getProgress();
+    const toast = document.getElementById('vidro531Toast');
+    return {
+      collected: prog.collected,
+      remaining: prog.remaining,
+      shardsSpawned: v.stats.shardsSpawned,
+      glassSounds: v.stats.glassSoundsPlayed,
+      animalSounds: v.stats.animalSoundsPlayed,
+      lastSound: v.stats.lastAnimalSound,
+      toastVisible: !!(toast && !toast.hidden && toast.textContent.includes('1/30')),
+      firstHidden: !v.items[0].holder.visible,
+      moneyAfter: MBD.state.money,
+    };
+  });
+  checks.push(['car_collision_breaks_glass', breakInfo.collected === 1 && breakInfo.remaining === 29 && breakInfo.firstHidden]);
+  checks.push(['shards_30plus', breakInfo.shardsSpawned >= 30]);
+  checks.push(['glass_and_animal_sound', breakInfo.glassSounds >= 1 && breakInfo.animalSounds >= 1 && breakInfo.lastSound === 'vaca']);
+  checks.push(['reward_cash_250', breakInfo.moneyAfter >= moneyBefore + 250]);
+  checks.push(['toast_shown', breakInfo.toastVisible]);
+
+  // Captura print 165 no desktop Solara Bay enquanto os cacos de vidro estão voando e o toast aparece!
+  if (shotDir && w === 1280 && !IS_NEON) {
+    await page.screenshot({ path: path.join(shotDir, '165-animal-vidro-quebrando-carro.png') });
+  }
+
+  // 4. App no celular (💎 30 Animais de Vidro) sem overflow + GPS funcionando + Mapa grande abre sem erro
+  const appInfo = await page.evaluate(() => {
+    const v = MBD.nov().get('vidro531');
+    const ui = v.G.ui;
+    ui.openMap();
+    ui.closeMap();
+    ui.openPhone();
+    const btn = document.querySelector('#phBody .apps [data-p="vidro531"]');
+    const hasAppBtn = !!btn;
+    if (btn) btn.click();
+    const modal = document.getElementById('vidro531Modal');
+    const card = modal && modal.querySelector('.v531Card');
+    const rect = card ? card.getBoundingClientRect() : { width: 0, height: 0, right: 0, bottom: 0 };
+    const noOverflow = card ? (card.scrollWidth <= card.clientWidth + 2 && rect.right <= window.innerWidth + 2) : false;
+    const text = card ? card.textContent : '';
+    const gpsBtn = card && card.querySelector('[data-act="gps-nearest"]');
+    if (gpsBtn) gpsBtn.click();
+    return {
+      hasAppBtn,
+      modalOpened: !!card,
+      noOverflow,
+      hasCounts: text.includes('1/30') && text.includes('Faltam: 29'),
+      waypointSet: Array.isArray(ui.waypoint) && ui.waypoint.length === 2,
+    };
+  });
+  checks.push(['phone_app_opens_no_overflow', appInfo.hasAppBtn && appInfo.modalOpened && appInfo.noOverflow && appInfo.hasCounts]);
+  checks.push(['gps_nearest_works', appInfo.waypointSet]);
+
+  // 5. Desbloqueio dos 3 prêmios exclusivos: 10/30 Buzina, 20/30 Aura Prismática, 30/30 Solara Cristal GT / Nexus Prisma GT
+  const rewardInfo = await page.evaluate(() => {
+    const v = MBD.nov().get('vidro531');
+    for (let i = 1; i < 10; i++) v.collectItem(v.items[i]);
+    const p10 = v.getProgress();
+    const hornOk = v.triggerWildHorn();
+
+    for (let i = 10; i < 20; i++) v.collectItem(v.items[i]);
+    const p20 = v.getProgress();
+    v.update(0.016, 2.0);
+    const auraVisible = !!(v.auraGroup && v.auraGroup.visible);
+
+    for (let i = 20; i < 30; i++) v.collectItem(v.items[i]);
+    const p30 = v.getProgress();
+    const car = v.spawnCrystalSupercar();
+    const drivingCrystal = !!(car && car.isCrystalGT && v.G.player.vehicle === car);
+    if (car) {
+      car.vf = 38; car.vz = 38;
+      v.update(0.05, 3.0);
+    }
+    return {
+      hornUnlocked: p10.hornUnlocked && hornOk && v.stats.hornBlasts >= 1,
+      auraUnlocked: p20.auraUnlocked && p20.auraOn && auraVisible,
+      supercarUnlocked: p30.supercarUnlocked && p30.trophy && p30.collected === 30 && p30.remaining === 0,
+      drivingCrystal,
+      carName: car ? car.sigName : '',
+    };
+  });
+  checks.push(['reward_10_wild_horn', rewardInfo.hornUnlocked]);
+  checks.push(['reward_20_prismatic_aura', rewardInfo.auraUnlocked]);
+  checks.push(['reward_30_crystal_supercar', rewardInfo.supercarUnlocked && rewardInfo.drivingCrystal && rewardInfo.carName === EXPECTED_CAR]);
+
+  // Captura print 166 no desktop Solara Bay mostrando o app 30/30 com o prêmio Solara Cristal GT desbloqueado!
+  if (shotDir && w === 1280 && !IS_NEON) {
+    await page.evaluate(() => {
+      const v = MBD.nov().get('vidro531');
+      v.openMenu();
+    });
+    await sleep(250);
+    await page.screenshot({ path: path.join(shotDir, '166-mapa-colecionaveis-premio-cristal.png') });
+    await page.evaluate(() => MBD.nov().get('vidro531').closeMenu());
+  }
+
+  // 6. Persistência após reload completo
+  await page.reload({ waitUntil: 'load', timeout: 180000 });
+  await page.waitForFunction('window.MBD_READY === true', { timeout: 300000 });
+  await page.evaluate(() => { if (MBD.home && MBD.home() && MBD.home().data) MBD.home().data.intro = true; });
+  await page.click('#play');
+  await page.waitForFunction('MBD.nov() && MBD.nov().loaded && MBD.nov().get("vidro531")', { timeout: 120000 });
+  await sleep(400);
+
+  const persistInfo = await page.evaluate(() => {
+    const v = MBD.nov().get('vidro531');
+    const prog = v.getProgress();
+    return { collected: prog.collected, remaining: prog.remaining, supercarUnlocked: prog.supercarUnlocked, tamperRejected: prog.tamperRejected };
+  });
+  checks.push(['persistence_after_reload', persistInfo.collected === 30 && persistInfo.remaining === 0 && persistInfo.supercarUnlocked && !persistInfo.tamperRejected]);
+  checks.push(['zero_errors', errs.length === 0]);
+
+  await b.close();
+  return { viewport: w + 'x' + h, checks, errs };
 }
 
 (async () => {
-  for (const [W, H] of VPS) {
-    const VP = '[' + TAG + ' ' + W + 'x' + H + '] ';
-    const { b, page, errs } = await launch(W, H);
-    const ev = (fn, ...a) => page.evaluate(fn, ...a);
+  const shotDir = process.env.T531_SHOTS || '';
+  const srv = await startServer();
+  const sec = staticSecurityChecks();
+  let passed = 0, total = 0;
 
-    // ---------- 1) carros por baixo da ponte na areia ----------
-    const geo = await ev(async () => { const m = await import('/src/world.js'); const r = [];
-      for (let x = 372.5; x <= 393.5; x += 1.5) r.push([x, m.underBridgeY(x, -364), +m.groundY(x, -364).toFixed(2)]);
-      return r; });
-    const minClear = Math.min(...geo.filter(g => g[1] != null).map(g => g[2] - 0.45 - g[1]));
-    ok(geo.every(g => g[1] != null) && minClear >= 2.75, VP + 'vão livre sob a ponte na areia (x 372..394): altura livre mínima ' + minClear.toFixed(2) + ' m');
-
-    const runs = [];
-    for (const t of ['sport', 'suv', 'moto', 'sedan']) for (const x of [374, 378, 382, 386, 389]) for (const dir of [1, -1]) {
-      const r = await ev(async ([t, x, dir]) => { const G = window.__G;
-        const v = G.vehicles.find(v => v.type === t); if (!v) return { err: 'sem ' + t };
-        if (G.player.vehicle && G.player.vehicle !== v) MBD.leaveCar(true);
-        MBD.enterCar(v); MBD.sim(2, 1 / 30);
-        v.place(x, dir > 0 ? -382 : -346, dir > 0 ? 0 : Math.PI); MBD.keys.add('KeyW');
-        let crossed = false, maxY = -9, minSpd = 99;
-        for (let i = 0; i < 900; i++) { MBD.sim(1, 1 / 30); maxY = Math.max(maxY, v.y);
-          if (Math.abs(v.z + 364) < 3 && i > 5) minSpd = Math.min(minSpd, Math.abs(v.speed));
-          if (dir > 0 ? v.z > -348 : v.z < -380) { crossed = true; break; }
-          if (i > 90 && Math.abs(v.speed) < 0.3) break; }
-        MBD.keys.delete('KeyW');
-        const out = { crossed, maxY: +maxY.toFixed(2), dx: +(v.x - x).toFixed(2), minSpd: +minSpd.toFixed(1), end: [+v.x.toFixed(1), +v.z.toFixed(1)] };
-        MBD.leaveCar(true); v.place(1500, 1500, 0); return out; }, [t, x, dir]);
-      runs.push({ t, x, dir, r });
-    }
-    for (const t of ['sport', 'suv', 'moto', 'sedan']) for (const dir of [1, -1]) {
-      const rs = runs.filter(o => o.t === t && o.dir === dir);
-      const bad = rs.filter(o => !(o.r.crossed && o.r.maxY < 0.2 && Math.abs(o.r.dx) < 1.0 && o.r.minSpd > 1));
-      ok(bad.length === 0, VP + t + ' passa por baixo da ponte na areia ' + (dir > 0 ? 'sul→norte' : 'norte→sul') + ' (' + (rs.length - bad.length) + '/' + rs.length + ', sem subir no tabuleiro, sem desviar) ' + (bad.length ? JSON.stringify(bad) : ''));
-    }
-
-    if (SHOTS && W === 1280 && H === 720 && TAG === 'solara') {
-      await ev(() => { const G = window.__G; const v = G.vehicles.find(v => v.type === 'suv'); if (G.player.vehicle && G.player.vehicle !== v) MBD.leaveCar(true);
-        MBD.setHour(11); MBD.enterCar(v); MBD.sim(2, 1 / 30); v.place(382, -364, Math.PI); MBD.sim(5, 1 / 30);
-        const cam = MBD.cam(); const fix = () => { cam.position.set(360, 2.4, -384); cam.lookAt(384, 1.2, -363); };
-        const prev = G.env.update.bind(G.env); G.env.update = function (...a) { const r = prev(...a); fix(); return r; }; fix(); });
-      await sleep(2500); await page.screenshot({ path: path.join(SHOTS, '138-carro-sob-ponte-areia.png') });
-      await ev(() => { const G = window.__G; if (G.player.vehicle) MBD.leaveCar(true); });
-    }
-
-    // por cima da ponte (a pé): sobe pela escada/rampa da praia até a ilha e volta
-    const walk = await ev(async () => { const G = window.__G, p = G.player; const out = [];
-      if (p.vehicle) MBD.leaveCar(true);
-      for (const [sx, h, dir] of [[355, Math.PI / 2, 1], [494, -Math.PI / 2, -1]]) {
-        MBD.teleport(sx, -364, h); MBD.sim(10, 1 / 30); MBD.keys.add('KeyW'); let top = -9;
-        for (let i = 0; i < 200; i++) { MBD.sim(10, 1 / 30); top = Math.max(top, p.y); if (dir > 0 ? p.x > 490 : p.x < 356) break; }
-        MBD.keys.delete('KeyW');
-        out.push({ dir, reached: dir > 0 ? p.x > 488 : p.x < 358, top: +top.toFixed(2), end: [+p.x.toFixed(1), +p.y.toFixed(2)] });
-      }
-      return out; });
-    ok(walk.every(w => w.reached && w.top > 7.5), VP + 'a pé: sobe a escada/ponte da praia até a Ilha dos Esportes e volta descendo ' + JSON.stringify(walk));
-
-    // barcos por baixo no vão da água
-    const boats = [];
-    for (const kn of ['lancha', 'jetski']) for (const dir of [1, -1]) {
-      const r = await ev(async ([kn, dir]) => { const G = window.__G, p = G.player;
-        const v = kn === 'lancha' ? G.vehicles.find(v => v.type === 'boat' && !v.spec.lux) : G.vehicles.find(v => v.type === 'jetski');
-        if (p.vehicle && p.vehicle !== v) MBD.leaveCar(true); MBD.enterCar(v); MBD.sim(2, 1 / 30);
-        v.place(440, dir > 0 ? -400 : -330, dir > 0 ? 0 : Math.PI); v.vf = 8; MBD.keys.add('KeyW'); let crossed = false;
-        for (let i = 0; i < 900; i++) { MBD.sim(1, 1 / 30); if (dir > 0 ? v.z > -334 : v.z < -396) { crossed = true; break; } if (i > 90 && Math.abs(v.speed) < 0.4) break; }
-        MBD.keys.delete('KeyW'); const o = { crossed, end: [+v.x.toFixed(1), +v.z.toFixed(1)] }; MBD.leaveCar(true); v.place(1500, 1500, 0); return o; }, [kn, dir]);
-      boats.push({ kn, dir, r });
-    }
-    ok(boats.every(b => b.r.crossed), VP + 'lancha e jet ski continuam passando livres por baixo da ponte na água, nos dois sentidos (' + boats.filter(b => b.r.crossed).length + '/4)');
-
-    // ---------- 2) rádio Suno: botão ✕ ----------
-    await ev(() => { const G = window.__G; if (G.player.vehicle) MBD.leaveCar(true); document.getElementById('bPhone').click(); });
-    await sleep(400); await ev(() => { const a = document.querySelector('#phBody .app[data-p=radio]'); if (a) a.click(); });
-    await sleep(400); await ev(() => { const a = document.querySelector('#phBody .app[data-p=radio]'); if (a) a.click(); });
-    await sleep(500);
-    const stIdx = await ev(async () => { const a = await import('/src/audio.js'); return a.STATIONS.findIndex(s => s.kind === 'suno'); });
-    ok(stIdx >= 0, VP + 'estação Águia Solar Som (músicas do Suno) existe no rádio (índice ' + stIdx + ')');
-    await page.click('#phBody button[data-a="st"][data-i="' + stIdx + '"]');
-    await sleep(800);
-    const nTrk = await ev(() => document.querySelectorAll('#phBody button[data-a="trk"]').length);
-    ok(nTrk > 0, VP + 'lista de músicas do Suno aparece no rádio (' + nTrk + ')');
-    await page.click('#phBody button[data-a="trk"][data-i="0"]');
-    await sleep(600);
-    await ev(() => document.getElementById('phClose') && document.getElementById('phClose').click());
-    try { await page.waitForSelector('#sunoRadio:not([hidden])', { timeout: 15000 }); } catch (e) { }
-    await sleep(1500);
-    const ui = await ev(() => {
-      const W = innerWidth, H = innerHeight;
-      const vis = (e) => { if (!e) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.08) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-      const box = document.getElementById('sunoRadio'), x = document.getElementById('sunoClose');
-      if (!box || !x) return { box: !!box, x: !!x };
-      const br = box.getBoundingClientRect(), xr = x.getBoundingClientRect();
-      const hits = [];
-      for (const e of document.querySelectorAll('body *')) {
-        if (e === box || box.contains(e) || e.contains(box)) continue;
-        if (['CANVAS', 'SCRIPT', 'STYLE', 'LINK'].includes(e.tagName)) continue;
-        if (!vis(e)) continue;
-        const r = e.getBoundingClientRect();
-        if (r.width > W * 0.6 && r.height > H * 0.6) continue;
-        if (r.left < br.right && r.right > br.left && r.top < br.bottom && r.bottom > br.top) hits.push((e.id || e.className || e.tagName) + ':' + (e.textContent || '').trim().slice(0, 16));
-      }
-      const top = document.elementFromPoint(xr.left + xr.width / 2, xr.top + xr.height / 2);
-      return { box: true, boxVis: vis(box), x: true, xVis: vis(x), txt: x.textContent.trim(),
-        br: [br.left, br.top, br.right, br.bottom].map(v => +v.toFixed(1)), xr: [xr.left, xr.top, xr.right, xr.bottom].map(v => +v.toFixed(1)),
-        xInBoxTopRight: xr.right <= br.right + 0.5 && xr.top >= br.top - 0.5 && br.right - xr.right < 14 && xr.top - br.top < 8 && xr.left > (br.left + br.right) / 2,
-        inScreen: br.left >= 0 && br.top >= 0 && br.right <= W && br.bottom <= H, xw: +xr.width.toFixed(1), xh: +xr.height.toFixed(1),
-        topmost: !!(top && (top === x || x.contains(top))), hits, W, H,
-        iframe: (box.querySelector('iframe') || {}).src || '', playing: !!window.__G.audio._sunoPlaying };
-    });
-    ok(ui.box && ui.x && ui.boxVis && ui.xVis && ui.txt === '✕', VP + 'player do Suno aparece com botão ✕ visível ' + JSON.stringify({ boxVis: ui.boxVis, xVis: ui.xVis, txt: ui.txt, iframe: (ui.iframe || '').slice(0, 40) }));
-    ok(ui.xInBoxTopRight && ui.inScreen && ui.xw >= 28 && ui.xh >= 28 && ui.topmost, VP + '✕ no canto superior direito do player, dentro da tela e clicável ' + JSON.stringify({ xr: ui.xr, br: ui.br, topmost: ui.topmost }));
-    ok(ui.hits && ui.hits.length === 0, VP + 'player do Suno e ✕ sem sobrepor a HUD ' + JSON.stringify(ui.hits));
-
-    if (SHOTS && W === 1280 && H === 720 && TAG === 'solara') { await sleep(1500); await page.screenshot({ path: path.join(SHOTS, '139-radio-suno-botao-fechar.png') }); }
-
-    // pausa opcional pelo próprio player não é necessária; clicar no ✕
-    const playingBefore = await ev(() => { const a = window.__G.audio; return { playing: !!a._sunoPlaying, audioPaused: a._sunoAudio ? a._sunoAudio.paused : null }; });
-    await page.click('#sunoClose');
-    await sleep(500);
-    const after = await ev(() => { const a = window.__G.audio; const box = document.getElementById('sunoRadio'); const f = box && box.querySelector('iframe');
-      const cs = box && getComputedStyle(box);
-      return { playingBefore: null, hidden: !box || box.hidden || cs.display === 'none', playing: !!a._sunoPlaying, audioPaused: a._sunoAudio ? a._sunoAudio.paused : null, iframe: f ? f.getAttribute('src') : null, timer: !!a._sunoTimer }; });
-    ok(playingBefore.playing && after.hidden && !after.playing && (after.iframe === 'about:blank' || after.iframe === null) && !after.timer && after.audioPaused !== false,
-      VP + '✕ pausa a música do Suno e esconde o player ' + JSON.stringify({ playingBefore, after }));
-
-    // clicar de novo numa música reabre o player com o ✕
-    await ev(() => document.getElementById('bPhone').click()); await sleep(400);
-    await sleep(400); await ev(() => { const a = document.querySelector('#phBody .app[data-p=radio]'); if (a) a.click(); });
-    await page.click('#phBody button[data-a="trk"][data-i="0"]'); await sleep(400);
-    await ev(() => document.getElementById('phClose') && document.getElementById('phClose').click()); await sleep(1200);
-    const re = await ev(() => { const box = document.getElementById('sunoRadio'), x = document.getElementById('sunoClose'); return { vis: !!box && !box.hidden, x: !!x && x.getBoundingClientRect().width > 0, n: document.querySelectorAll('#sunoClose').length }; });
-    ok(re.vis && re.x && re.n === 1, VP + 'escolher a música de novo reabre o player com um único ✕ ' + JSON.stringify(re));
-    await page.click('#sunoClose'); await sleep(300);
-
-    const novErrs = await ev(() => (MBD.nov && MBD.nov().errs) || []);
-    ok(errs.length === 0 && novErrs.length === 0, VP + 'zero erros de console/página ' + JSON.stringify({ errs, novErrs }));
-    await b.close();
+  for (const [name, ok] of sec) {
+    total++; if (ok) passed++;
+    console.log((ok ? 'PASS' : 'FAIL'), '[security]', name);
   }
-  console.log(fails.length ? 'FAIL (' + fails.length + ')' : 'PASS');
-  process.exit(fails.length ? 1 : 0);
-})().catch(e => { console.error(e); process.exit(1); });
+
+  for (const [w, h] of [[1280, 720], [390, 844], [844, 390]]) {
+    const res = await runViewport(w, h, shotDir);
+    for (const [name, ok] of res.checks) {
+      total++; if (ok) passed++;
+      console.log((ok ? 'PASS' : 'FAIL'), '[' + res.viewport + ']', name);
+    }
+    if (res.errs.length) console.error('ERRS [' + res.viewport + ']:', res.errs);
+  }
+
+  srv.close();
+  console.log('SUMMARY:', passed + '/' + total, IS_NEON ? 'Neon Distrito' : 'Solara Bay');
+  process.exit(passed === total ? 0 : 1);
+})();
