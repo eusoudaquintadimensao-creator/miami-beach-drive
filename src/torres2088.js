@@ -1732,11 +1732,8 @@ export class Torres2088 {
         ic.style.background = 'linear-gradient(135deg,#ffd166,#00c2d8)';
         btn.appendChild(ic);
         btn.appendChild(document.createTextNode('8 Torres 2088'));
-        btn.onclick = () => {
-          try { if (self.G.ui && self.G.ui.closePhone) self.G.ui.closePhone(); } catch { }
-          self.G.camOverride = null;
-          self.teleportToOceanPlaza();
-        };
+        btn.setAttribute('aria-label', '8 Torres 2088: abrir a lista das torres');
+        btn.onclick = () => { self._showPhonePanel(); };
         apps.insertBefore(btn, apps.firstChild); // no topo da grade, visível sem rolar
       } catch { }
     };
@@ -1790,6 +1787,88 @@ export class Torres2088 {
     const ls = Math.round(left) + 'px', ts = Math.round(top) + 'px';
     if (b.style.left !== ls) b.style.left = ls;
     if (b.style.top !== ts) b.style.top = ts;
+  }
+
+  // t544: painel "8 Torres 2088" dentro da tela do celular (praça + as 8 torres com Saguão / Cobertura / Heliponto)
+  _t544Css() {
+    if (document.getElementById('t544css')) return;
+    const st = makeEl('style'); st.id = 't544css';
+    st.textContent = [
+      '#phBody .t544{display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px;min-width:0}',
+      '#phBody .t544 h3{margin:2px 0 0;font-size:19px}',
+      '#phBody .t544 .t544sub{margin:0;font-size:12.5px;opacity:.85;line-height:1.3}',
+      '#phBody .t544 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;box-sizing:border-box}',
+      '#phBody .t544Plaza{min-height:42px;border-radius:14px;border:2px solid #ffd166;background:linear-gradient(135deg,rgba(255,209,102,.28),rgba(0,194,216,.24));font-weight:800;font-size:14px;padding:8px 10px;text-align:center}',
+      '#phBody .t544List{display:flex;flex-direction:column;gap:7px;min-width:0}',
+      '#phBody .t544Card{display:flex;flex-direction:column;gap:6px;min-width:0;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--c,#ffd166);border-radius:13px;padding:7px 8px}',
+      '#phBody .t544Name{display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;background:none;border:0;padding:2px 0;text-align:left;font-weight:800;font-size:14px}',
+      '#phBody .t544Name span{overflow-wrap:anywhere}',
+      '#phBody .t544Name em{margin-left:auto;font-style:normal;font-size:12px;opacity:.8;white-space:nowrap}',
+      '#phBody .t544Acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}',
+      '#phBody .t544Act{min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.28);font-size:12px;font-weight:700;padding:5px 3px;line-height:1.15}',
+      '#phBody .t544 button:hover,#phBody .t544 button:focus-visible{outline:2px solid #ffd166;outline-offset:1px}',
+      '#phBody .t544Card,#phBody .t544Acts,#phBody .t544Act{min-width:0}',
+      '#phBody .t544Act{overflow-wrap:anywhere}',
+      '@media(max-height:440px){#phBody .t544List{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#phBody .t544 h3{font-size:17px}#phBody .t544Acts{grid-template-columns:minmax(0,1fr);gap:4px}#phBody .t544Act{min-height:30px;font-size:11.5px}#phBody .t544Name{flex-wrap:wrap}}',
+    ].join('');
+    document.head.appendChild(st);
+  }
+
+  _showPhonePanel() {
+    const body = document.getElementById('phBody');
+    if (!body) return;
+    this._t544Css();
+    const back = document.getElementById('phBack'); if (back) back.hidden = false;
+    body.replaceChildren();
+    const wrap = makeEl('div', 't544');
+    wrap.id = 't544Panel';
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', '8 Torres 2088');
+    wrap.appendChild(makeEl('h3', null, '🏙️ 8 Torres 2088'));
+    wrap.appendChild(makeEl('p', 't544sub', 'Escolha para onde ir. O celular fecha e você volta a jogar.'));
+    const plaza = makeEl('button', 't544Plaza', '🏖️ Praça das 8 Torres (entrada)');
+    plaza.type = 'button';
+    plaza.dataset.t88dest = 'plaza';
+    plaza.addEventListener('click', (e) => { e.stopPropagation(); this._goFromPhone(() => this.teleportToOceanPlaza()); });
+    wrap.appendChild(plaza);
+    const list = makeEl('div', 't544List');
+    TOWERS_2088.forEach((spec, i) => {
+      const card = makeEl('div', 't544Card');
+      card.dataset.tower = String(i);
+      card.style.setProperty('--c', spec.accentHex || '#ffd166');
+      const name = makeEl('button', 't544Name');
+      name.type = 'button';
+      name.dataset.t88opt = String(i);
+      name.setAttribute('aria-label', spec.name + ': ir ao saguão');
+      name.appendChild(makeEl('span', null, '🏙️ ' + spec.name));
+      name.appendChild(makeEl('em', null, 'Saguão ›'));
+      name.addEventListener('click', (e) => { e.stopPropagation(); this._goFromPhone(() => this.teleportTo(i, 'lobby')); });
+      card.appendChild(name);
+      const acts = makeEl('div', 't544Acts');
+      for (const [dest, label] of [['lobby', '🏛️ Saguão'], ['penthouse', '🛋️ Cobertura'], ['helipad', '🚁 Heliponto']]) {
+        const b = makeEl('button', 't544Act', label);
+        b.type = 'button';
+        b.dataset.t88dest = dest;
+        b.dataset.tower = String(i);
+        b.setAttribute('aria-label', spec.name + ': ' + label);
+        b.addEventListener('click', (e) => { e.stopPropagation(); this._goFromPhone(() => this.teleportTo(i, dest)); });
+        acts.appendChild(b);
+      }
+      card.appendChild(acts);
+      list.appendChild(card);
+    });
+    wrap.appendChild(list);
+    body.appendChild(wrap);
+    body.scrollTop = 0;
+  }
+
+  // Fecha o celular, devolve o controle (sem pausa) e leva ao destino
+  _goFromPhone(fn) {
+    const G = this.G, ui = G && G.ui;
+    try { if (ui && ui.closePhone) ui.closePhone(); } catch { }
+    try { if (G) { G.phoneOpen = false; G.paused = false; G.camOverride = null; } } catch { }
+    try { fn(); } catch { }
+    try { if (G) G.paused = false; } catch { }
   }
 
   // Teleporte 1 clique: praça de entrada à beira-mar, de frente para as 8 torres

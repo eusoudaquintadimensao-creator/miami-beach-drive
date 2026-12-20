@@ -205,7 +205,7 @@ function startServer() {
     ok(phoneBtn.phoneOpen && phoneBtn.found && phoneBtn.visible && phoneBtn.inView && /8 Torres 2088/.test(phoneBtn.text || ''), 'abrir o celular do jogo mostra o botão 🏙️ 8 Torres 2088');
     await page.screenshot({ path: path.join(SHOTS, '06_botao_dentro_do_celular.png') });
 
-    await page.evaluate(() => { document.querySelector('#phone #phBody .apps [data-p="torres2088"]').click(); });
+    await page.evaluate(() => { document.querySelector('#phone #phBody .apps [data-p="torres2088"]').click(); const pz = document.querySelector('#t544Panel .t544Plaza'); if (pz) pz.click(); });
     await sleep(900);
     const tpRes = await page.evaluate(() => {
       const m = MBD.nov().get('torres2088');
