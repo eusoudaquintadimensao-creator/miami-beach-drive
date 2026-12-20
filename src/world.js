@@ -103,6 +103,16 @@ export function onBridge(x, z) {
   for (const zz of [-450, 450]) if (Math.abs(z - zz) < RW + 2.2 && x > -262 && x < 32) return true;
   return false;
 }
+// t522: as pontes da baía (Ponte Norte e Ponte do Pôr do Sol) ganham vão alto no meio, com rampas suaves (~9%),
+// para lanchas, iates, jet skis e hidroaviões passarem livres por baixo. Altura do tabuleiro (topo) em função de x.
+export const BAY_BRIDGE = { x0: -262, x1: 32, ramp: 76, top: 7.4, base: 0.2, thick: 1.0 };
+export function bayBridgeY(x) {
+  const B = BAY_BRIDGE; if (x <= B.x0 || x >= B.x1) return B.base;
+  const t = Math.min(1, Math.min(x - B.x0, B.x1 - x) / B.ramp); const e = t * t * (3 - 2 * t);
+  return B.base + (B.top - B.base) * e;
+}
+export const bayBridgeUnder = (x) => bayBridgeY(x) - BAY_BRIDGE.thick;
+const bayBridgeHigh = (x) => bayBridgeUnder(x) >= WATER_Y + 2.4;
 export function onPier(x, z) { for (const p of PIERS) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) { if (p.holes && p.holes.length && p.holes.some(h => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1)) continue; return p; } return null; } // t419: tábuas quebradas abrem buraco (o carro passa)
 function landBase(x, z) {
   if (x >= ISL.x0 && x < SHORE_X + 200 && z >= ISL.z0 && z <= ISL.z1) return true;
@@ -117,17 +127,17 @@ export function groundY(x, z) {
 // chão sem o tabuleiro da ponte (o que fica EMBAIXO dela: mar ou terra) — usado por quem voa por baixo da ponte
 export function baseGroundY(x, z) {
   const p = onPier(x, z); if (p) return p.ramp ? p.ramp[1] + (p.ramp[3] - p.ramp[1]) * clamp((x - p.ramp[0]) / (p.ramp[2] - p.ramp[0]), 0, 1) : p.y !== undefined ? p.y : 0.3;
-  if (onBridge(x, z)) return 0.2;
+  if (onBridge(x, z)) return bayBridgeY(x); // t522
   if (landBase(x, z)) { if (x > 330 && x >= ISL.x0) return -(x - 330) * 0.011; return 0; }
   return -6;
 }
-export function isWaterDeep(x, z) { const p = onPier(x, z); if (p) { if (p.over) return true; if (p.ramp && p.overY != null) { const ry = p.ramp[1] + (p.ramp[3] - p.ramp[1]) * clamp((x - p.ramp[0]) / (p.ramp[2] - p.ramp[0]), 0, 1); if (ry >= p.overY) return true; } return false; } return baseGroundY(x, z) < -1.2; } // t483/t506: píer/rampa alta e Ponte do Mar deixam barcos e jet skis passarem por baixo
+export function isWaterDeep(x, z) { if (onBridge(x, z)) return bayBridgeHigh(x); const p = onPier(x, z); if (p) { if (p.over) return true; if (p.ramp && p.overY != null) { const ry = p.ramp[1] + (p.ramp[3] - p.ramp[1]) * clamp((x - p.ramp[0]) / (p.ramp[2] - p.ramp[0]), 0, 1); if (ry >= p.overY) return true; } return false; } return baseGroundY(x, z) < -1.2; } // t483/t506: píer/rampa alta e Ponte do Mar deixam barcos e jet skis passarem por baixo
 // t420: carro entra no mar raso pela praia (água até ~metade do carro); mais fundo que isso o carro para com suavidade
 export const CAR_WADE = 0.72, WADE_FLOOR = WATER_Y - CAR_WADE;
 export function wadeable(x, z) { if (!(x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1)) return false; const g = groundY(x, z); return g <= -0.3 && g >= WADE_FLOOR && !onPier(x, z) && !onBridge(x, z); }
 export function walkable(x, z) { return x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1 && groundY(x, z) > -0.45; }
 export function drivable(x, z) { return walkable(x, z) && groundY(x, z) > -0.3 && !onPier(x, z); }
-export function boatable(x, z) { return x > BOUNDS.x0 && x < BOUNDS.x1 + 300 && z > BOUNDS.z0 - 200 && z < BOUNDS.z1 + 200 && isWaterDeep(x, z) && !onBridge(x, z); }
+export function boatable(x, z) { return x > BOUNDS.x0 && x < BOUNDS.x1 + 300 && z > BOUNDS.z0 - 200 && z < BOUNDS.z1 + 200 && isWaterDeep(x, z) && (!onBridge(x, z) || bayBridgeHigh(x)); } // t522: barcos passam sob o vão alto
 export function inSwamp(x, z) { if (inTrackZone(x, z)) return false; for (const p of POOLS) if ((x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r) return true; return false; }
 export function roadAt(x, z) { // via mais próxima (para o GPS e nomes de rua)
   let best = null, bd = 1e9;
@@ -173,13 +183,14 @@ export function removeBox(b) {
 }
 
 // resolve círculo contra caixas; retorna normal do impacto (ou null)
-export function collide(pos, r, boat = false, y = 0) {
+export function collide(pos, r, boat = false, y = 0, skipRail = false) { // t522: skipRail = pessoa pulando ou na água passa pelo guarda-corpo do píer/ponte
   let hit = null;
   const i0 = Math.floor((pos.x - r) / CELL), i1 = Math.floor((pos.x + r) / CELL), j0 = Math.floor((pos.z - r) / CELL), j1 = Math.floor((pos.z + r) / CELL);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const a = grid.get(i + ',' + j);
     if (a) for (const b of a) {
       if (b.boatOnly && !boat) continue;
+      if ((skipRail || boat) && b.rail) continue; // t522: barcos/jet skis/iates passam por baixo do guarda-corpo (a onda levantava o casco acima de y0)
       if (y > b.h) continue;
       if (b.y0 != null && y < b.y0) continue;
       const cx = clamp(pos.x, b.x0, b.x1), cz = clamp(pos.z, b.z0, b.z1);
@@ -426,8 +437,13 @@ export function buildWorld(scene, Q) {
     const trimA = s.a.segs.length > 1 ? w : 0, trimB = s.b.segs.length > 1 ? w : 0;
     const [ta, tb] = (along ? s.a.z < s.b.z : s.a.x < s.b.x) ? [trimA, trimB] : [trimB, trimA];
     const l0 = lo + ta, l1 = hi - tb; const y = s.kind === 'rural' ? 0.03 : 0.02;
-    const yb = onBridge(along ? c : (l0 + l1) / 2, along ? (l0 + l1) / 2 : c) ? 0.2 : y;
-    if (l1 > l0) {
+    const brg = !along && onBridge((l0 + l1) / 2, c); // t522
+    const yb = brg ? 0.2 : y;
+    if (l1 > l0 && brg) { // t522: asfalto acompanha o vão alto e as rampas
+      const vr = 1 / 20;
+      for (let xa = l0; xa < l1 - 0.01; xa += 3) { const xb = Math.min(l1, xa + 3), ya = bayBridgeY(xa) + 0.01, ybb = bayBridgeY(xb) + 0.01;
+        roads.quad([xa, ya, c + w], [xb, ybb, c + w], [xb, ybb, c - w], [xa, ya, c - w], [0, 1, 0], [[0, xa * vr], [0, xb * vr], [1, xb * vr], [1, xa * vr]].map(([u, v], i) => [[1, 1, 0, 0][i], v]), W); }
+    } else if (l1 > l0) {
       const vr = 1 / 20;
       if (along) roads.quad([c - w, yb, l1], [c + w, yb, l1], [c + w, yb, l0], [c - w, yb, l0], [0, 1, 0], [[0, l1 * vr], [1, l1 * vr], [1, l0 * vr], [0, l0 * vr]], W);
       else roads.quad([l0, yb, c + w], [l1, yb, c + w], [l1, yb, c - w], [l0, yb, c - w], [0, 1, 0], [[0, l0 * vr], [0, l1 * vr], [1, l1 * vr], [1, l0 * vr]].map(([u, v], i) => [[1, 1, 0, 0][i], v]), W);
@@ -437,7 +453,11 @@ export function buildWorld(scene, Q) {
       for (const sd of [-1, 1]) {
         const off = c + sd * (w + SW / 2);
         const cx = along ? off : (lo + hi) / 2, cz = along ? (lo + hi) / 2 : off;
-        if (onBridge(cx, cz)) { walks.box(cx, 0.35, cz, along ? SW - 1 : hi - lo, 0.3, along ? hi - lo : SW - 1, walkC, { u: 8, v: 8, roof: 0, topUV: null }); continue; }
+        if (onBridge(cx, cz)) { if (along) walks.box(cx, 0.35, cz, SW - 1, 0.3, hi - lo, walkC, { u: 8, v: 8, roof: 0, topUV: null });
+          else for (let xa = lo; xa < hi - 0.01; xa += 3) { const xb = Math.min(hi, xa + 3), ya = bayBridgeY(xa), ybb = bayBridgeY(xb); // t522
+            walks.quad([xa, ya + 0.15, off + SW / 2 - 0.5], [xb, ybb + 0.15, off + SW / 2 - 0.5], [xb, ybb + 0.15, off - SW / 2 + 0.5], [xa, ya + 0.15, off - SW / 2 + 0.5], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], walkC);
+            for (const se of [-1, 1]) { const zo = off + se * (SW / 2 - 0.5); walks.quad([xa, ya - 0.9, zo], [xb, ybb - 0.9, zo], [xb, ybb + 0.15, zo], [xa, ya + 0.15, zo], [0, 0, se], [[0, 0], [1, 0], [1, 1], [0, 1]], walkC); } }
+          continue; }
         const len = hi - lo + (s.a.segs.length > 1 ? 0 : 0);
         walks.box(cx, 0.08, cz, along ? SW : len, 0.16, along ? len : SW, curbC, { noTop: true });
         walks.hrect(along ? off - SW / 2 : lo, along ? lo : off - SW / 2, along ? off + SW / 2 : hi, along ? hi : off + SW / 2, 0.16, walkC, 4);
@@ -484,12 +504,19 @@ export function buildWorld(scene, Q) {
   // ponte: pilares, guarda-corpo
   for (const zz of [-450, 450]) {
     const b = chunk(-120, zz).misc;
-    b.box(-115, -0.3, zz, 290, 1.0, 2 * (RW + 4.4), C(0xd7d2c8), { noTop: true, bottom: true });
-    for (let x = -250; x < 30; x += 24) { b.box(x, -3, zz - 7, 1.6, 6, 1.6, C(0xc6c0b4)); b.box(x, -3, zz + 7, 1.6, 6, 1.6, C(0xc6c0b4)); }
-    for (const sd of [-1, 1]) b.box(-115, 0.9, zz + sd * (RW + 4.2), 290, 0.9, 0.35, C(0xf4f1ec));
+    // t522: tabuleiro, guarda-corpos e pilares acompanham o perfil alto (bayBridgeY)
+    const W2 = RW + 4.4, dC = C(0xd7d2c8), rC = C(0xf4f1ec);
+    for (let xa = -260; xa < 30 - 0.01; xa += 3) { const xb = Math.min(30, xa + 3), ya = bayBridgeY(xa), ybb = bayBridgeY(xb);
+      b.quad([xa, ya - 1.0, zz + W2], [xb, ybb - 1.0, zz + W2], [xb, ybb - 1.0, zz - W2], [xa, ya - 1.0, zz - W2], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], dC);
+      for (const se of [-1, 1]) { const zs = zz + se * W2; b.quad([xa, ya - 1.0, zs], [xb, ybb - 1.0, zs], [xb, ybb, zs], [xa, ya, zs], [0, 0, se], [[0, 0], [1, 0], [1, 1], [0, 1]], dC); } }
+    for (let x = -250; x < 30; x += 24) { const top = bayBridgeUnder(x) + 0.1; for (const sd of [-1, 1]) b.box(x, (-6 + top) / 2, zz + sd * 7, 1.6, top + 6, 1.6, C(0xc6c0b4)); }
+    for (const sd of [-1, 1]) for (let xa = -260; xa < 30 - 0.01; xa += 3) { const xb = Math.min(30, xa + 3), ya = bayBridgeY(xa), ybb = bayBridgeY(xb), zr = zz + sd * (RW + 4.2);
+      for (const se of [-1, 1]) { const zf = zr + se * 0.175; b.quad([xa, ya + 0.45, zf], [xb, ybb + 0.45, zf], [xb, ybb + 1.35, zf], [xa, ya + 1.35, zf], [0, 0, se], [[0, 0], [1, 0], [1, 1], [0, 1]], rC); }
+      b.quad([xa, ya + 1.35, zr + 0.175], [xb, ybb + 1.35, zr + 0.175], [xb, ybb + 1.35, zr - 0.175], [xa, ya + 1.35, zr - 0.175], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], rC); }
     for (let x = -250; x < 30; x += 36) for (const sd of [-1, 1]) lampPos.push([x, zz + sd * (RW + 4), sd > 0 ? Math.PI : 0]);
-    addBox(-262, zz - RW - 4.8, 32, zz - RW - 4.1, 2.2); addBox(-262, zz + RW + 4.1, 32, zz + RW + 4.8, 2.2);
-    addBox(-262, zz - RW - 6, 32, zz + RW + 6, 100, true);
+    for (const [ra, rb] of [[zz - RW - 4.8, zz - RW - 4.1], [zz + RW + 4.1, zz + RW + 4.8]]) { const rb1 = addBox(-262, ra, 32, rb, 40); rb1.rail = true; rb1.y0 = 0.05; } // t522
+    for (let xa = -262; xa < 32 - 0.01; xa += 4) { const xb = Math.min(32, xa + 4); if (bayBridgeHigh((xa + xb) / 2)) continue; const sb = addBox(xa, zz - RW - 6, xb, zz + RW + 6, 100, true); sb.y0 = Math.min(bayBridgeUnder(xa), bayBridgeUnder(xb)); } // t522
+    for (let x = -250; x < 30; x += 24) for (const sd of [-1, 1]) addBox(x - 0.9, zz + sd * 7 - 0.9, x + 0.9, zz + sd * 7 + 0.9, 100, true);
   }
 
   // ---- prédios
@@ -638,7 +665,8 @@ export function buildWorld(scene, Q) {
     for (let x = xw; x < p.x1; x += 9) for (const sd of [-1, 1]) ch.misc.box(x, -1.5, -299 + sd * 2.6, 0.45, 4.5, 0.45, C(0x6b513a));
     for (const sd of [-1, 1]) ch.misc.box((xw + p.x1) / 2, Y + 0.55, -299 + sd * 2.9, p.x1 - xw, 0.1, 0.1, C(0xeeeeee));
     ch.misc.box(535, Y + 1.6, -299, 10, 3.5, 8, C(0x3fa8c8)); ch.misc.box(535, Y + 3.6, -299, 11, 0.5, 9, C(0xffffff));
-    addBox(xw, -302.6, p.x1, -302.2, 1.8); addBox(xw, -295.8, p.x1, -295.4, 1.8); addBox(xw, -303, p.x1 + 2, -295, 100, true);
+    addBox(xw, -302.6, p.x1, -302.2, 1.8).rail = true; addBox(xw, -295.8, p.x1, -295.4, 1.8).rail = true; // t522: guarda-corpo do píer (pulando/na água passa por cima/baixo)
+    addBox(xw, -303, p.x1 + 2, -295, 100, true);
     SAND_DECKS.push({ x0: PIER_SAND[0], x1: xw, z0: -302, z1: -296, y: Y, pier: p, rails: true });
     LANDMARKS.push({ id: 'pier', name: 'Píer da Praia', x: 500, z: -299, r: 16, look: [540, 3, -299] });
   }
@@ -824,9 +852,9 @@ export function buildWorld(scene, Q) {
     pb.addGeo(new THREE.BoxGeometry(0.5, 0.18, 0.8), new THREE.Matrix4().makeTranslation(0, 6.8, 2.0), C(0x22262c));
     const m = new THREE.InstancedMesh(pb.geometry(), M.metal, lampPos.length);
     const mtx = new THREE.Matrix4();
-    lampPos.forEach(([x, z, ry], i) => { mtx.makeRotationY(ry).setPosition(x, onBridge(x, z) ? 0.5 : 0.16, z); m.setMatrixAt(i, mtx); lampGlow.push(x + Math.sin(ry) * 2, (onBridge(x, z) ? 0.5 : 0.16) + 6.65, z + Math.cos(ry) * 2); });
+    lampPos.forEach(([x, z, ry], i) => { const ly = onBridge(x, z) ? bayBridgeY(x) + 0.3 : 0.16; mtx.makeRotationY(ry).setPosition(x, ly, z); m.setMatrixAt(i, mtx); lampGlow.push(x + Math.sin(ry) * 2, ly + 6.65, z + Math.cos(ry) * 2); }); // t522
     m.castShadow = true; scene.add(m);
-    S0.lampPoles = { mesh: m, geo: pb.geometry(), list: lampPos.map(([x, z, ry], i) => ({ i, x, z, ry, y: onBridge(x, z) ? 0.5 : 0.16, kind: 'poste' })) }; // t418: postes que tombam
+    S0.lampPoles = { mesh: m, geo: pb.geometry(), list: lampPos.map(([x, z, ry], i) => ({ i, x, z, ry, y: onBridge(x, z) ? bayBridgeY(x) + 0.3 : 0.16, kind: 'poste' })) }; // t418: postes que tombam
   }
   // ---- t439: mesas e cadeiras de café nas calçadas (2 malhas instanciadas; quebram com som quando o carro passa)
   if (cafePos.length) {
