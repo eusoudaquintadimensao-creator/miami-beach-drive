@@ -176,6 +176,47 @@ function startServer() {
       'todas as 3 manobras radicais (Roll 360°, Loop 360°, Giro 180°) concluídas sem bugs: ' + JSON.stringify(heliRes.stunts)
     );
 
+    // ---- 3b) Pedido do Marquinhos: botão 8 Torres 2088 NÃO fica solto na tela; fica dentro do celular do jogo ----
+    const hudFloat = await page.evaluate(() => {
+      const b = document.getElementById('t88TpBtn');
+      const vis = (el) => { if (!el) return false; const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 2 && r.height > 2; };
+      const loose = Array.from(document.querySelectorAll('body *')).filter(el => !el.closest('#phone') && /8 Torres 2088/.test(el.textContent || '') && el.children.length === 0 && vis(el)).length;
+      return { btnExists: !!b, btnVisible: vis(b), looseText: loose };
+    });
+    console.log('  HUD flutuante:', JSON.stringify(hudFloat));
+    ok(!hudFloat.btnVisible && hudFloat.looseText === 0, 'NENHUM botão 🏙️ 8 Torres 2088 solto na tela principal do jogo');
+    await page.screenshot({ path: path.join(SHOTS, '05_hud_sem_botao_solto.png') });
+
+    await page.evaluate(() => {
+      const m = MBD.nov().get('torres2088');
+      m.G.camOverride = null;
+      const p = m.G.player; p.x = 0; p.z = 0;
+      m.G.ui.openPhone();
+    });
+    await sleep(500);
+    const phoneBtn = await page.evaluate(() => {
+      const ph = document.getElementById('phone');
+      const b = document.querySelector('#phone #phBody .apps [data-p="torres2088"]');
+      if (!b) return { phoneOpen: !ph.hidden, found: false };
+      const r = b.getBoundingClientRect();
+      return { phoneOpen: !ph.hidden, found: true, text: b.textContent.trim(), visible: r.width > 2 && r.height > 2, inView: r.top >= 0 && r.bottom <= innerHeight, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] };
+    });
+    console.log('  Celular:', JSON.stringify(phoneBtn));
+    ok(phoneBtn.phoneOpen && phoneBtn.found && phoneBtn.visible && phoneBtn.inView && /8 Torres 2088/.test(phoneBtn.text || ''), 'abrir o celular do jogo mostra o botão 🏙️ 8 Torres 2088');
+    await page.screenshot({ path: path.join(SHOTS, '06_botao_dentro_do_celular.png') });
+
+    await page.evaluate(() => { document.querySelector('#phone #phBody .apps [data-p="torres2088"]').click(); });
+    await sleep(900);
+    const tpRes = await page.evaluate(() => {
+      const m = MBD.nov().get('torres2088');
+      const p = m.G.player;
+      return { phoneClosed: document.getElementById('phone').hidden && !m.G.phoneOpen, paused: !!m.G.paused, x: +p.x.toFixed(1), z: +p.z.toFixed(1), y: +p.y.toFixed(2), heli: !!m.heli.active };
+    });
+    console.log('  Teleporte pelo celular:', JSON.stringify(tpRes));
+    ok(tpRes.phoneClosed && !tpRes.paused, 'clicar no botão dentro do celular fecha o celular e volta ao jogo');
+    ok(Math.hypot(tpRes.x + 341, tpRes.z + 728) < 3, 'teleporte pelo celular leva à praça das 8 Torres');
+    await page.screenshot({ path: path.join(SHOTS, '07_apos_teleporte_celular.png') });
+
     // ---- 4) Capturar os 4 prints em alta definição (1280x720) ----
     // Forçar entardecer/pôr-do-sol luminoso (18.2h) para destacar vidro, ouro e neon com nitidez!
     await page.evaluate(() => {

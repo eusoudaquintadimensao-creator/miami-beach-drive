@@ -1701,17 +1701,54 @@ export class Torres2088 {
       this.teleportToOceanPlaza();
       try { this.tpBtn.blur(); } catch { }
     });
-    document.body.appendChild(this.tpBtn);
+    // Pedido do Marquinhos: o botão NÃO fica mais solto na tela do jogo; vai para dentro do celular do jogo.
+    this.tpBtn.hidden = true;
+    this.tpBtn.style.setProperty('display', 'none', 'important');
+    this._hookPhoneTorres();
     this._placeTpBtn();
     window.addEventListener('resize', () => this._placeTpBtn());
     window.addEventListener('orientationchange', () => setTimeout(() => this._placeTpBtn(), 250));
     this._tpTimer = setInterval(() => { try { this._placeTpBtn(); } catch { } }, 500);
   }
 
+  // Adiciona o app 🏙️ 8 Torres 2088 na tela inicial do celular do jogo (mesmo padrão do links542)
+  _hookPhoneTorres() {
+    const ui = this.G && this.G.ui;
+    if (!ui || !ui.phoneHome || ui._t88PhoneHooked) return;
+    ui._t88PhoneHooked = true;
+    const self = this;
+    const origHome = ui.phoneHome.bind(ui);
+    ui.phoneHome = () => {
+      origHome();
+      try {
+        const apps = document.querySelector('#phBody .apps');
+        if (!apps || apps.querySelector('[data-p="torres2088"]')) return;
+        const btn = makeEl('button', 'app');
+        btn.type = 'button';
+        btn.id = 't88PhoneBtn';
+        btn.dataset.p = 'torres2088';
+        btn.setAttribute('aria-label', 'Teletransportar para as 8 Torres 2088');
+        const ic = makeEl('i', null, '🏙️');
+        ic.style.background = 'linear-gradient(135deg,#ffd166,#00c2d8)';
+        btn.appendChild(ic);
+        btn.appendChild(document.createTextNode('8 Torres 2088'));
+        btn.onclick = () => {
+          try { if (self.G.ui && self.G.ui.closePhone) self.G.ui.closePhone(); } catch { }
+          self.G.camOverride = null;
+          self.teleportToOceanPlaza();
+        };
+        apps.insertBefore(btn, apps.firstChild); // no topo da grade, visível sem rolar
+      } catch { }
+    };
+    const ph = document.getElementById('phone');
+    if (ph && !ph.hidden && document.querySelector('#phBody .apps')) ui.phoneHome();
+  }
+
   // Posiciona o botão sem cobrir minimapa, barra superior, botões do olho nem Correr/Prancha
   _placeTpBtn() {
     const b = this.tpBtn;
     if (!b) return;
+    b.hidden = true; b.style.setProperty('display', 'none', 'important'); return; // botão solto desativado: fica só dentro do celular
     const G = this.G;
     const startEl = document.getElementById('start');
     const startVisible = !!(startEl && !startEl.hidden && getComputedStyle(startEl).display !== 'none');
