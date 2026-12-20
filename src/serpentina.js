@@ -24,6 +24,8 @@ export const SERP = {
   bar: { x: -530, z: 810 }, // terraço olhando a curva leste, FORA da pista (antes ficava em cima do traçado)
 };
 const inGap = (x, z) => x > SERP.gap.x0 && x < SERP.gap.x1 && z < SERP.gap.z1;
+// t533: saídas livres extras — trechos do muro EXTERNO abertos (s = distância ao longo da pista, lado = sinal de lat)
+const EXITS_533 = [{ s: 400, side: 1, half: 8 }, { s: 1000, side: 1, half: 8 }];
 const DRIVERS = [
   { name: 'Lila Curva', skill: 0.96, type: 'rc_jdm', liv: 0 },
   { name: 'Leo Fumaça', skill: 0.92, type: 'rc_muscle', liv: 1 },
@@ -110,6 +112,10 @@ export class Serpentina {
     // faixa central pontilhada
     const dash = new THREE.Mesh(ribbonGeo(this, -0.08, 0.08, 0.05), new THREE.MeshBasicMaterial({ color: 0xfff3c0 })); G.add(dash);
 
+    // t533: lado externo de cada saída (para longe do centro do circuito) + posição do vão
+    const cx0 = D.pts.reduce((a, p) => a + p[0], 0) / D.pts.length, cz0 = D.pts.reduce((a, p) => a + p[1], 0) / D.pts.length;
+    this.exits = EXITS_533.map(e => { const a = this.at(e.s, 0), b = this.at(e.s, 10); const side = Math.hypot(b.x - cx0, b.z - cz0) > Math.hypot(a.x - cx0, a.z - cz0) ? 1 : -1; const w = this.at(e.s, side * D.wall); return { s: e.s, side, half: e.half, x: w.x, z: w.z, h: a.h }; });
+    const inExit = (x, z, sd) => this.exits.some(e => { if (sd !== e.side) return false; const l = this.locate(x, z); if (!l) return false; let ds = Math.abs(l.s - e.s); ds = Math.min(ds, this.L - ds); return ds < e.half; });
     // muros neon instanciados (performance-optimization: um draw call por lado)
     const segs = [];
     for (let i = 0; i < N; i++) {
@@ -117,7 +123,7 @@ export class Serpentina {
       const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (inGap(mx, mz) || inHomeZone(mx, mz, 8)) continue;
       const sd = Math.hypot(bx - ax, bz - az) + 0.08;
       segs.push([mx, mz, Math.atan2(bx - ax, bz - az), sd, i]);
-      for (const side of [-1, 1]) { const wx = mx + this.rx[i] * side * D.wall, wz = mz + this.rz[i] * side * D.wall; if (!inGap(wx, wz) && !inHomeZone(wx, wz, 6) && !this._nearOther(wx, wz, i, D.wall - 0.6)) addCircle(wx, wz, 0.55); }
+      for (const side of [-1, 1]) { const wx = mx + this.rx[i] * side * D.wall, wz = mz + this.rz[i] * side * D.wall; if (!inGap(wx, wz) && !inExit(wx, wz, side) && !inHomeZone(wx, wz, 6) && !this._nearOther(wx, wz, i, D.wall - 0.6)) addCircle(wx, wz, 0.55); }
     }
     const wallM = new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.6, metalness: 0.2 });
     const neonM = new THREE.MeshBasicMaterial({ color: 0xff6a2a, toneMapped: false });
@@ -129,7 +135,7 @@ export class Serpentina {
         // find nearest sample for normal
         const loc = this.locate(mx, mz); const rx = loc ? this.rx[loc.i] : -Math.cos(h), rz = loc ? this.rz[loc.i] : Math.sin(h);
         const wx = mx + rx * side * D.wall, wz = mz + rz * side * D.wall;
-        if (inGap(wx, wz) || inHomeZone(wx, wz, 6) || this._nearOther(wx, wz, si, D.wall - 0.6)) continue;
+        if (inGap(wx, wz) || inExit(wx, wz, side) || inHomeZone(wx, wz, 6) || this._nearOther(wx, wz, si, D.wall - 0.6)) continue;
         m4.makeRotationY(h); m4.setPosition(wx, 0, wz); m4.multiply(new THREE.Matrix4().makeScale(1, 1, sd));
         wallI.setMatrixAt(w, m4); neonI.setMatrixAt(w, m4); w++;
       }
@@ -153,6 +159,8 @@ export class Serpentina {
       const sm = new THREE.Mesh(new THREE.PlaneGeometry(18, 4), new THREE.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false, side: THREE.DoubleSide })); sm.position.set(0, 5.6, 0); sm.rotation.y = Math.PI;
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.4), archM); const p2 = post.clone(); post.position.set(-9, 3, 0); p2.position.set(9, 3, 0); g.add(sm, post, p2); this.group.add(g);
     }
+    // t533: placas e setas verdes "SAÍDA" nas saídas novas e no portão de entrada
+    this.buildExitSigns([...this.exits.map(e => ({ x: e.x, z: e.z, h: e.h, side: e.side })), { x: D.entrance.x, z: D.gap.z1 - 1, h: 0, side: 0 }]);
     // chão de terra ao redor (faixa única, leve)
     if (!low) {
       const dirt = new THREE.Mesh(ribbonGeo(this, D.wall + 0.4, D.wall + 9, 0.01), new THREE.MeshStandardMaterial({ color: 0x5a4a32, roughness: 1 })); G.add(dirt);
@@ -168,6 +176,28 @@ export class Serpentina {
       if (Math.hypot(this.px[k] - x, this.pz[k] - z) < r) return true;
     }
     return false;
+  }
+  // t533: sinalização das saídas — placa verde "SAÍDA" em poste + seta verde no chão apontando para fora
+  buildExitSigns(list) {
+    const tex = canvasTex(256, 96, (c) => { c.fillStyle = '#0b7a3e'; c.fillRect(0, 0, 256, 96); c.strokeStyle = '#eafff2'; c.lineWidth = 8; c.strokeRect(5, 5, 246, 86); c.fillStyle = '#ffffff'; c.font = 'bold 54px Trebuchet MS, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SAÍDA', 128, 50); });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide });
+    const postM = new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.6 });
+    const arrowM = new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.9, toneMapped: false });
+    const arrowG = new THREE.Shape(); arrowG.moveTo(-0.45, -1.8); arrowG.lineTo(0.45, -1.8); arrowG.lineTo(0.45, 0.2); arrowG.lineTo(1.2, 0.2); arrowG.lineTo(0, 1.8); arrowG.lineTo(-1.2, 0.2); arrowG.lineTo(-0.45, 0.2); arrowG.closePath();
+    const arrowGeo = new THREE.ShapeGeometry(arrowG); arrowGeo.rotateX(-Math.PI / 2);
+    for (const e of list) {
+      for (const off of e.side ? [-6.5, 6.5] : [-10.5, 10.5]) {
+        const px = e.x + Math.sin(e.h + Math.PI / 2) * off, pz = e.z + Math.cos(e.h + Math.PI / 2) * off;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.2, 0.22), postM); post.position.set(px, 2.1, pz);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.7), mat); sign.position.set(px, 4.3, pz); sign.rotation.y = e.h;
+        this.group.add(post, sign);
+      }
+      if (e.side) for (const d of [-5, 0, 5]) {
+        const ar = new THREE.Mesh(arrowGeo, arrowM); const rx = Math.sin(e.h + Math.PI / 2) * e.side, rz = Math.cos(e.h + Math.PI / 2) * e.side;
+        ar.position.set(e.x - rx * d + Math.sin(e.h) * 0, 0.09, e.z - rz * d); ar.rotation.y = Math.atan2(rx, rz) + Math.PI / 2;
+        this.group.add(ar);
+      }
+    }
   }
   buildBar() {
     const B = SERP.bar, G = this.G, Q = G.Q, y = 0;
@@ -309,7 +339,7 @@ export class Serpentina {
   _maybeRespawn(dt, v, loc, on, D) {
     const G = this.G;
     // t516: nunca puxar de volta para a pista quem está saindo pelo portão ou já saiu da faixa
-    const nearExit = inGap(v.x, v.z) || (v.z < D.gap.z1 + 14 && Math.abs(v.x - D.entrance.x) < 28);
+    const nearExit = inGap(v.x, v.z) || (v.z < D.gap.z1 + 14 && Math.abs(v.x - D.entrance.x) < 28) || (this.exits || []).some(e => Math.hypot(v.x - e.x, v.z - e.z) < 26); // t533
     if (!on || nearExit) { this.stuckT = 0; return; }
     const off = !!(loc && Math.abs(loc.lat) > D.halfW + 2);
     const stuck = v.speed < 2.2 && (v.hitT > 0 || off || v.speed < 0.5);

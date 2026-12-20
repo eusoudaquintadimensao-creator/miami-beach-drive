@@ -10,6 +10,8 @@ export const TRACK = {
   entrance: { x: -860, z: -428 }, gap: { x0: -871, x1: -849, z0: -476 },
 };
 const inGap = (x, z) => x > TRACK.gap.x0 && x < TRACK.gap.x1 && z > TRACK.gap.z0;
+// t533: saídas livres extras no muro EXTERNO (s ao longo da pista)
+const EXITS_533 = [{ s: 300, half: 8 }, { s: 960, half: 8 }];
 
 function ribbonGeo(T, o0, o1, y, vs, keep) { // faixa ao longo da pista entre os afastamentos o0..o1 (direita +)
   const pos = [], uv = [], idx = []; const N = T.N; let vtx = 0, run = false;
@@ -96,12 +98,16 @@ export class Track {
     const curbM = new THREE.MeshStandardMaterial({ map: curbT, roughness: 0.6 });
     const corner = (i) => Math.abs(this.kap[i]) > 1 / 150;
     for (const sd of [-1, 1]) { const m = new THREE.Mesh(ribbonGeo(this, sd > 0 ? D.halfW : -D.halfW - D.curb, sd > 0 ? D.halfW + D.curb : -D.halfW, 0.05, 3, corner), curbM); m.receiveShadow = true; G.add(m); }
+    // t533: saídas extras no lado externo
+    const tcx = D.pts.reduce((a, p) => a + p[0], 0) / D.pts.length, tcz = D.pts.reduce((a, p) => a + p[1], 0) / D.pts.length;
+    this.exits = EXITS_533.map(e => { const a = this.at(e.s, 0), b = this.at(e.s, 10); const side = Math.hypot(b.x - tcx, b.z - tcz) > Math.hypot(a.x - tcx, a.z - tcz) ? 1 : -1; const w = this.at(e.s, side * D.wall); return { s: e.s, side, half: e.half, x: w.x, z: w.z, h: a.h }; });
+    const inExit = (x, z, sd) => this.exits.some(e => { if (sd !== e.side) return false; const l = this.locate(x, z); if (!l) return false; let ds = Math.abs(l.s - e.s); ds = Math.min(ds, this.L - ds); return ds < e.half; });
     // muros de concreto com faixa neon em cima (colisão por círculos)
     const segs = []; const step = 2;
     for (const sd of [-1, 1]) for (let i = 0; i < N; i += step) {
       const j = (i + step) % N; const o = sd * D.wall;
       const ax = this.px[i] + this.rx[i] * o, az = this.pz[i] + this.rz[i] * o, bx = this.px[j] + this.rx[j] * o, bz = this.pz[j] + this.rz[j] * o;
-      const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (inGap(mx, mz)) continue;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (inGap(mx, mz) || inExit(mx, mz, sd)) continue; // t533
       segs.push([mx, mz, Math.atan2(bx - ax, bz - az), Math.hypot(bx - ax, bz - az) + 0.08, sd, segs.length]);
       const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 1.0); for (let k = 0; k < n; k++) { const t = k / n; addCircle(ax + (bx - ax) * t, az + (bz - az) * t, 0.5); }
     }
@@ -162,6 +168,8 @@ export class Track {
     // placa grande na entrada
     const sign = canvasTex(512, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.font = 'italic 900 56px "Arial Black",Impact,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#29f0ff'; g.shadowBlur = 20; g.lineWidth = 5; g.strokeStyle = '#7ff8ff'; g.strokeText('AUTÓDROMO', w / 2, h / 2); g.fillStyle = '#fff'; g.fillText('AUTÓDROMO', w / 2, h / 2); }, { clamp: true });
     const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: sign, transparent: true, toneMapped: false, fog: false })); sg.scale.set(16, 4, 1); sg.position.set(D.entrance.x, 10, D.entrance.z - 8); G.add(sg);
+    // t533: placas e setas verdes "SAÍDA" nas saídas novas e na entrada
+    this.buildExitSigns([...this.exits.map(e => ({ x: e.x, z: e.z, h: e.h, side: e.side })), { x: D.entrance.x, z: TRACK.gap.z0 + 1, h: 0, side: 0 }]);
     // cones nas curvas fechadas (lado de dentro): voam quando o carro encosta
     const conePos = [];
     for (let i = 0; i < N; i++) { const k = Math.abs(this.kap[i]); if (k < 1 / 48) continue; if (k < Math.abs(this.kap[(i + 1) % N]) || k < Math.abs(this.kap[(i - 1 + N) % N])) continue; const sd = Math.sign(this.kap[i]); for (let c = -2; c <= 2; c++) { const p = this.at(i * this.ds + c * 2.4, sd * (D.halfW + D.curb + 0.9)); conePos.push([p.x, p.z]); } }
@@ -171,6 +179,28 @@ export class Track {
     this.coneMesh = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), Math.max(1, this.cones.length)); this.coneMesh.castShadow = Q.level !== 'low';
     this.cones.forEach((c, i) => { m4.makeTranslation(c.x, 0, c.z); this.coneMesh.setMatrixAt(i, m4); }); G.add(this.coneMesh);
     this.center = { x: -890, z: -580 };
+  }
+  // t533: sinalização das saídas — placa verde "SAÍDA" em poste + seta verde no chão apontando para fora
+  buildExitSigns(list) {
+    const tex = canvasTex(256, 96, (c) => { c.fillStyle = '#0b7a3e'; c.fillRect(0, 0, 256, 96); c.strokeStyle = '#eafff2'; c.lineWidth = 8; c.strokeRect(5, 5, 246, 86); c.fillStyle = '#ffffff'; c.font = 'bold 54px Trebuchet MS, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SAÍDA', 128, 50); });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide });
+    const postM = new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.6 });
+    const arrowM = new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.9, toneMapped: false });
+    const arrowG = new THREE.Shape(); arrowG.moveTo(-0.45, -1.8); arrowG.lineTo(0.45, -1.8); arrowG.lineTo(0.45, 0.2); arrowG.lineTo(1.2, 0.2); arrowG.lineTo(0, 1.8); arrowG.lineTo(-1.2, 0.2); arrowG.lineTo(-0.45, 0.2); arrowG.closePath();
+    const arrowGeo = new THREE.ShapeGeometry(arrowG); arrowGeo.rotateX(-Math.PI / 2);
+    for (const e of list) {
+      for (const off of e.side ? [-6.5, 6.5] : [-10.5, 10.5]) {
+        const px = e.x + Math.sin(e.h + Math.PI / 2) * off, pz = e.z + Math.cos(e.h + Math.PI / 2) * off;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.2, 0.22), postM); post.position.set(px, 2.1, pz);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.7), mat); sign.position.set(px, 4.3, pz); sign.rotation.y = e.h;
+        this.group.add(post, sign);
+      }
+      if (e.side) for (const d of [-5, 0, 5]) {
+        const ar = new THREE.Mesh(arrowGeo, arrowM); const rx = Math.sin(e.h + Math.PI / 2) * e.side, rz = Math.cos(e.h + Math.PI / 2) * e.side;
+        ar.position.set(e.x - rx * d + Math.sin(e.h) * 0, 0.09, e.z - rz * d); ar.rotation.y = Math.atan2(rx, rz) + Math.PI / 2;
+        this.group.add(ar);
+      }
+    }
   }
   gridSlot(k) { return { s: this.L - 14 - k * 8, lat: k % 2 ? -3.4 : 3.4 }; }
   setLights(n, green) { this.lights.forEach((m, k) => m.material.color.set(green ? 0x22ff66 : k < n ? 0xff2020 : 0x301010).multiplyScalar(green || k < n ? 2.5 : 1)); }

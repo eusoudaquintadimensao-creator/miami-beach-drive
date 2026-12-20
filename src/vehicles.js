@@ -653,10 +653,11 @@ export class Vehicle {
       impact = this._edgeSlide(ok, px, pz, dt);
     }
     // colisões com prédios/objetos (2 círculos)
+    let wallN = null;
     for (let k = 0; k < 2; k++) {
       const c = this.circles()[k]; const pos = { x: c[0], z: c[1] };
       const hit = collide(pos, this.r, sp.boat, this.y + 0.3);
-      if (hit) { const dx = pos.x - c[0], dz = pos.z - c[1]; this.x += dx; this.z += dz; impact = Math.max(impact, this.bounce(hit.x, hit.z)); }
+      if (hit) { const dx = pos.x - c[0], dz = pos.z - c[1]; this.x += dx; this.z += dz; impact = Math.max(impact, this.bounce(hit.x, hit.z)); if (k === 0 || !wallN) wallN = [hit.x, hit.z]; else wallN = [wallN[0] + hit.x, wallN[1] + hit.z]; }
     }
     // outros veículos
     for (const o of others) {
@@ -671,6 +672,7 @@ export class Vehicle {
         }
       }
     }
+    if (!sp.boat && this.driver && !this.npc) this._autoFree(dt, thr, ok, wallN); // t533: auto-desengasgo ao bater acelerando
     if (impact > 4 && this.drifting) { this.drifting = false; this.recover = 0.3; if (this.swD) { this.swD = false; this.recSlow = true; this.dLast = { t: this.dTime, chain: this.dChain }; } }
     if (this.drifting && impact > 0) this.dSpd = Math.hypot(this.vx, this.vz), this.vAng = Math.atan2(this.vx, this.vz);
     this.hitT = Math.max(0, this.hitT - dt);
@@ -736,6 +738,59 @@ export class Vehicle {
     }
     // sem saída para a frente: recua levemente (ricochete curto) — nunca trava
     this.x = px; this.z = pz; this.vx = -this.vx * 0.25; this.vz = -this.vz * 0.25; this.dent(spd0, Math.sin(a0), Math.cos(a0)); return spd0;
+  }
+  // t533: auto-desengasgo — jogador acelerando para frente e preso contra prédio/muro/poste/quina:
+  // o carro gira suavemente para a tangente livre mais próxima da direção em que ia e segue em frente devagar,
+  // sem precisar dar ré. Nunca atravessa parede (a colisão continua resolvendo a penetração).
+  _autoFree(dt, thr, ok, wallN) {
+    const spd = Math.hypot(this.vx, this.vz);
+    if (wallN) {
+      const l = Math.hypot(wallN[0], wallN[1]);
+      if (l > 1e-4) { this._afN = [wallN[0] / l, wallN[1] / l]; this._afAge = 0; }
+      else this._afAge = (this._afAge ?? 9) + dt;
+    } else this._afAge = (this._afAge ?? 9) + dt;
+    const fwd = thr > 0.05 && !this._wantRev;
+    const [fx, fz] = this.fwd();
+    const along = this.vx * fx + this.vz * fz;
+    const contact = this._afAge < 0.3 && !!this._afN;
+    const slow = spd < 2.6 || along < 1.5;
+    if (fwd && contact && slow) this._afT = (this._afT || 0) + dt;
+    else this._afT = Math.max(0, (this._afT || 0) - dt * (fwd ? 1.5 : 4));
+    if (!fwd) { this._afOn = false; this._afSide = 0; this._afT = 0; return; }
+    if (!this._afOn && this._afT > 0.22) { this._afOn = true; this._afSide = 0; }
+    if (!this._afOn) return;
+    if (this._afAge > 0.6 && spd > 3.2 && along > 2.5) { this._afOn = false; this._afSide = 0; this._afT = 0; return; }
+    const n = this._afN; if (!n) return;
+    const nx = n[0], nz = n[1];
+    const tA = [-nz, nx], tB = [nz, -nx]; // as duas tangentes
+    const free = (tx, tz) => { // caminho livre à frente ao longo da tangente (e um pouco afastado da parede)
+      for (const d of [1.6, 3.2, 5]) { const x = this.x + tx * d + nx * 0.35, z = this.z + tz * d + nz * 0.35; if (!this._okPose(ok, x, z)) return false; }
+      return true;
+    };
+    const fA = free(tA[0], tA[1]), fB = free(tB[0], tB[1]);
+    const dA = tA[0] * fx + tA[1] * fz, dB = tB[0] * fx + tB[1] * fz;
+    let side = this._afSide || 0;
+    if (!side) {
+      if (fA !== fB) side = fA ? 1 : -1;
+      else if (Math.abs(this.steer) > 0.2) { // segue o lado para onde o jogador está virando
+        const rx = -fz, rz = fx; const rA = tA[0] * rx + tA[1] * rz;
+        side = (this.steer > 0) === (rA > 0) ? 1 : -1;
+      } else side = dA >= dB ? 1 : -1;
+    } else if ((side > 0 && !fA && fB) || (side < 0 && !fB && fA)) side = -side;
+    this._afSide = side;
+    const tx = side > 0 ? tA[0] : tB[0], tz = side > 0 ? tA[1] : tB[1];
+    // gira o carro suavemente para a tangente (no máximo ~2,6 rad/s)
+    const want = Math.atan2(tx, tz); const dh = angDiff(this.h, want);
+    const maxTurn = 2.6 * dt; this.h += clamp(dh, -maxTurn, maxTurn); this.yawV = 0;
+    // velocidade controlada para frente ao longo da tangente, com leve afastamento da parede
+    const aligned = Math.max(0, Math.cos(dh));
+    const target = 2.0 + 4.0 * aligned;
+    const cur = this.vx * tx + this.vz * tz;
+    const next = Math.max(1.2, cur + (target - cur) * Math.min(1, dt * 3));
+    const sep = contact ? 0.45 : 0;
+    this.vx = tx * next + nx * sep; this.vz = tz * next + nz * sep;
+    const [gx, gz] = this.fwd(); this.vf = this.vx * gx + this.vz * gz;
+    this.autoFreeN = (this.autoFreeN || 0) + 1;
   }
   bounce(nx, nz) {
     const vn = this.vx * nx + this.vz * nz; if (vn >= 0) return 0;
