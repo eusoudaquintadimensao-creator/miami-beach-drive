@@ -841,18 +841,22 @@ export class Ilhas509 {
     if (this.mode === 'seaplane' && this.seaplane) {
       const sp = this.seaplane;
       const K = keys || (typeof window !== 'undefined' && window.MBD && window.MBD.keys);
+      const ds = G && G.dualStick534 && G.dualStick534.active ? G.dualStick534 : null;
+      const thr = clamp((my || 0) + (ds ? ds.ly : 0), -1, 1);
+      const steer = clamp((mx || 0) + (ds ? ds.rx + ds.lx * 0.42 : 0), -1, 1);
       const up = (K && (K.has('Space') || K.has('KeyR'))) || (input && input.hb) || this.climbBtn > 0;
       const down = (K && (K.has('ShiftLeft') || K.has('ShiftRight') || K.has('KeyF'))) || (input && input.nitro) || this.climbBtn < 0;
+      const pitchIn = clamp((up ? 1 : 0) - (down ? 1 : 0) + (ds ? ds.ry : 0), -1, 1);
       const minAirSpd = sp.airborne ? 18 : 0;
-      const tgt = my > 0.05 ? Math.max(minAirSpd, my * 46) : my < -0.05 ? (sp.airborne ? 16 : my * 5) : (sp.airborne ? 24 : 0);
-      sp.spd += (tgt - sp.spd) * Math.min(1, dt * (my > 0.05 ? 2.2 : 1.5));
-      sp.h -= mx * (sp.airborne ? 1.15 : 0.95) * dt;
-      sp.roll += (-mx * (sp.airborne ? 0.42 : 0.08) - sp.roll) * Math.min(1, dt * 5);
+      const tgt = thr > 0.05 ? Math.max(minAirSpd, thr * 46) : thr < -0.05 ? (sp.airborne ? 16 : thr * 5) : (sp.airborne ? 24 : 0);
+      sp.spd += (tgt - sp.spd) * Math.min(1, dt * (thr > 0.05 ? 2.2 : 1.5));
+      sp.h -= steer * (sp.airborne ? 1.15 : 0.95) * dt;
+      sp.roll += (steer * (sp.airborne ? 0.42 : 0.08) - sp.roll) * Math.min(1, dt * 5);
 
       let climb = 0;
-      if (up && sp.spd > 12) climb = 14;
-      else if (down) climb = -13;
-      else if (!sp.airborne && sp.spd > 28 && my > 0.5) climb = 6; // decolagem suave automática em alta velocidade na água
+      if (pitchIn > 0.08 && sp.spd > 12) climb = 14 * pitchIn;
+      else if (pitchIn < -0.08) climb = 13 * pitchIn;
+      else if (!sp.airborne && sp.spd > 28 && thr > 0.5) climb = 6; // decolagem suave automática em alta velocidade na água
       sp.vy += (climb - sp.vy) * Math.min(1, dt * 4.5);
 
       const nx = clamp(sp.x + Math.sin(sp.h) * sp.spd * dt, BOUNDS.x0 + 30, BOUNDS.x1 - 30);

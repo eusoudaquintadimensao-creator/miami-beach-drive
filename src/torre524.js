@@ -1355,24 +1355,31 @@ export class Torre524 {
       return true;
     }
 
-    // 2) Pilotando o Helicóptero de Luxo
+    // 2) Pilotando o Helicóptero de Luxo (t534: calibrado 100% + Dual-Stick analógico)
     if (this.heli.active) {
       const H = this.heli;
-      const fwd = -my;
-      const turn = -mx;
-      H.h += turn * dt * 1.9;
+      const ds = this.G && this.G.dualStick534 && this.G.dualStick534.active ? this.G.dualStick534 : null;
+      const hover = !!(ds && ds.hoverBrake);
+      const fwd = hover ? 0 : clamp((my || 0) + (ds ? ds.ly : 0), -1, 1);
+      const strafe = hover ? 0 : clamp(ds ? ds.lx : 0, -1, 1);
+      const yawIn = clamp((mx || 0) + (ds ? ds.rx : 0), -1, 1);
+      // Esquerda (yawIn < 0) => H.h aumenta (nariz gira para esquerda na tela); Direita (yawIn > 0) => H.h diminui (nariz gira para direita)
+      H.h -= yawIn * dt * 1.9;
 
       const maxSpd = 52;
       const sinH = Math.sin(H.h), cosH = Math.cos(H.h);
-      const targetVx = sinH * fwd * maxSpd;
-      const targetVz = cosH * fwd * maxSpd;
-      H.vx = lerp(H.vx, targetVx, clamp(dt * 3.0, 0, 1));
-      H.vz = lerp(H.vz, targetVz, clamp(dt * 3.0, 0, 1));
+      // Vetor direita da tela relativo ao nariz (sinH, 0, cosH) em Y-up: (-cosH, 0, sinH)
+      const targetVx = (sinH * fwd - cosH * strafe * 0.65) * maxSpd;
+      const targetVz = (cosH * fwd + sinH * strafe * 0.65) * maxSpd;
+      const damp = hover ? 6.5 : 3.2;
+      H.vx = lerp(H.vx, targetVx, clamp(dt * damp, 0, 1));
+      H.vz = lerp(H.vz, targetVz, clamp(dt * damp, 0, 1));
 
       const upPressed = H.keys.up || (input && input.jump);
       const dnPressed = H.keys.down;
-      const targetVy = upPressed ? 24 : dnPressed ? -22 : 0;
-      H.vy = lerp(H.vy, targetVy, clamp(dt * 3.6, 0, 1));
+      const climbIn = hover ? 0 : clamp((upPressed ? 1 : 0) - (dnPressed ? 1 : 0) + (ds ? ds.ry : 0), -1, 1);
+      const targetVy = climbIn >= 0 ? climbIn * 24 : climbIn * 22;
+      H.vy = lerp(H.vy, targetVy, clamp(dt * (hover ? 6.5 : 3.8), 0, 1));
 
       H.x = clamp(H.x + H.vx * dt, -1060, 1460);
       H.z = clamp(H.z + H.vz * dt, -1060, 1120);
@@ -1393,7 +1400,8 @@ export class Torre524 {
       if (H.y > 760) { H.y = 760; H.vy = 0; }
 
       H.pitch = lerp(H.pitch, fwd * 0.22, clamp(dt * 4, 0, 1));
-      H.roll = lerp(H.roll, turn * 0.28, clamp(dt * 4, 0, 1));
+      // Inclinação lateral (roll) coerente com a direção da curva/strafe (+rotation.z inclina para a direita da tela)
+      H.roll = lerp(H.roll, clamp(yawIn * 0.24 + strafe * 0.24, -0.34, 0.34), clamp(dt * 4.5, 0, 1));
 
       this.heliMesh.position.set(H.x, H.y, H.z);
       this.heliMesh.rotation.order = 'YXZ';
