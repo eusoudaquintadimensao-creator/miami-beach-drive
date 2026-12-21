@@ -131,7 +131,7 @@ export function baseGroundY(x, z) {
   if (landBase(x, z)) { if (x > 330 && x >= ISL.x0) return -(x - 330) * 0.011; return 0; }
   return -6;
 }
-export function isWaterDeep(x, z) { if (onBridge(x, z)) return bayBridgeHigh(x); const p = onPier(x, z); if (p) { if (p.over) return true; if (p.ramp && p.overY != null) { const ry = p.ramp[1] + (p.ramp[3] - p.ramp[1]) * clamp((x - p.ramp[0]) / (p.ramp[2] - p.ramp[0]), 0, 1); if (ry >= p.overY) return true; } return false; } return baseGroundY(x, z) < -1.2; } // t483/t506: píer/rampa alta e Ponte do Mar deixam barcos e jet skis passarem por baixo
+export function isWaterDeep(x, z, air = false) { if (onBridge(x, z)) return bayBridgeHigh(x); if (air) { if (landBase(x, z)) { if (x > 330 && x >= ISL.x0) return -(x - 330) * 0.011 < -1.2; return false; } return true; } const p = onPier(x, z); if (p) { if (p.over) return true; if (p.ramp && p.overY != null) { const ry = p.ramp[1] + (p.ramp[3] - p.ramp[1]) * clamp((x - p.ramp[0]) / (p.ramp[2] - p.ramp[0]), 0, 1); if (ry >= p.overY) return true; } return false; } return baseGroundY(x, z) < -1.2; } // t483/t506/mbdd45: píer/rampa alta, Ponte do Mar e jet ski no ar passam livres
 // t420: carro entra no mar raso pela praia (água até ~metade do carro); mais fundo que isso o carro para com suavidade
 export const CAR_WADE = 0.72, WADE_FLOOR = WATER_Y - CAR_WADE;
 export function wadeable(x, z) { if (!(x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1)) return false; const g = groundY(x, z); if (onPier(x, z)) { const u = underBridgeY(x, z); return u != null && u <= -0.3 && u >= WADE_FLOOR; } return g <= -0.3 && g >= WADE_FLOOR && !onBridge(x, z); } // t531
@@ -142,7 +142,7 @@ function sandUnderY(x) { return x > 330 ? -(x - 330) * 0.011 : 0; }
 export function underBridgeY(x, z) { const p = onPier(x, z); if (!p || !p.carUnder) return null; const s = sandUnderY(x); return pierTopY(p, x) - 0.45 - s >= BRIDGE_CLEAR ? s : null; }
 export function walkable(x, z) { return x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1 && groundY(x, z) > -0.45; }
 export function drivable(x, z) { const u = underBridgeY(x, z); if (u != null) return x > BOUNDS.x0 + 5 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1 && u > -0.3; return walkable(x, z) && groundY(x, z) > -0.3 && !onPier(x, z); } // t531
-export function boatable(x, z) { return x > BOUNDS.x0 && x < BOUNDS.x1 + 300 && z > BOUNDS.z0 - 200 && z < BOUNDS.z1 + 200 && isWaterDeep(x, z) && (!onBridge(x, z) || bayBridgeHigh(x)); } // t522: barcos passam sob o vão alto
+export function boatable(x, z, air = false) { return x > BOUNDS.x0 && x < BOUNDS.x1 + 300 && z > BOUNDS.z0 - 200 && z < BOUNDS.z1 + 200 && isWaterDeep(x, z, air) && (!onBridge(x, z) || bayBridgeHigh(x)); } // t522/mbdd45: barcos passam sob o vão alto e jet ski no ar salta píeres
 export function inSwamp(x, z) { if (inTrackZone(x, z)) return false; for (const p of POOLS) if ((x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r) return true; return false; }
 export function roadAt(x, z) { // via mais próxima (para o GPS e nomes de rua)
   let best = null, bd = 1e9;
@@ -194,6 +194,7 @@ export function collide(pos, r, boat = false, y = 0, skipRail = false) { // t522
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const a = grid.get(i + ',' + j);
     if (a) for (const b of a) {
+      if (b.off) continue;
       if (b.boatOnly && !boat) continue;
       if ((skipRail || boat) && b.rail) continue; // t522: barcos/jet skis/iates passam por baixo do guarda-corpo (a onda levantava o casco acima de y0)
       if (y > b.h) continue;
@@ -655,14 +656,14 @@ export function buildWorld(scene, Q) {
   // ---- marina
   {
     const ch = chunk(-220, 0); const wood = C(0x9a7652);
-    for (const p of PIERS.slice(0, 4)) { ch.misc.box((p.x0 + p.x1) / 2, 0.15, (p.z0 + p.z1) / 2, p.x1 - p.x0, 0.3, p.z1 - p.z0, wood); for (let x = p.x0 + 4; x < p.x1; x += 8) { ch.misc.box(x, -1, p.z0, 0.35, 2.4, 0.35, C(0x6b513a)); ch.misc.box(x, -1, p.z1, 0.35, 2.4, 0.35, C(0x6b513a)); } addBox(p.x0, p.z0, p.x1, p.z1, 100, true); }
+    for (const p of PIERS.slice(0, 4)) { SAND_DECKS.push({ x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, y: 0.3, pier: p, rails: false, boatBreak: true }); }
     // t418: o antigo bloco branco liso da marina virou a cabine de pintura drive-through (src/paintshop.js)
     LANDMARKS.push({ id: 'marina', name: 'Marina Solara', x: -264, z: 10, r: 26, look: [-200, 2, 10] });
     SPAWNS.boats.push({ x: -215, z: -50, h: Math.PI / 2 }, { x: -215, z: 70, h: Math.PI / 2 });
   }
   // iates decorativos (colisão só para barcos)
   const yachts = [];
-  for (const [x, z] of [[-200, -95], [-190, -8], [-230, 25], [-180, 55], [-235, -62], [-150, 120]]) { yachts.push([x, z]); addBox(x - 9, z - 3, x + 9, z + 3, 100, true); }
+  for (const [x, z] of [[-235, -95], [-235, -8], [-230, 25], [-235, 55], [-235, -62], [-150, 120]]) { yachts.push([x, z]); addBox(x - 9, z - 3, x + 9, z + 3, 3.2, true); }
   // ---- píer da praia (t419: baixo; o trecho sobre a areia é desenhado/quebrado por breakables.js)
   {
     const ch = chunk(420, -300); const p = PIERS[4]; const Y = PIER_Y, xw = PIER_SAND[1];
@@ -671,7 +672,7 @@ export function buildWorld(scene, Q) {
     for (const sd of [-1, 1]) ch.misc.box((xw + p.x1) / 2, Y + 0.55, -299 + sd * 2.9, p.x1 - xw, 0.1, 0.1, C(0xeeeeee));
     ch.misc.box(535, Y + 1.6, -299, 10, 3.5, 8, C(0x3fa8c8)); ch.misc.box(535, Y + 3.6, -299, 11, 0.5, 9, C(0xffffff));
     addBox(xw, -302.6, p.x1, -302.2, 1.8).rail = true; addBox(xw, -295.8, p.x1, -295.4, 1.8).rail = true; // t522: guarda-corpo do píer (pulando/na água passa por cima/baixo)
-    addBox(xw, -303, p.x1 + 2, -295, 100, true);
+    addBox(xw, -303, p.x1 + 2, -295, Y + 1.3, true);
     SAND_DECKS.push({ x0: PIER_SAND[0], x1: xw, z0: -302, z1: -296, y: Y, pier: p, rails: true });
     LANDMARKS.push({ id: 'pier', name: 'Píer da Praia', x: 500, z: -299, r: 16, look: [540, 3, -299] });
   }
