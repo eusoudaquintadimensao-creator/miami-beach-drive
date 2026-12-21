@@ -622,14 +622,21 @@ export class Agua523 {
       metalness: 0.65,
       roughness: 0.25,
     });
-    for (const s of [-4.4, 4.4]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 6.8, 8), frameMat);
-      post.position.set(s, 3.3, glassZ);
+    // Open-sky side pylons (no overhead crossbar, pushed wider, zero collision)
+    const capMat = new THREE.MeshStandardMaterial({
+      color: this.isNeon ? 0xff4fb8 : 0xffd23f,
+      emissive: this.isNeon ? 0xff4fb8 : 0xff9d00,
+      emissiveIntensity: 0.75,
+      roughness: 0.25,
+    });
+    for (const s of [-5.6, 5.6]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 3.6, 8), frameMat);
+      post.position.set(s, 1.8, glassZ);
       g.add(post);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), capMat);
+      cap.position.set(s, 3.7, glassZ);
+      g.add(cap);
     }
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(9.1, 0.22, 0.22), frameMat);
-    topBar.position.set(0, 6.75, glassZ);
-    g.add(topBar);
 
     const glassMat = new THREE.MeshStandardMaterial({
       map: getCityArtTex(artIdx, this.isNeon),
@@ -988,6 +995,7 @@ export class Agua523 {
     const def = JET_CIRCUITS[clamp(circuitIdx, 0, JET_CIRCUITS.length - 1)];
     const track = buildCircuitPath(def);
     this._clearRaceVisuals();
+    if (this.G.breaks && this.G.breaks.restoreMarinaDecks) this.G.breaks.restoreMarinaDecks();
 
     const coneStep = 22;
     const coneCount = Math.floor(track.L / coneStep);

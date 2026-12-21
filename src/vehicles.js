@@ -646,7 +646,8 @@ export class Vehicle {
     const px = this.x, pz = this.z;
     this.x += this.vx * dt; this.z += this.vz * dt;
     // limites de terreno
-    const ok = sp.boat ? (x, z) => boatable(x, z) : (x, z) => drivable(x, z) || wadeable(x, z); // t420: mar raso também
+    const airBoat = sp.boat && ((this.jy || 0) > 0.6 || (this.jvy || 0) > 3);
+    const ok = sp.boat ? (x, z) => boatable(x, z, airBoat) : (x, z) => drivable(x, z) || wadeable(x, z); // t420/mbdd45: mar raso e jet ski no ar
     let impact = 0;
     const cs = this.circles();
     if (!ok(this.x, this.z) || !ok(cs[0][0], cs[0][1]) || !ok(cs[1][0], cs[1][1])) {
@@ -656,7 +657,8 @@ export class Vehicle {
     let wallN = null;
     for (let k = 0; k < 2; k++) {
       const c = this.circles()[k]; const pos = { x: c[0], z: c[1] };
-      const hit = collide(pos, this.r, sp.boat, this.y + 0.3);
+      const effY = sp.boat ? Math.max(this.y, WATER_Y + 0.15 + (this.jy || 0)) : this.y;
+      const hit = collide(pos, this.r, sp.boat, effY + 0.3);
       if (hit) { const dx = pos.x - c[0], dz = pos.z - c[1]; this.x += dx; this.z += dz; impact = Math.max(impact, this.bounce(hit.x, hit.z)); if (k === 0 || !wallN) wallN = [hit.x, hit.z]; else wallN = [wallN[0] + hit.x, wallN[1] + hit.z]; }
     }
     // outros veículos

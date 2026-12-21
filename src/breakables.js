@@ -3,7 +3,7 @@
 // estilhaçam em tábuas e lascas (som de madeira estalando) e o carro segue quase sem perder velocidade. Tudo volta depois
 // (~45 s, ou antes quando sai de vista).
 import * as THREE from 'three';
-import { SAND_DECKS, groundY } from './world.js';
+import { SAND_DECKS, groundY, addBox, WATER_Y } from './world.js';
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -24,14 +24,27 @@ export class Breakables {
     if (CF) for (const S of [CF.tables, CF.chairs]) for (const p of S.list) { p.src = S; p.m = m4(); S.mesh.getMatrixAt(p.i, p.m); p.r = p.kind === 'mesa' ? 0.45 : 0.3; p.mass = p.kind === 'mesa' ? 0.975 : 0.99; p.col = new THREE.Color(1, 1, 1); if (S.mesh.instanceColor) S.mesh.getColorAt(p.i, p.col); this.reg(p); this.cafe.push(p); }
     // passarelas de madeira sobre a areia: um grupo por trecho de ~3 m (tábuas, pernas, guarda-corpo)
     this.wood = new THREE.MeshStandardMaterial({ color: 0xa88560, roughness: 0.85 }); this.post = new THREE.MeshStandardMaterial({ color: 0x6b513a, roughness: 0.9 }); this.railM = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5 });
+    this.marinaWood = new THREE.MeshStandardMaterial({ color: 0x9a7652, roughness: 0.85 });
+    this.marinaSecs = [];
     for (const d of SAND_DECKS) {
-      d.pier.holes = d.pier.holes || []; const n = Math.max(1, Math.round((d.x1 - d.x0) / 3)), w = (d.x1 - d.x0) / n, zl = d.z1 - d.z0, zc = (d.z0 + d.z1) / 2;
+      d.pier.holes = d.pier.holes || []; const step = d.boatBreak ? 4 : 3; const n = Math.max(1, Math.round((d.x1 - d.x0) / step)), w = (d.x1 - d.x0) / n, zl = d.z1 - d.z0, zc = (d.z0 + d.z1) / 2;
+      const np = d.boatBreak ? Math.max(3, Math.round(w / 0.85)) : Math.max(3, Math.round(w / 0.6)), pw = w / np;
+      const plGeo = new THREE.BoxGeometry(pw * 0.9, d.boatBreak ? 0.18 : 0.14, zl);
+      const poGeoMarina = d.boatBreak ? new THREE.BoxGeometry(0.35, 2.4, 0.35) : null;
+      const wMat = d.boatBreak ? this.marinaWood : this.wood;
       for (let k = 0; k < n; k++) {
-        const x0 = d.x0 + k * w, x1 = x0 + w; const g = new THREE.Group(); const np = Math.max(3, Math.round(w / 0.6)), pw = w / np;
+        const x0 = d.x0 + k * w, x1 = x0 + w; const g = new THREE.Group();
         const sec = { kind: 'tabua', x0, x1, z0: d.z0, z1: d.z1, x: (x0 + x1) / 2, z: zc, y: d.y, deck: d, g, planks: [] };
-        for (let j = 0; j < np; j++) { const pl = new THREE.Mesh(new THREE.BoxGeometry(pw * 0.9, 0.14, zl), this.wood); pl.position.set(x0 + (j + 0.5) * pw, d.y - 0.07, zc); pl.castShadow = pl.receiveShadow = true; g.add(pl); sec.planks.push(pl); }
-        for (const sd of [-1, 1]) { const gy = groundY(x0 + 0.3, zc + sd * (zl / 2 - 0.3)); const ph = d.y - Math.min(gy, d.y - 0.2) + 0.3; const po = new THREE.Mesh(new THREE.BoxGeometry(0.3, ph, 0.3), this.post); po.position.set(x0 + 0.3, d.y - ph / 2, zc + sd * (zl / 2 - 0.3)); g.add(po); sec.planks.push(po);
-          if (d.rails) { const rp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.0, 0.08), this.railM); rp.position.set(x0 + 0.3, d.y + 0.5, zc + sd * (zl / 2 + 0.1 - 0.2)); g.add(rp); const rb = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.1), this.railM); rb.position.set(x0 + w / 2, d.y + 1.0, zc + sd * (zl / 2 - 0.1)); g.add(rb); sec.planks.push(rp, rb); } }
+        for (let j = 0; j < np; j++) { const pl = new THREE.Mesh(plGeo, wMat); pl.position.set(x0 + (j + 0.5) * pw, d.y - 0.08, zc); pl.castShadow = pl.receiveShadow = true; g.add(pl); sec.planks.push(pl); }
+        for (const sd of [-1, 1]) {
+          if (d.boatBreak) {
+            const po = new THREE.Mesh(poGeoMarina, this.post); po.position.set(x0 + 0.3, -1.0, zc + sd * (zl / 2 - 0.15)); g.add(po); sec.planks.push(po);
+          } else {
+            const gy = groundY(x0 + 0.3, zc + sd * (zl / 2 - 0.3)); const ph = d.y - Math.min(gy, d.y - 0.2) + 0.3; const po = new THREE.Mesh(new THREE.BoxGeometry(0.3, ph, 0.3), this.post); po.position.set(x0 + 0.3, d.y - ph / 2, zc + sd * (zl / 2 - 0.3)); g.add(po); sec.planks.push(po);
+            if (d.rails) { const rp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.0, 0.08), this.railM); rp.position.set(x0 + 0.3, d.y + 0.5, zc + sd * (zl / 2 + 0.1 - 0.2)); g.add(rp); const rb = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.1), this.railM); rb.position.set(x0 + w / 2, d.y + 1.0, zc + sd * (zl / 2 - 0.1)); g.add(rb); sec.planks.push(rp, rb); }
+          }
+        }
+        if (d.boatBreak) { sec.boatBox = addBox(x0, d.z0, x1, d.z1, d.y + 1.1, true); this.marinaSecs.push(sec); }
         scene.add(g); this.secs.push(sec); this.reg(sec);
       }
     }
@@ -49,7 +62,38 @@ export class Breakables {
   near(x, z, r) { const out = new Set(), c = this.cell; for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) { const a = this.grid.get(this.key(i, j)); if (a) for (const o of a) if (!o.down) out.add(o); } return out; }
   // chamado ANTES da física do carro (como as palmeiras): o que estiver no caminho quebra e não segura o carro
   check(v, dt) {
-    if (!v || v.spec.boat || v.spec.air || v.type === 'heli' || v.type === 'plane') return 0;
+    if (!v || v.spec.air || v.type === 'heli' || v.type === 'plane') return 0;
+    if (v.spec.boat) {
+      const spd = Math.hypot(v.vx || 0, v.vz || 0);
+      const effSpd = Math.max(spd, Math.abs(v.vf || 0));
+      if (effSpd < 0.8) return 0;
+      const r = (v.spec.w || 1.6) * 0.5 + 1.2;
+      const fx = Math.sin(v.h || 0), fz = Math.cos(v.h || 0);
+      const dtLook = Math.max(dt, 0.05);
+      const probes = [
+        [v.x, v.z],
+        [v.x + fx * 2.2, v.z + fz * 2.2],
+        [v.x + fx * 4.4, v.z + fz * 4.4],
+        [v.x + (v.vx || 0) * dtLook * 1.5, v.z + (v.vz || 0) * dtLook * 1.5],
+        [v.x + (v.vx || 0) * dtLook * 3.0, v.z + (v.vz || 0) * dtLook * 3.0],
+      ];
+      let n = 0;
+      for (const [ax, az] of probes) {
+        for (const o of this.near(ax, az, r + 5)) {
+          if (o.kind !== 'tabua' || !o.deck.boatBreak || o.down) continue;
+          if (ax > o.x0 - r - 1.5 && ax < o.x1 + r + 1.5 && az > o.z0 - r - 1.5 && az < o.z1 + r + 1.5) {
+            const cx = ax;
+            for (const s of this.marinaSecs) {
+              if (!s.down && s.deck === o.deck && Math.abs(s.x - cx) <= 6.8) {
+                this.breakDeck(s, v, Math.max(effSpd, 10), s === o);
+                n++;
+              }
+            }
+          }
+        }
+      }
+      return n;
+    }
     const spd = Math.hypot(v.vx || 0, v.vz || 0); if (spd < 1.2) return 0;
     const r = (v.spec.w || 1.8) * 0.5 + 0.2; let n = 0; const circ = v.circles ? v.circles() : [[v.x, v.z]];
     for (const look of [0.15, 1, 2.2]) for (const c of circ) {
@@ -110,22 +154,36 @@ export class Breakables {
     G.audio && G.audio.clatter && G.audio.clatter(Math.min(16, spd), o.kind); G.shake && G.shake(light ? 0.05 : 0.08);
     G.onBreak && G.onBreak(o);
   }
-  breakDeck(s, v, spd) {
+  breakDeck(s, v, spd, primary = true) {
+    if (s.down) return;
     const G = this.G; s.down = true; s.t = 0; this.count.tabua++; s.deck.pier.holes.push(s); s.g.visible = false;
-    const [fx, fz] = this.dir(v, spd);
-    for (const p of s.planks) { // cada tábua vira um pedaço que voa e fica caída na areia até voltar
+    if (s.boatBox) s.boatBox.off = true;
+    const vspd = Math.hypot(v.vx || 0, v.vz || 0);
+    const [fx, fz] = vspd > 0.5 ? [v.vx / vspd, v.vz / vspd] : [Math.sin(v.h || 0), Math.cos(v.h || 0)];
+    const isBoat = !!(v && v.spec && v.spec.boat);
+    for (const p of s.planks) { // cada tábua vira um pedaço que voa e fica caída até voltar
+      if (this.planks.length >= 72) { const old = this.planks.shift(); if (old && old.m) this.scene.remove(old.m); }
       const m = new THREE.Mesh(p.geometry, p.material); m.position.copy(p.position); m.castShadow = true; this.scene.add(m);
-      this.planks.push({ s, m, vx: fx * (spd * 0.45 + Math.random() * 3) + (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 4 + spd * 0.12, vz: fz * (spd * 0.45 + Math.random() * 3) + (Math.random() - 0.5) * 4, wx: (Math.random() - 0.5) * 9, wy: (Math.random() - 0.5) * 6, wz: (Math.random() - 0.5) * 9, rest: false });
+      this.planks.push({ s, m, vx: fx * (spd * 0.45 + Math.random() * 3) + (Math.random() - 0.5) * 4, vy: 2.2 + Math.random() * 4.2 + spd * 0.12, vz: fz * (spd * 0.45 + Math.random() * 3) + (Math.random() - 0.5) * 4, wx: (Math.random() - 0.5) * 9, wy: (Math.random() - 0.5) * 6, wz: (Math.random() - 0.5) * 9, rest: false });
     }
-    for (let k = 0; k < 22; k++) this.bit('lasca', s.x + (Math.random() - 0.5) * (s.x1 - s.x0), s.y, s.z + (Math.random() - 0.5) * (s.z1 - s.z0), fx * (3 + Math.random() * 5) + (Math.random() - 0.5) * 5, 2 + Math.random() * 4, fz * (3 + Math.random() * 5) + (Math.random() - 0.5) * 5, 1.6);
-    this.slow(v, 0.985); if ((v.y || 0) > 0.4) v.y = Math.max(groundY(v.x, v.z), 0);
-    G.audio && G.audio.crack && G.audio.crack(Math.min(16, spd)); G.shake && G.shake(0.12);
+    const nBits = primary ? 22 : 10;
+    for (let k = 0; k < nBits; k++) this.bit('lasca', s.x + (Math.random() - 0.5) * (s.x1 - s.x0), s.y, s.z + (Math.random() - 0.5) * (s.z1 - s.z0), fx * (3 + Math.random() * 5) + (Math.random() - 0.5) * 5, 2 + Math.random() * 4, fz * (3 + Math.random() * 5) + (Math.random() - 0.5) * 5, 1.6);
+    if (isBoat) {
+      if (primary) {
+        for (let k = 0; k < 10; k++) this.bit('agua', s.x + (Math.random() - 0.5) * 4, WATER_Y + 0.1, s.z + (Math.random() - 0.5) * 3, fx * 4 + (Math.random() - 0.5) * 5, 2.5 + Math.random() * 3.5, fz * 4 + (Math.random() - 0.5) * 5, 0.9);
+      }
+    } else {
+      this.slow(v, 0.985); if ((v.y || 0) > 0.4) v.y = Math.max(groundY(v.x, v.z), 0);
+    }
+    if (primary) {
+      G.audio && G.audio.crack && G.audio.crack(Math.min(16, spd)); G.shake && G.shake(isBoat ? 0.14 : 0.12);
+    }
     G.onBreak && G.onBreak(s);
   }
   blocked(o) { const G = this.G; const x0 = (o.x0 ?? o.x) - 3, x1 = (o.x1 ?? o.x) + 3, z0 = (o.z0 ?? o.z) - 3, z1 = (o.z1 ?? o.z) + 3; for (const v of G.vehicles) if (v.x > x0 && v.x < x1 && v.z > z0 && v.z < z1) return true; const p = G.player; return p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1; }
   restore(o) {
     o.down = false; const S = o.src;
-    if (o.kind === 'tabua') { o.g.visible = true; const H = o.deck.pier.holes; const i = H.indexOf(o); if (i >= 0) H.splice(i, 1); for (let k = this.planks.length - 1; k >= 0; k--) if (this.planks[k].s === o) { this.scene.remove(this.planks[k].m); this.planks.splice(k, 1); } return; }
+    if (o.kind === 'tabua') { o.g.visible = true; if (o.boatBox) o.boatBox.off = false; const H = o.deck.pier.holes; const i = H.indexOf(o); if (i >= 0) H.splice(i, 1); for (let k = this.planks.length - 1; k >= 0; k--) if (this.planks[k].s === o) { this.scene.remove(this.planks[k].m); this.planks.splice(k, 1); } return; }
     S.mesh.setMatrixAt(o.i, o.m); S.mesh.instanceMatrix.needsUpdate = true;
     if (o.kind === 'poste' && S.heads) { S.heads.setMatrixAt(o.i, o.hm); S.heads.instanceMatrix.needsUpdate = true; if (S.glowGeo && o.gy !== undefined) { const a = S.glowGeo.attributes.position; a.setY(o.i, o.gy); a.needsUpdate = true; } }
     if (o.kind === 'sinal') { o.bulbs.forEach((b, k) => S.bulbs.setMatrixAt(b, o.bm[k])); S.bulbs.instanceMatrix.needsUpdate = true; }
@@ -141,7 +199,7 @@ export class Breakables {
       this.applyFall(f); }
     // tábuas voando
     for (const p of this.planks) { if (p.rest) continue; p.vy -= 14 * dt; const m = p.m; m.position.x += p.vx * dt; m.position.y += p.vy * dt; m.position.z += p.vz * dt; m.rotation.x += p.wx * dt; m.rotation.y += p.wy * dt; m.rotation.z += p.wz * dt;
-      const gy = groundY(m.position.x, m.position.z) + 0.07; if (m.position.y < gy) { m.position.y = gy; if (Math.abs(p.vy) > 2.5) { p.vy = -p.vy * 0.3; p.vx *= 0.5; p.vz *= 0.5; p.wx *= 0.5; p.wz *= 0.5; } else { p.rest = true; m.rotation.x = Math.round(m.rotation.x / Math.PI) * Math.PI; m.rotation.z = Math.round(m.rotation.z / Math.PI) * Math.PI; } } }
+      const gy = Math.max(groundY(m.position.x, m.position.z), WATER_Y - 0.12) + 0.07; if (m.position.y < gy) { m.position.y = gy; if (Math.abs(p.vy) > 2.5) { p.vy = -p.vy * 0.3; p.vx *= 0.5; p.vz *= 0.5; p.wx *= 0.5; p.wz *= 0.5; } else { p.rest = true; m.rotation.x = Math.round(m.rotation.x / Math.PI) * Math.PI; m.rotation.z = Math.round(m.rotation.z / Math.PI) * Math.PI; } } }
     // volta: ~45 s, ou ≥ 8 s se longe da câmera
     const all = this.secs.filter(s => s.down).concat(this.fall.map(f => f.o));
     for (const o of all) { o.t = (o.t || 0) + dt / (o.kind === 'tabua' ? 1 : 1); const far = camPos ? Math.hypot(camPos.x - (o.x), camPos.z - (o.z)) > 90 : false; if ((o.t > 45 || (o.t > 8 && far)) && !this.blocked(o)) this.restore(o); }
@@ -158,5 +216,6 @@ export class Breakables {
   }
   // t420: borrifo de água (carro no mar raso)
   splash(x, y, z, vx, vz, n = 8) { for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, r = 0.3 + Math.random() * 0.8; this.bit('agua', x + Math.cos(a) * r, y + 0.1, z + Math.sin(a) * r, vx * 0.3 + Math.cos(a) * (1.5 + Math.random() * 2.5), 2 + Math.random() * 3.5, vz * 0.3 + Math.sin(a) * (1.5 + Math.random() * 2.5), 0.8); } }
+  restoreMarinaDecks() { for (const s of this.marinaSecs) if (s.down) this.restore(s); }
   respawnAll() { for (const o of this.secs.filter(s => s.down).concat(this.fall.map(f => f.o))) this.restore(o); this.bits = []; }
 }
