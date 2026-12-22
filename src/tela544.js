@@ -101,7 +101,7 @@ export class Tela544 {
       if (o.top > H * 0.6 || o.bottom < 0) return;
       obs.push(o);
     };
-    for (const e of document.body.querySelectorAll('#topR, #topR *, #money, #fol, #clock, #topBar, #edgeCol, #bClean, #bEye2, #bEye3, #eyeMenu, #mapw, #bPause, #qMore, .solNote, #say, #toast, #note, [id*="torres" i][id$="Btn" i], [id*="t539"], #t88TpBtn, #sair543')) add(e);
+    for (const e of document.body.querySelectorAll('#topR, #topR *, #money, #fol, #clock, #topBar, #edgeCol, #bClean, #bEye2, #bEye3, #eyeMenu, #mapw, #bPause, #qMore, .solNote, #say, #toast, #note, [id*="torres" i][id$="Btn" i], [id*="t539"], #t88TpBtn, #sair543, #d558Hud, #d558Invite')) add(e);
     for (const e of document.body.querySelectorAll('#hud button, #hud a, #hud [role="button"], body > button')) add(e);
     const gap = 6;
     const hits = (r) => obs.some((o) => Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1);
