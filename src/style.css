@@ -1166,3 +1166,14 @@ body.clean #drvTiltCal,body.pintOpen #drvTiltCal,body.pintBusy #drvTiltCal{displ
 
 /* t531: celular deitado — player do Suno à esquerda da coluna de botões da direita (⏸, moedas) */
 @media (orientation: landscape) and (max-height: 500px) { body.touch #sunoRadio{right:calc(var(--sar,0px) + 128px);bottom:auto;top:calc(var(--sat,0px) + 82px);} }
+
+/* t556: no carro (toque) o N Neutro fica diretamente abaixo do R Ré, alinhado na mesma coluna; a coluna da direita sobe para abrir espaço acima da barra de gestos */
+body.driving.touch .drvRight{bottom:calc(var(--edgeB) + 50px)!important}
+body.driving.touch #btns #bNeutral,body.driving.touch #bNeutral{position:fixed!important;left:auto!important;right:calc(var(--sar) + 19px)!important;bottom:var(--edgeB)!important;top:auto!important;width:42px!important;height:42px!important}
+body.driving.touch.land #btns #bNeutral,body.driving.touch.land #bNeutral{right:calc(var(--sar) + 17px)!important}
+/* t556: Buzina Cristal sai de cima do acelerador (VEL) e do N — fica logo acima do VEL, à esquerda; no computador vai para a direita do minimapa */
+#vidro531HornBtn{left:calc(var(--sal, 0px) + 8px)!important;right:auto!important;top:auto!important;bottom:calc(var(--edgeB, 60px) + 128px)!important}
+body:not(.touch) #vidro531HornBtn{left:calc(var(--sal, 0px) + 248px)!important;bottom:calc(var(--sab, 0px) + 192px)!important}
+/* t556: ⏸/↩ não descem por cima de Sair/Freio/Ré/N quando o recado da Solara empurra o alto (Neon: faixa com o rosto da Solara); no celular deitado a coluna ⏸/↩ vai para a esquerda da coluna da direita, liberada pela subida dos botões */
+body.driving #edgeCol{translate:0px 0px!important}
+body.driving.touch.land #edgeCol{right:calc(var(--sar, 0px) + 126px)!important}
