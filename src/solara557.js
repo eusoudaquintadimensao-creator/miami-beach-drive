@@ -259,11 +259,12 @@ const KB = deepFreeze([
   {
     id: 'corridas',
     badge: 'CORRIDAS',
-    audio: 'corridas',
+    audioSolara: 'corridas',
+    audioNeon: 'corridas-neon',
     phrases: ['quantas corridas tem', 'quais corridas tem', 'quais sao as corridas', 'como fazer corrida', 'corrida de drift', 'corrida de barco', 'corrida de aviao'],
     keywords: ['corrida', 'corridas', 'corida', 'coridas', 'racha', 'rachas', 'circuito', 'sprint', 'regata', 'drift', 'aerocorrida', 'autodromo', 'pista', 'pistas', 'campeonato', 'competicao', 'quantas'],
-    solara: 'Solara Bay conta com mais de 100 corridas de rua e rachas (como Sprint da Orla Dourada, Sprint Ocean Drive, Circuito das Palmeiras, Anel Completo da Ilha, Desafio da Ponte do Mar e Racha das Duas Pontes), 10+ provas de Drift (Curva da Orla Sul, Serpentina Beira-Mar Norte, Grande Circuito Drift Noturno), regatas de lancha e Jet Ski na baía (Circuito Recife Dourado, Copa Maré Alta, Raia das Lanchas, Copa Jet Maré) e 10 corridas aéreas de avião (como Espiral da Mega Torre 582m e Grand Tour Solara 2088)!',
-    neon: 'Neon Distrito 2088 tem mais de 100 corridas de rua e rachas, 10+ provas de Drift, regatas de lancha e Jet Ski na baía, 10 corridas de avião e mais 20 Aerocorridas 2088 exclusivas no céu (como Slalom das 8 Torres 2088, Desafio Ponte Violeta, Espiral do Farol de Lúmen, Cúpula das 8 Torres 500m e Grand Prix Solara 2126)!',
+    solara: 'Solara Bay conta com mais de 100 corridas de rua e rachas (como Sprint da Orla Dourada, Sprint Ocean Drive, Circuito das Palmeiras, Anel Completo da Ilha, Desafio da Ponte do Mar e Racha das Duas Pontes), 20 provas de Drift: as 10 clássicas (Curva da Orla Sul, Serpentina Beira-Mar Norte, Grande Circuito Drift Noturno) e 10 novas corridas de drift de rua, cada uma numa rua diferente, com cones, arcos luminosos e barreiras nas ruas transversais, regatas de lancha e Jet Ski na baía (Circuito Recife Dourado, Copa Maré Alta, Raia das Lanchas, Copa Jet Maré) e 10 corridas aéreas de avião (como Espiral da Mega Torre 582m e Grand Tour Solara 2088)!',
+    neon: 'Neon Distrito 2088 tem mais de 100 corridas de rua e rachas, 20 provas de Drift, incluindo 10 novas corridas de drift de rua 2088, cada uma numa rua diferente, com cones, arcos luminosos e barreiras nas ruas transversais, regatas de lancha e Jet Ski na baía, 10 corridas de avião e mais 20 Aerocorridas 2088 exclusivas no céu (como Slalom das 8 Torres 2088, Desafio Ponte Violeta, Espiral do Farol de Lúmen, Cúpula das 8 Torres 500m e Grand Prix Solara 2126)!',
   },
   {
     id: 'missoes',
@@ -783,7 +784,7 @@ export class Solara557 {
 
   obstacles(ignoreEl) {
     const out = [], W = window.innerWidth, H = window.innerHeight;
-    const sel = 'button, a, input, select, canvas, [role=button], .solNote, #stick, #knob, #stickZone, #volante541, #mapw, #topR, #topBar, #edgeCol, #bPause, #sair543, #fs544, #solara553Card, #area, #vida489Hud, #spd, #toast, #note, #prompt, #radio, #radioSub, #mis, #say, #big, #btns, [id$="Hud"], [id$="Tip"], [id$="Card"], [id$="Prompt"], [id$="Hint"]';
+    const sel = 'button, a, input, select, canvas, [role=button], .solNote, #stick, #knob, #stickZone, #volante541, #mapw, #topR, #topBar, #edgeCol, #bPause, #sair543, #fs544, #solara553Card, #area, #vida489Hud, #spd, #toast, #note, #prompt, #radio, #radioSub, #mis, #say, #big, #btns, [id$="Hud"], [id$="Tip"], [id$="Card"], [id$="Prompt"], [id$="Hint"], #d558Invite, #d558Hud, #d558Result';
     const all = document.body.querySelectorAll(sel);
     for (const e of all) {
       if (e === ignoreEl || (ignoreEl && ignoreEl.contains(e)) || e.id === 'c') continue;

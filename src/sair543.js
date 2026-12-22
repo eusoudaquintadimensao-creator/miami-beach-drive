@@ -82,7 +82,7 @@ export class Sair543 {
 
   obstacles() {
     const out = [], W = innerWidth, H = innerHeight;
-    const all = document.body.querySelectorAll('button, a, input, select, canvas, [role=button], .solNote, #stick, #knob, #stickZone, #mapw, #topR, #area, #vida489Hud, #spd, #toast, #note, #prompt, #radio, #radioSub, #mis, #say, #big, [id$="Hud"], [id$="Tip"], [id$="Card"], [id$="Prompt"], [id$="Hint"]');
+    const all = document.body.querySelectorAll('button, a, input, select, canvas, [role=button], .solNote, #stick, #knob, #stickZone, #mapw, #topR, #area, #vida489Hud, #spd, #toast, #note, #prompt, #radio, #radioSub, #mis, #say, #big, [id$="Hud"], [id$="Tip"], [id$="Card"], [id$="Prompt"], [id$="Hint"], #d558Invite, #d558Hud, #d558Result');
     for (const e of all) {
       if (e === this.btn || this.btn.contains(e) || this.dlg.contains(e) || e.id === 'c') continue;
       if (e.closest('#start, #loader, #ldSol, #sair543Dlg')) continue;
