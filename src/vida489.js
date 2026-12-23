@@ -139,14 +139,15 @@ export class Vida489 {
   // ---------------------------------------------------------------- quadro a quadro
   update(dt, t, camera) {
     const G = this.G, p = G.player; if (!p) return; this.cool = Math.max(0, this.cool - dt);
-    // energia: correr a pé gasta, andar/parado recupera devagar; sem energia = sem correr até recuperar 20%
+    // energia: correr a pé gasta, andar/parado recupera devagar; t562: sem energia não bloqueia mais a corrida
     // t532: depois de comer, a saciedade fica cheia por SAT_FULL s (nada cai); depois o gasto fica 4x mais lento enquanto FED_TIME durar;
     // sem ter comido, volta ao ritmo normal. Os relógios andam em tempo real de jogo (correndo, nadando, dirigindo ou parado).
     const st = this.st; st.sat = Math.max(0, (st.sat || 0) - dt); st.fed = Math.max(0, (st.fed || 0) - dt);
     if (!p.vehicle) { const sp = Math.hypot(p.vx || 0, p.vz || 0);
       if (sp > 5.2) { if (st.sat > 0) st.e = 100; else st.e = Math.max(0, st.e - dt * (st.fed > 0 ? RUN_DRAIN_FED : RUN_DRAIN)); }
       else st.e = Math.min(100, st.e + dt * 0.35); }
-    if (this.st.e <= 1 && !G.tired) { G.tired = true; this.toast('😮‍💨 Sem energia para correr — coma algo nas lanchonetes da orla ⚡', 3000); } else if (G.tired && this.st.e > 20) G.tired = false;
+    // t562: ficar sem comer/sem energia não deixa o avatar cansado nem lento — a corrida continua liberada (a barra segue só como indicador)
+    if (G.tired) G.tired = false;
     this._lt = (this._lt || 0) + dt; if (this._lt > 0.2) { this._lt = 0; this.layout(); } this._et = (this._et || 0) + dt; if (this._et > 1) { this._et = 0; this.draw(); this.applyLook(false); this.layout(); }
     this._sv = (this._sv || 0) + dt; if (this._sv > 10) { this._sv = 0; this.save(); }
     // moedas das lojas: giram, aparecem só perto, voltam depois de 10 min

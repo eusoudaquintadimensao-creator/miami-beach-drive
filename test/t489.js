@@ -24,7 +24,7 @@ const [,, W = 1280, H = 720, out = 'd'] = process.argv; const sleep = ms => new 
   await shot(out + '-loja-moedas');
   // energia: zera → cansado; comer no café → recarrega
   const en = await ev(() => { const G = window.__G, V = MBD.nov().get('vida'); V.st.e = 0; MBD.sim(0.3, 1 / 20); const tired = G.tired; G.save.money = 500; V.st.c = 300; const E = G.estab || G.estabs; const s = E.shops.find(s => s.id === 'cafe'); E.cool = 0; E.order(s); MBD.sim(0.3, 1 / 20); return { tired, e: Math.round(V.st.e), after: G.tired, bar: document.querySelector('#vida489Hud .ve i').style.width }; });
-  ck('energia zerada = sem correr; comida recarrega a barra', en.tired === true && en.e >= 29 && en.after === false, en);
+  ck('t562: energia zerada NÃO cansa nem impede correr; comida recarrega a barra', en.tired === false && en.e >= 29 && en.after === false, en);
   // lanchonete energia + barbearia existem e entram
   const bb = await ev(() => { const G = window.__G, V = MBD.nov().get('vida'); const E = G.estab || G.estabs; const s = E.shops.find(s => s.id === 'energia'); E.cool = 0; E.enter(s); MBD.sim(0.5, 1 / 20); V.st.e = 10; V.st.c = 300; E.cool = 0; E.order(s); const e2 = Math.round(V.st.e);
     const b = E.shops.find(s => s.id === 'barbearia'); E.enter(b); MBD.sim(0.6, 1 / 20); const here = E.here && E.here.id; E.act(); const open = !document.getElementById('vida489Card').hidden; const n = document.querySelectorAll('#vida489Card button[data-k="hair"]').length;
