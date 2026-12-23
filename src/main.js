@@ -790,7 +790,7 @@ function updatePlayer(dt) {
   G.engine = null; G.skid = 0;
   // física a pé: aceleração e inércia, giro suave, degraus, rampas, pulo com gravidade e sem atravessar paredes
   if (G.talk.cur || G.mirrorLock) { mx = my = 0; mag = 0; }
-  const run = (!!G.sprintOn || keys.has('ShiftLeft') || keys.has('ShiftRight')) && !G.tired; // t489/t517
+  const run = (!!G.sprintOn || keys.has('ShiftLeft') || keys.has('ShiftRight')); // t489/t517 · t562: sem energia/sem comer NÃO impede correr
   const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw), rx = -fz, rz = fx;
   let dx = fx * my + rx * mx, dz = fz * my + rz * mx; const dl = Math.hypot(dx, dz);
   // t412: entrar no mar andando — água rasa freia (até a cintura), funda = nadar (cabeça para fora)
@@ -799,7 +799,7 @@ function updatePlayer(dt) {
   const wDepth = waterAt(p.x, p.z) ? WATER_Y - surfaceY(p.x, p.z) : 0; const inSea = waterAt(p.x, p.z) && p.y < WATER_Y + 0.4;
   p.inWater = inSea; p.swim = inSea && wDepth >= swimD - 0.05; p.wade = inSea && !p.swim ? clamp(wDepth / swimD, 0, 1) : 0;
   const waterK = p.swim ? 0.5 : inSea ? clamp(1 - p.wade * 0.5, 0.5, 1) : 1;
-  const maxS = (fromStick ? mag * (run ? 7.8 : 4.2) : (mag > 0 ? (run ? 7.8 : 4.2) : 0)) * G.gifts.speedK() * (G.wardrobe ? G.wardrobe.speedK() : 1) * waterK;
+  const maxS = (fromStick ? mag * (run ? 9.4 : 4.2) : (mag > 0 ? (run ? 9.4 : 4.2) : 0)) * G.gifts.speedK() * (G.wardrobe ? G.wardrobe.speedK() : 1) * waterK;
   p.vx = p.vx || 0; p.vz = p.vz || 0;
   let tvx = 0, tvz = 0; if (dl > 0.05) { dx /= dl; dz /= dl; tvx = dx * maxS; tvz = dz * maxS; }
   // virada brusca correndo: freia um pouco antes de mudar de direção (inércia)
