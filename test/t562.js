@@ -59,13 +59,16 @@ async function measure(page, { run, shift, e, tired }) {
 function uiCheck() {
   const vis = (e) => { if (!e || e.hidden) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.08) return false; const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3; };
   const ids = ['p517Sprint', 'p517Board', 'vida489Hud', 'stick', 'btns', 'topBar', 'topR', 'mapw', 'bPause', 'sair543'];
-  const els = ids.map(id => [id, document.getElementById(id)]).filter(([, e]) => vis(e));
+  // t562: contêineres como #vida489Hud ocupam a largura toda mas são transparentes — mede só os filhos visíveis (o que aparece na tela)
+  const rectsOf = (e) => { const kids = [...e.children].filter(vis); return kids.length ? kids.map(k => k.getBoundingClientRect()) : [e.getBoundingClientRect()]; };
+  const els = ids.map(id => [id, document.getElementById(id)]).filter(([, e]) => vis(e)).map(([id, e]) => [id, e, rectsOf(e)]);
   const hits = [], out = [];
-  for (const [id, e] of els) { const r = e.getBoundingClientRect(); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(id); }
+  for (const [id, , rs] of els) for (const r of rs) { if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(id); }
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
-    const [a, ea] = els[i], [b, eb] = els[j]; if (ea.contains(eb) || eb.contains(ea)) continue;
-    const ra = ea.getBoundingClientRect(), rb = eb.getBoundingClientRect();
-    if (ra.left < rb.right - 2 && ra.right > rb.left + 2 && ra.top < rb.bottom - 2 && ra.bottom > rb.top + 2) hits.push(a + '/' + b);
+    const [a, ea, ras] = els[i], [b, eb, rbs] = els[j]; if (ea.contains(eb) || eb.contains(ea)) continue;
+    let hit = false;
+    for (const ra of ras) for (const rb of rbs) if (ra.left < rb.right - 2 && ra.right > rb.left + 2 && ra.top < rb.bottom - 2 && ra.bottom > rb.top + 2) hit = true;
+    if (hit) hits.push(a + '/' + b);
   }
   return { visible: els.map(x => x[0]), outOfScreen: out, hits };
 }
