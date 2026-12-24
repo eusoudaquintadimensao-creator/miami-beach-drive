@@ -7,7 +7,8 @@
 import { clamp } from './util.js';
 
 export const DRIVE_KEY = 'mbd-dirigir-v1';
-const MODES = ['tocar', 'inclinar', 'volante'];
+const MODES = ['tocar', 'inclinar', 'volante', 'bigtruck']; // t581: 4ª opção Estilo Big Truck
+const isTocar = (m) => m === 'tocar' || m === 'bigtruck'; // t581: no Estilo Big Truck o toque dirige igual ao Tocar
 const DEAD = 0.14;
 
 function $(id) { return document.getElementById(id); }
@@ -19,6 +20,7 @@ function save(s) { try { localStorage.setItem(DRIVE_KEY, JSON.stringify({ mode: 
 const SVG = {
   tocar: `<svg viewBox="0 0 88 72" aria-hidden="true"><rect x="32" y="10" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="35" y="14" width="18" height="32" rx="1.5" fill="currentColor" opacity=".18"/><circle cx="44" cy="49" r="1.6" fill="currentColor"/><path d="M22 34c-6 2-10 10-8 16 1.5 4 6 8 12 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M18 42l-6 2 3 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 34c6 2 10 10 8 16-1.5 4-6 8-12 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M70 42l6 2-3 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   inclinar: `<svg viewBox="0 0 88 72" aria-hidden="true"><g transform="rotate(-26 44 36)"><rect x="30" y="8" width="28" height="52" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="34" y="13" width="20" height="36" rx="1.5" fill="currentColor" opacity=".18"/><circle cx="44" cy="55" r="1.7" fill="currentColor"/></g><path d="M14 48c6-10 10-14 16-16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2 3"/><path d="M74 20c-6 10-10 14-16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2 3"/><path d="M18 38l-6 8 10 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 30l6-8-10-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  bigtruck: `<svg viewBox="0 0 88 72" aria-hidden="true"><path d="M8 40V27c0-3 2-5 5-5h20l8-9h22c3 0 5 2 6 4l4 9h5c3 0 5 2 5 5v9H8z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M43 25h22l3 7H43z" fill="currentColor" opacity=".2"/><circle cx="25" cy="48" r="11" fill="none" stroke="currentColor" stroke-width="3.4"/><circle cx="25" cy="48" r="3.5" fill="currentColor"/><circle cx="66" cy="48" r="11" fill="none" stroke="currentColor" stroke-width="3.4"/><circle cx="66" cy="48" r="3.5" fill="currentColor"/></svg>`,
   volante: `<svg viewBox="0 0 88 72" aria-hidden="true"><circle cx="44" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="44" cy="38" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M22 38h16M50 38h16M44 14v12" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M28 54c4 6 10 9 16 9s12-3 16-9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="68" cy="18" r="5" fill="currentColor" opacity=".85"/></svg>`
 };
 
@@ -267,7 +269,8 @@ export const DriveUI = {
     const caps = {
       tocar: { t: 'Tocar', p: 'TOQUE e SEGURE na esquerda ou direita para DIRIGIR' },
       inclinar: { t: 'Inclinar', p: 'Incline o telefone para os lados para esterçar. Calibre na posição em que você joga.' },
-      volante: { t: 'Volante virtual', p: 'Arraste o volante na tela com o dedo para virar. Solte para endireitar.' }
+      volante: { t: 'Volante virtual', p: 'Arraste o volante na tela com o dedo para virar. Solte para endireitar.' },
+      bigtruck: { t: 'Estilo Big Truck', p: 'Qualquer carro dirige como o Big Truck: esterço com peso, curvas firmes e arrancada forte. Toque como no Tocar.' }
     };
     box.innerHTML = MODES.map(m => `<button type="button" class="dsCard${this.mode === m ? ' sel' : ''}" data-mode="${m}" aria-pressed="${this.mode === m}">
       <div class="dsIcon">${SVG[m]}</div><h3>${caps[m].t}</h3><p>${caps[m].p}</p></button>`).join('');
@@ -293,18 +296,18 @@ export const DriveUI = {
     this.persist();
     this._applyModeClass();
     this._renderCards();
-    if (this.G && this.G.ui && fromUser) this.G.ui.toast('Direção: <b>' + (m === 'tocar' ? 'Tocar' : m === 'inclinar' ? 'Inclinar' : 'Volante virtual') + '</b>', 1600);
+    if (this.G && this.G.ui && fromUser) this.G.ui.toast('Direção: <b>' + (m === 'tocar' ? 'Tocar' : m === 'inclinar' ? 'Inclinar' : m === 'bigtruck' ? 'Estilo Big Truck' : 'Volante virtual') + '</b>', 1600);
   },
 
   _applyModeClass() {
-    document.body.classList.toggle('drv-tocar', this.mode === 'tocar');
+    document.body.classList.toggle('drv-tocar', isTocar(this.mode));
     document.body.classList.toggle('drv-inclinar', this.mode === 'inclinar');
     document.body.classList.toggle('drv-volante', this.mode === 'volante');
     const w = $('drvWheel'); if (w) w.hidden = !(this.driving && this.mode === 'volante');
     const tc = $('drvTiltCal'); if (tc) tc.hidden = !(this.driving && this.mode === 'inclinar');
     const h = $('drvModeHint');
     if (h) {
-      const t = !this.driving ? '' : this.mode === 'tocar' ? 'Segure a esquerda ou a direita para dirigir' : this.mode === 'inclinar' ? 'Incline o telefone para virar' : '';
+      const t = !this.driving ? '' : isTocar(this.mode) ? 'Segure a esquerda ou a direita para dirigir' : this.mode === 'inclinar' ? 'Incline o telefone para virar' : '';
       // dica curta na faixa de cima: aparece ao entrar no carro / trocar o modo e some sozinha
       if (t !== this._hintTxt) {
         this._hintTxt = t; h.textContent = t; clearTimeout(this._hintTo);
@@ -520,7 +523,7 @@ export const DriveUI = {
     try { $('drivePad').setPointerCapture(e.pointerId); } catch { }
     const rec = { x: e.clientX, y: e.clientY, t: performance.now(), kind: 'tap', look: false };
     const yf = e.clientY / innerHeight, xf = e.clientX / innerWidth;
-    if (this.mode === 'tocar' && yf > 0.18) {
+    if (isTocar(this.mode) && yf > 0.18) {
       rec.kind = 'steer';
       this._holds.set(e.pointerId, rec);
       this._recomputeTocar();
@@ -556,7 +559,7 @@ export const DriveUI = {
     }
   },
   _recomputeTocar() {
-    if (this.mode !== 'tocar') return;
+    if (!isTocar(this.mode)) return;
     let s = 0, n = 0;
     for (const r of this._holds.values()) {
       if (r.kind !== 'steer') continue;
@@ -622,12 +625,12 @@ export const DriveUI = {
     if (this._brCancelT > 0) { this._brCancelT -= Math.max(0, dt || 0); if (this._brCancelT <= 0 && !this._brDown && this._setBrVisual) this._setBrVisual('idle'); }
     if (this.driving && this.mode === 'volante' && !this._wheelDrag) this._syncWheel();
     if (this.driving && this.mode === 'inclinar') this._tiltS = this._tiltSteer(dt);
-    if (this.driving && this.mode === 'tocar') this._recomputeTocar();
+    if (this.driving && isTocar(this.mode)) this._recomputeTocar();
     // farol alto só à noite
     const bm = $('drvBeam');
     if (bm && this.driving && this.G && this.G.env) bm.hidden = this.G.env.night < 0.35;
     let st = 0;
-    if (this.mode === 'tocar') st = this._tocarSteer || 0;
+    if (isTocar(this.mode)) st = this._tocarSteer || 0;
     else if (this.mode === 'inclinar') st = this._tiltS || 0;
     else st = this._wheelSteer();
     this.steer = st;

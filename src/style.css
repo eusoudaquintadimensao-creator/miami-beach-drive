@@ -1177,3 +1177,9 @@ body:not(.touch) #vidro531HornBtn{left:calc(var(--sal, 0px) + 248px)!important;b
 /* t556: ⏸/↩ não descem por cima de Sair/Freio/Ré/N quando o recado da Solara empurra o alto (Neon: faixa com o rosto da Solara); no celular deitado a coluna ⏸/↩ vai para a esquerda da coluna da direita, liberada pela subida dos botões */
 body.driving #edgeCol{translate:0px 0px!important}
 body.driving.touch.land #edgeCol{right:calc(var(--sar, 0px) + 126px)!important}
+
+/* t581: 4ª opção de dirigibilidade (Estilo Big Truck) — 4 cartões lado a lado no computador, 2x2 no celular deitado, empilhados no celular em pé */
+@media (min-width:721px){.dsCards{grid-template-columns:repeat(4,1fr);gap:12px}.dsCards .dsCard{padding:16px 10px 14px}}
+@media (min-width:721px) and (max-height:460px){.dsCards{grid-template-columns:repeat(2,1fr);gap:8px}.dsCards .dsCard{display:grid;grid-template-columns:56px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:8px 12px}.dsCards .dsCard .dsIcon{grid-row:1 / span 2}.dsCards .dsCard p{max-width:none}}
+/* t581: "Calibrar inclinação" só aparece no modo Inclinar (o display:block acima anulava o atributo hidden) */
+#dsCal[hidden]{display:none!important}
