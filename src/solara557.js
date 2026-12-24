@@ -89,7 +89,10 @@ const CSS = [
 function detectCity() {
   const title = (document.title || '').toLowerCase();
   const href = (location.href || '').toLowerCase();
-  const isNeon = title.includes('neon') || href.includes('cyberpunk') || href.includes('neon-distrito');
+  // t582: o título pode mudar depois (ex.: ?origem=sky2088); usa também o nome na tela de carregamento e a descrição
+  const ld = ((document.querySelector('#loader .ldTitle') || {}).textContent || '').toLowerCase();
+  const md = ((document.querySelector('meta[name="description"]') || {}).content || '').toLowerCase();
+  const isNeon = title.includes('neon') || href.includes('cyberpunk') || href.includes('neon-distrito') || ld.includes('neon distrito') || md.includes('neon distrito');
   return isNeon
     ? { id: 'neon', isNeon: true, label: 'Neon Distrito 2088' }
     : { id: 'solara', isNeon: false, label: 'Solara Bay' };
@@ -594,6 +597,11 @@ export class Solara557 {
     this.metaLEl = metaL;
     this.metaREl = metaR;
     this.inputEl = input;
+    this.chipsEl = chips;
+    // t582: motor pt-BR + base ampliada (import dinâmico; 0 KB inicial)
+    this.kb = null;
+    this.conv = { lastTopic: null, turn: 0, seen: {}, recent: [] };
+    import('./solara582kb.js').then((m) => { this.kb = m; }).catch(() => { this.kb = null; });
   }
 
   inGame() {
@@ -631,6 +639,8 @@ export class Solara557 {
     const retCtx = describeReturn(readVisitMemory(), nowDate.getTime());
     this.qEchoEl.hidden = true;
     this.qEchoEl.textContent = '';
+    this.conv = { lastTopic: null, turn: 0, seen: {}, recent: [] };
+    this.setChips(null);
     const greeting = {
       id: 'saudacao',
       badge: timeCtx.badge,
@@ -698,8 +708,8 @@ export class Solara557 {
         const pen = this.securityBlocks === 3 ? 12000 : this.securityBlocks === 4 ? 25000 : 45000;
         this._cooldownUntil = nowPerf + pen;
       }
-      this.qEchoEl.hidden = true;
-      this.qEchoEl.textContent = '';
+      // t582: eco da mensagem sempre como texto puro (textContent), nunca HTML
+      if (cleanRaw) { this.qEchoEl.textContent = 'Você: ' + cleanRaw; this.qEchoEl.hidden = false; } else { this.qEchoEl.hidden = true; this.qEchoEl.textContent = ''; }
       const reply = { ...SECURITY_REPLY, category: sec.category };
       this.renderReply(reply, timeCtx, retCtx);
       this.playAudio(reply.audio);
@@ -715,14 +725,35 @@ export class Solara557 {
       this.qEchoEl.textContent = '';
     }
 
-    const reply = matchKnowledge(cleanRaw, this.city, timeCtx, retCtx);
+    let reply = null;
+    if (this.kb && cleanRaw) {
+      try { reply = this.kb.answer(cleanRaw, this.city, this.conv, this.kb.readContext(this.G, this.city), timeCtx, retCtx); } catch (e) { reply = null; }
+    }
+    if (!reply) reply = matchKnowledge(cleanRaw, this.city, timeCtx, retCtx);
     this.renderReply(reply, timeCtx, retCtx);
     this.playAudio(reply.audio);
     return reply;
   }
 
+  setChips(list) {
+    const box = this.chipsEl;
+    if (!box) return;
+    const items = (Array.isArray(list) && list.length) ? list.slice(0, 4) : QUICK_CHIPS;
+    while (box.firstChild) box.removeChild(box.firstChild);
+    for (const ch of items) {
+      if (!ch || typeof ch.q !== 'string') continue;
+      const cBtn = document.createElement('button');
+      cBtn.type = 'button';
+      cBtn.className = 's557Chip';
+      cBtn.textContent = String(ch.label || ch.q).slice(0, 60);
+      cBtn.addEventListener('click', (e) => { e.stopPropagation(); this.ask(ch.q); });
+      box.appendChild(cBtn);
+    }
+  }
+
   renderReply(reply, timeCtx, retCtx) {
     this.lastReply = reply;
+    if (reply && !reply.rateLimited) this.setChips(reply.isSecurity ? null : (reply.suggestions || null));
     this.badgeEl.textContent = reply.badge || 'SOLARA IA';
     this.badgeEl.classList.toggle('sec', !!reply.isSecurity);
     this.ansEl.textContent = reply.text;
@@ -925,6 +956,9 @@ export class Solara557 {
       securityBlocks: this.securityBlocks,
       totalQuestions: this.totalQuestions,
       city: this.city.id,
+      kbLoaded: !!this.kb,
+      kbStats: this.kb ? this.kb.kbStats() : null,
+      lastTopic: this.conv ? this.conv.lastTopic : null,
       imgOk: !!(this.img && this.img.complete && this.img.naturalWidth > 0),
     };
   }
