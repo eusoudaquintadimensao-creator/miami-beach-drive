@@ -43,7 +43,8 @@ export function setupTopBar(G) {
   let lastTouch = performance.now(); addEventListener('pointerdown', () => { lastTouch = performance.now(); if (document.body.classList.contains('autofade')) document.body.classList.remove('autofade'); }, { capture: true, passive: true });
   setInterval(() => { const v = G.player && G.player.vehicle; const fast = v && Math.abs(v.speed || 0) > 6 && !G.paused; const want = !!fast && performance.now() - lastTouch > 3000; if (document.body.classList.contains('autofade') !== want) document.body.classList.toggle('autofade', want); }, 300);
   // t417: no computador (sem toque) o N Neutro também aparece no carro, embaixo à esquerda, ao lado do mapa
-  function placeN() { const n = $('bNeutral'), btns = $('btns'); if (!n || !btns) return; const touch = document.body.classList.contains('touch');
+  function placeN() { const n = $('bNeutral'), btns = $('btns'); if (!n || !btns) return; if (n.parentElement && n.parentElement.id === 'painel575') return; // t575: Neutro está no Painel do Carro
+    const touch = document.body.classList.contains('touch');
     if (!touch && n.parentElement === btns) { ($('hud') || document.body).appendChild(n); n.classList.add('deskN'); }
     else if (touch && n.parentElement !== btns) { btns.insertBefore(n, $('bDown')); n.classList.remove('deskN'); } }
   function placeCol() { placeN(); const cs = getComputedStyle(document.documentElement); const sat = parseFloat(cs.getPropertyValue('--sat')) || 0, sar = parseFloat(cs.getPropertyValue('--sar')) || 0, sal = parseFloat(cs.getPropertyValue('--sal')) || 0;
