@@ -831,7 +831,9 @@ export class Solara557 {
       }
       return area;
     };
-    if (this._placedOnce && rect.left >= minX && rect.top >= minY && rect.right <= W - pad + 1 && rect.bottom <= H - pad + 1 && overlapArea(Math.round(rect.left), Math.round(rect.top)) === 0) {
+    const t575cx = (rect.left + rect.right) / 2, t575cy = (rect.top + rect.bottom) / 2;
+    const t575mid = t575cx > W * 0.25 && t575cx < W * 0.75 && t575cy > H * 0.16 && t575cy < H * 0.84; // t575: meio da tela não vale
+    if (this._placedOnce && !t575mid && rect.left >= minX && rect.top >= minY && rect.right <= W - pad + 1 && rect.bottom <= H - pad + 1 && overlapArea(Math.round(rect.left), Math.round(rect.top)) === 0) {
       return;
     }
     const prefX = Math.round(Math.min(maxX, Math.max(minX, W * 0.5 - w * 0.5)));
@@ -860,7 +862,8 @@ export class Solara557 {
     let bestX = prefX, bestY = minY, bestScore = Infinity;
     for (const [x, y] of cands) {
       const ov = overlapArea(x, y);
-      const dist = Math.abs(x - prefX) * 0.7 + (y - minY) * 2.4 + (y > H * 0.55 ? 250 : 0);
+      // t575: prefere os cantos (embaixo à esquerda primeiro), longe do meio
+      const dist = Math.min(Math.hypot(x - minX, (y - maxY) * 0.8), Math.hypot(x - minX, y - minY) + 40, Math.hypot(x - maxX, (y - maxY) * 0.8) + 20, Math.hypot(x - maxX, y - minY) + 60) + ((x + w / 2) > W * 0.25 && (x + w / 2) < W * 0.75 && (y + h / 2) > H * 0.16 && (y + h / 2) < H * 0.84 ? 400 : 0);
       const score = ov * 10000 + dist;
       if (score < bestScore) {
         bestScore = score; bestX = x; bestY = y;
