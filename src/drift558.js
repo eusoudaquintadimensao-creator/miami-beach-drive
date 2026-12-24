@@ -206,7 +206,7 @@ export class Drift558 {
         + '#d558Hud{top:62px;padding:3px 9px;font-size:11.5px;display:flex;gap:7px;align-items:center;white-space:nowrap;border-radius:99px;max-width:94vw}'
         + '#d558Hud button{padding:1px 7px;font-size:11px;margin:0}'
         + '#d558Result{top:62px;width:min(340px,80vw);padding:10px;text-align:center}#d558Result .p{font-size:22px;font-weight:800}'
-        + '.d558NoteHold{visibility:hidden!important;pointer-events:none!important}'
+        + '.d558NoteHold{visibility:hidden!important;pointer-events:none!important}#d558Invite[hidden],#d558Hud[hidden],#d558Result[hidden]{display:none!important}'
         + '#d558Invite{top:160px}'
         + '@media(max-height:440px){#d558Invite,#d558Hud,#d558Result{top:34px}#d558Hud{left:180px;transform:none;max-width:360px;padding:2px 8px;font-size:10.5px}}'
         + '@media(max-width:460px){#d558Invite,#d558Result{top:46px}#d558Hud{left:8px;transform:none;top:180px;max-width:330px}#d558Invite{left:8px;transform:none;top:268px;width:230px}}'
@@ -267,6 +267,30 @@ export class Drift558 {
   }
   // sem recado na página, os controles do alto (minimapa, relógio, olhos) voltam ao lugar normal
   _unpushNotes() { try { if (this.G && this.G.notePush && !document.querySelector('.solNote')) this.G.notePush(null); } catch (e) { } }
+  // t560: celular em pé ou deitado — posiciona o convite logo abaixo do controle/recado mais baixo da metade de cima da tela que cruze a faixa horizontal dele
+  _placeInviteCompact(portrait) {
+    const e = this.invEl; if (!e) return;
+    if (!portrait) { if (e.style.top) e.style.top = ''; return; }
+    if (e.hidden) return;
+    const ir = e.getBoundingClientRect();
+    const L = ir.width > 2 ? ir.left : 8, R = ir.width > 2 ? ir.right : 238;
+    let bottom = 0;
+    const vis = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
+    const list = document.querySelectorAll('#hud button, #hud canvas, #topBar, #topR, #mapw, #fs544, #sair543, .solNote, #corr508Card, #dr528PortalPrompt, #eyeMenu');
+    for (const el of list) {
+      if (el === e || e.contains(el) || el.closest('#d558Invite')) continue;
+      if (!vis(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 3 || r.height < 3) continue;
+      if (r.top > innerHeight * 0.6) continue; // controles de baixo (analógico, pedais, Sair) ficam fora
+      if (Math.min(R, r.right) - Math.max(L, r.left) <= 2) continue;
+      if (r.bottom > bottom) bottom = r.bottom;
+    }
+    const base = innerWidth <= 460 && innerHeight > innerWidth ? 268 : 34;
+    const top = Math.max(base, Math.ceil(bottom + 8));
+    const want = top + 'px';
+    if (e.style.top !== want) e.style.top = want;
+  }
   _hideInvite() { if (this.invEl && !this.invEl.hidden) { this.invEl.hidden = true; this._refreshFs(); } this.invite = null; }
   // o botão Tela inteira (tela544) desvia dos nossos painéis: pede para ele se reposicionar quando convite/painel aparece ou some
   _refreshFs() {
@@ -550,7 +574,10 @@ export class Drift558 {
       if (!document.querySelector('.solNote')) this._unpushNotes();
       const pushed = ['topBar', 'topR'].some(id => { const e = document.getElementById(id); return !!e && !!e._np; });
       const noteOpen = !!document.querySelector('.solNote') || pushed;
-      const show = best >= 0 && bd <= HIDE && this.armed === best && this.declined !== best && !festOpen && !noteOpen;
+      // t560: celular em pé ou deitado — o convite não some por causa de recado/controles empurrados: ele desce para baixo de tudo que estiver
+      // no alto (recado, minimapa, #topBar, #topR, Tela inteira...), inclusive enquanto eles deslizam de volta (transition .3s)
+      const portrait = (innerWidth <= 460 && innerHeight > innerWidth) || innerHeight <= 440; // celular em pé ou deitado
+      const show = best >= 0 && bd <= HIDE && this.armed === best && this.declined !== best && !festOpen && (!noteOpen || portrait);
       if (show) {
         const d = this.races[best];
         if (this.invite !== best) {
@@ -558,7 +585,8 @@ export class Drift558 {
           const rec = this.progress.races[d.id];
           this.invSub.textContent = 'Drift de rua · ' + this.streetName(d) + (rec ? ' · melhor: ' + rec.bestPlace + 'º, ' + rec.bestScore + ' pts' : '') + ' · ' + this.completedCount() + '/10';
         }
-        this.invite = best; if (this.invEl.hidden) { this._unpushNotes(); this.invEl.hidden = false; this._refreshFs(); }
+        this.invite = best; if (this.invEl.hidden) { if (!portrait) this._unpushNotes(); this.invEl.hidden = false; this._refreshFs(); }
+        this._placeInviteCompact(portrait);
       } else this._hideInvite();
       return;
     }
