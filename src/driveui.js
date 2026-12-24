@@ -166,10 +166,21 @@ export const DriveUI = {
       this._brStartVf = this._veh ? (this._veh.vf || 0) : 0;
       this.hardBrake = false;
       this.brakeReverse = false;
+      // t571: em drift, UM toque no botão vermelho Freio cancela o drift e estabiliza o carro na hora
+      // (não dispara o drift do toque curto ao soltar). Fora do drift, o botão segue igual (toque = drift, segurar = freio, continuar = ré).
+      this._brCancelDrift = this.isDriftingNow();
+      if (this._brCancelDrift) {
+        this.cancelDrift();
+        this._brCancelT = 0.35;
+        setBrVisual('brake');
+        this._buzz(10);
+        return;
+      }
       setBrVisual('tap');
       this._buzz(8);
     };
     const brOff = (e) => {
+      if (this._brCancelDrift) { this._brCancelDrift = false; this._brDown = false; this.hardBrake = false; this.brakeReverse = false; if (!(this._brCancelT > 0)) setBrVisual('idle'); return; }
       if (!this._brDown) return;
       const wasTap = this._brStage === 'tap';
       const isUp = !e || e.type === 'pointerup';
@@ -562,6 +573,29 @@ export const DriveUI = {
     this._nitroT = 1.15; this._buzz(14); this.nitroTaps = (this.nitroTaps || 0) + 1; // t440: cada deslize conta (2º = nitro nível 2)
     if (this.G && this.G.ui) this.G.ui.toast('🔥 Nitro', 700);
   },
+  // t571: o carro está em drift? (estado de drift, drift assistido do botão/Espaço, ou escorregando muito de lado)
+  isDriftingNow() {
+    const v = this._veh;
+    if (!this.driving || !v || v.spec.boat || v.spec.air) return false;
+    if (v.drifting || v.swD) return true;
+    const d528 = this.G && this.G.nov && this.G.nov.get('drift528');
+    if (d528 && (d528._driftBtnDown || d528._spaceDown) && Math.hypot(v.vx, v.vz) >= 5.5) return true;
+    const spd = Math.hypot(v.vx, v.vz);
+    if (spd > 6 && ((v.driftAng || 0) > 0.17 || (v.drift || 0) > 2.6)) return true;
+    if (spd > 6 && v.recover !== undefined && v.recover < 0.9 && (v.drift || 0) > 1.4) return true;
+    return false;
+  },
+  // t571: cancela o drift e alinha a velocidade com a frente do carro (mantém o embalo para frente)
+  cancelDrift() {
+    const v = this._veh; if (!v) return false;
+    this._kick = false; this._hbT = 0; this.hb = false;
+    const d528 = this.G && this.G.nov && this.G.nov.get('drift528');
+    if (d528) { d528._driftBtnDown = false; d528._spaceDown = false; if (d528.driftBtnEl) d528.driftBtnEl.classList.remove('on'); }
+    if (typeof v.stopDrift === 'function') v.stopDrift();
+    this.driftStops = (this.driftStops || 0) + 1;
+    if (this.G && this.G.ui) this.G.ui.toast('🛑 Drift encerrado · carro estabilizado', 800);
+    return true;
+  },
   fireDrift() {
     this._kick = true; this._hbT = 0.2; this._buzz(12);
     if (this.G && this.G.ui) this.G.ui.toast('🌀 Drift', 700);
@@ -585,6 +619,7 @@ export const DriveUI = {
     if (this._hbT > 0) this._hbT = Math.max(0, this._hbT - dt);
     this.nitro = this._nitroT > 0;
     this.hb = this._hbT > 0;
+    if (this._brCancelT > 0) { this._brCancelT -= Math.max(0, dt || 0); if (this._brCancelT <= 0 && !this._brDown && this._setBrVisual) this._setBrVisual('idle'); }
     if (this.driving && this.mode === 'volante' && !this._wheelDrag) this._syncWheel();
     if (this.driving && this.mode === 'inclinar') this._tiltS = this._tiltSteer(dt);
     if (this.driving && this.mode === 'tocar') this._recomputeTocar();
@@ -597,7 +632,12 @@ export const DriveUI = {
     else st = this._wheelSteer();
     this.steer = st;
     // t513: máquina de 3 estágios do botão vermelho de Freio (toque curto=drift -> segurar=freio -> continuar=ré)
-    if (this._brDown) {
+    // t571: o toque que cancelou o drift só estabiliza; segurar além de 0.6 s volta a frear/dar ré normalmente
+    if (this._brDown && this._brCancelDrift && Math.max(this._brHoldT + Math.max(0, dt || 0), (performance.now() - this._brDownAt) / 1000) < 0.6) {
+      this._brHoldT += Math.max(0, dt || 0);
+      this.hardBrake = false;
+      this.brakeReverse = false;
+    } else if (this._brDown) {
       this._brHoldT += Math.max(0, dt || 0);
       const wallT = (performance.now() - this._brDownAt) / 1000;
       const holdT = Math.max(this._brHoldT, wallT);
@@ -667,7 +707,7 @@ export const DriveUI = {
   inspect() {
     return {
       mode: this.mode, cruise: this.cruise, driving: this.driving, steer: this.steer, thr: this.thr,
-      hb: this.hb, nitro: this.nitro, nitroTaps: this.nitroTaps || 0, hardBrake: this.hardBrake, reverse: !!(this.reverse || this.brakeReverse), brakeReverse: !!this.brakeReverse, brakeStage: this._brStage || 'idle', driftTaps: this.driftTaps || 0, highBeam: this.highBeam,
+      hb: this.hb, nitro: this.nitro, nitroTaps: this.nitroTaps || 0, hardBrake: this.hardBrake, reverse: !!(this.reverse || this.brakeReverse), brakeReverse: !!this.brakeReverse, brakeStage: this._brStage || 'idle', driftTaps: this.driftTaps || 0, driftStops: this.driftStops || 0, highBeam: this.highBeam,
       key: DRIVE_KEY, cal: this.cal, wheel: this._wheelA,
       tilt: { zero: this._tiltZero ?? null, pending: !!this._tiltPending, angle: this._tiltLast ?? null, screen: this._screenAngle(), btn: !!($('drvTiltCal') && !$('drvTiltCal').hidden) }
     };

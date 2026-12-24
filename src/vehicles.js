@@ -635,6 +635,7 @@ export class Vehicle {
     this.h -= this.yawV * dt; yaw = this.yawV;
     if (!sp.boat) { const [hfx, hfz] = this.fwd(); vf = wx * hfx + wz * hfz; vl = wx * -hfz + wz * hfx; }
     if ((sp.race || this.recSlow) && this.recover !== undefined && this.recover < 1) { this.recover = Math.min(1, this.recover + dt / (this.recSlow ? 1.25 : 0.6)); gripK *= 0.22 + 0.78 * this.recover * this.recover; if (this.recover >= 1) this.recSlow = false; }
+    if (this.stabT > 0) { this.stabT = Math.max(0, this.stabT - dt); if (!this.drifting) gripK = Math.max(gripK, 1.6); } // t571
     const grip = (sp.boat ? sp.grip : sp.grip * gripK * 2.5) * (sp.boat ? 1 : surf > 0.6 ? 1 : 0.7);
     const vl0 = vl; vl *= Math.exp(-grip * dt);
     if (!sp.boat) vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(vl0 - vl) * 0.12); // escorregar de lado custa um pouco de velocidade
@@ -712,6 +713,19 @@ export class Vehicle {
     this.rpm = clamp(Math.abs(vf) / sp.max, 0, 1); if (neutral) this.rpm = Math.max(this.rpm, this.revN);
     this.sync(dt);
     return impact;
+  }
+  // t571: um toque no Freio durante o drift — sai do drift, zera o giro e alinha a velocidade com a frente do carro
+  stopDrift() {
+    if (this.swD) this.dLast = { t: this.dTime, chain: this.dChain };
+    this.drifting = false; this.swD = false; this.recover = 1; this.recSlow = false; this.dSpd = null;
+    this.yawV = 0; this.cntT = 0; this.relT = 0; this.dExt = 0;
+    const [fx, fz] = this.fwd();
+    const spd = Math.hypot(this.vx, this.vz), vf = this.vx * fx + this.vz * fz;
+    const keep = vf >= -0.5 ? spd : -spd;
+    this.vx = fx * keep; this.vz = fz * keep; this.vf = keep;
+    this.drift = 0; this.driftAng = 0;
+    this.brakeExitT = 0.7; // não volta a entrar em drift logo em seguida
+    this.stabT = 0.45;     // segura a aderência lateral alta por um instante (sem escorregar de novo)
   }
   // pose válida? (centro + 2 círculos dentro da área dirigível)
   _okPose(ok, x, z) { const ox = this.x, oz = this.z; this.x = x; this.z = z; const c = this.circles(); this.x = ox; this.z = oz; return ok(x, z) && ok(c[0][0], c[0][1]) && ok(c[1][0], c[1][1]); }
