@@ -75,6 +75,7 @@ export const DECO = []; // t503: prédios art déco (posição, tamanho, giro e 
     const b = { x0: MX[i], x1: MX[i + 1], z0: Z9[j], z1: Z9[j + 1], kind: 'tower' };
     if (i === 2 && j === 3) b.kind = 'park';
     if (i === 0 && j === 6) b.kind = 'mega'; // Mega Garagem (src/megagarage.js)
+    if (i === 0 && j === 3) b.tokyo = true; // t587 (acdm79): quarteirão do Distrito Tóquio (src/toquio587.js) — torres não são desenhadas, mesmos sorteios
     BLOCKS.push(b);
   }
 }
@@ -167,8 +168,9 @@ export function districtName(x, z) {
 // ---------------------------------------------------------------- colisões
 const CELL = 40; const grid = new Map();
 export const BOXES = [];
+let _noBox = false; // t587: sorteio sem colisor (quarteirão Tóquio)
 export function addBox(x0, z0, x1, z1, h = 100, boatOnly = false, y0) { // y0: base elevada (passa-se por baixo, ex.: tabuleiro do píer)
-  const b = { x0, z0, x1, z1, h, boatOnly }; if (y0 != null) b.y0 = y0; BOXES.push(b);
+  const b = { x0, z0, x1, z1, h, boatOnly }; if (y0 != null) b.y0 = y0; if (_noBox) return b; BOXES.push(b);
   for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
     for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
       const k = i + ',' + j; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(b);
@@ -386,7 +388,9 @@ export function buildWorld(scene, Q) {
 
   const chunks = new Map();
   const CH = 250;
+  let _ghost = null; // t587: chunk descartável (consome os mesmos sorteios sem desenhar)
   const chunk = (x, z) => {
+    if (_ghost) return _ghost;
     const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k);
     if (!c) { c = { cx: (Math.floor(x / CH) + 0.5) * CH, cz: (Math.floor(z / CH) + 0.5) * CH, deco: new MeshBuilder(), tower: new MeshBuilder(), misc: new MeshBuilder(), metal: new MeshBuilder(), pool: new MeshBuilder(), sign: new MeshBuilder(), shop: new MeshBuilder(), shopSign: new MeshBuilder(), lampHead: new MeshBuilder(), neon: NEON_COLS.map(() => new MeshBuilder()) }; chunks.set(k, c); }
     return c;
@@ -634,7 +638,13 @@ export function buildWorld(scene, Q) {
     } else if (b.kind === 'tower') {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       const dist = Math.hypot(cx + 480, cz) / 600; const hpeak = 60 + (1 - clamp(dist, 0, 1)) * 170;
-      ch.misc.hrect(x0, z0, x1, z1, 0.17, C(0xcfc7b6));
+      ch.misc.hrect(x0, z0, x1, z1, 0.17, C(b.tokyo ? 0x8d8a86 : 0xcfc7b6));
+      if (b.tokyo) { // acdm79: mesmos sorteios das torres, nada desenhado nem colidindo (o Distrito Tóquio é montado depois de Jogar)
+        _ghost = { deco: new MeshBuilder(), tower: new MeshBuilder(), misc: new MeshBuilder(), metal: new MeshBuilder(), pool: new MeshBuilder(), sign: new MeshBuilder(), shop: new MeshBuilder(), shopSign: new MeshBuilder(), lampHead: new MeshBuilder(), neon: NEON_COLS.map(() => new MeshBuilder()) }; _noBox = true;
+        try { if (R() < 0.4) tower(cx, cz, 36 + R() * 16, 40 + R() * 20, hpeak * (0.7 + R() * 0.45)); else { tower(cx, z0 + 34, 30 + R() * 14, 30 + R() * 14, hpeak * (0.5 + R() * 0.5)); tower(cx, z1 - 34, 30 + R() * 14, 30 + R() * 14, hpeak * (0.45 + R() * 0.55)); } }
+        finally { _ghost = null; _noBox = false; }
+        continue;
+      }
       const n = R() < 0.4 ? 1 : 2;
       if (n === 1) tower(cx, cz, 36 + R() * 16, 40 + R() * 20, hpeak * (0.7 + R() * 0.45));
       else { tower(cx, z0 + 34, 30 + R() * 14, 30 + R() * 14, hpeak * (0.5 + R() * 0.5)); tower(cx, z1 - 34, 30 + R() * 14, 30 + R() * 14, hpeak * (0.45 + R() * 0.55)); }
