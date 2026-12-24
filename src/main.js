@@ -671,7 +671,7 @@ function action() {
   if (p.vehicle && G.boatRace && G.boatRace.canAccept() && !G.boatRace.declined) { G.boatRace.accept(); return; }
   if (p.vehicle && G.mar && G.mar.canAccept() && !G.mar.declined) { G.mar.accept(); return; }
   if (p.vehicle && G.street && !G.street.race && G.street.nearRival(50)) { G.street.flash(); return; } // E perto de um rival = iniciar corrida de rua
-  { const _c508 = G.nov && G.nov.get && G.nov.get('corridas'); if (_c508 && !_c508.active && _c508.nearPortal) { _c508.act(); return; } }
+  // t578: a tecla E / botão de ação NÃO inicia a corrida do Festival; entrar na corrida é só clicando em "🏁 Aceitar corrida" no cartão
   if (p.vehicle) return exitVehicle();
   if (G.orla && G.orla.act()) return; // E na orla: treinar, gorjeta, roda, pedidos
   if (G.mega && G.mega.act()) return; // E perto de um carro da Mega Garagem = comprar

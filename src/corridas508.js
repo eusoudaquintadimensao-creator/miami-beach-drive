@@ -1,5 +1,5 @@
 // t514: FESTIVAL SOLARA — 50 corridas de mundo aberto estilo festival espalhadas pela orla, centro, pontes, marina e glades.
-// Pool leve de portais 3D (8 ativos mais próximos), cartão "Aceitar corrida" a ~30 m (a pé ou de carro)
+// Pool leve de portais 3D (8 ativos mais próximos), cartão "Aceitar corrida" a ~10 m (t578, antes ~30 m; a pé ou de carro)
 // com escolha de dificuldade (Fácil/Média/Difícil) e distâncias (Curta/Média/Longa/Ultra Longa),
 // sinalização de curvas auditada geometricamente (100% direção certa, de frente ao piloto e zero obstruções),
 // cones luminosos + carros/caminhões bloqueando saídas erradas com colisão, 3 rivais IA, carros de evento dirigíveis e recordes salvos.
@@ -573,7 +573,7 @@ const MAX_PORTALS = 8;
 const MAX_CONES = 160;
 const MAX_ARROWS = 64;
 const MAX_BLOCKERS = 28;
-const ACCEPT_DIST = 32; // ~30 m (a pé ou de carro)
+const ACCEPT_DIST = 10; // t578: raio menor — o convite só aparece bem perto do portal (~10 m, antes ~30 m; igual ao aviso t539), a pé ou de carro
 const SIGN_W = 4.8;
 const SIGN_H = 2.0;
 
@@ -912,7 +912,7 @@ export class Corridas508 {
   _buildUI() {
     const hud = document.getElementById('hud') || document.body;
 
-    // Cartão compacto pré-corrida (aparece a ~30 m de qualquer portal, a pé ou de carro)
+    // Cartão compacto pré-corrida (aparece a ~10 m de qualquer portal, a pé ou de carro; t578)
     // Contém: título + selo de distância, dificuldade (Fácil/Média/Difícil), filtro de distância (Curta/Média/Longa/Ultra Longa) e botão Aceitar corrida.
     const card = this.card = el('div');
     card.id = 'corr508Card';
@@ -1239,7 +1239,7 @@ export class Corridas508 {
         b.style.borderColor = on ? DIST_TIERS[id].color : 'rgba(255,255,255,.22)';
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       }
-      const label = '🏁 Aceitar corrida · ' + race.name + ' (' + diff.label + multTxt + ') [E]';
+      const label = '🏁 Aceitar corrida · ' + race.name + ' (' + diff.label + multTxt + ')'; // t578: sem [E] — a corrida só começa clicando no botão
       if (this.bStart.textContent !== label) this.bStart.textContent = label;
     }
     if (this.elDiff) {
@@ -2412,10 +2412,9 @@ export class Corridas508 {
     this.elArrow.style.transform = 'rotate(' + Math.round((rel * 180) / Math.PI) + 'deg)';
   }
 
+  // t578: o botão de ação (E / 🚗) nunca inicia a corrida — assim, perto de um portal, ele entra no veículo
+  // (inclusive no carro/helicóptero chamado). A corrida só começa pelo clique em "🏁 Aceitar corrida" no cartão.
   act() {
-    if (!this.built || this.active) return false;
-    const target = this._selectedRace || this.nearPortal;
-    if (this.nearPortal && target) return this.startRace(target.id);
     return false;
   }
 
@@ -2516,7 +2515,7 @@ export class Corridas508 {
         this._portalTick = 0;
         this._updatePortalPool();
       }
-      // Detecta portal de corrida a ~30 m (<= 32 m), a pé ou dirigindo um carro
+      // Detecta portal de corrida bem perto (<= 10 m, t578), a pé ou dirigindo um carro
       let best = null, bestD2 = ACCEPT_DIST * ACCEPT_DIST;
       for (let i = 0; i < RACES.length; i++) {
         const r = RACES[i];
