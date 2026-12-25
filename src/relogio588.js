@@ -306,7 +306,7 @@ export class Relogio588 {
     return { mode: p.swim ? 'nado' : 'pe', x: p.x, y: p.y, z: p.z, h: p.h, nome: G.hero && G.hero.def ? (G.hero.def.label || 'Avatar') : 'Avatar' };
   }
   zoneAt(x, z) {
-    const G = this.G; try { const T = G.toquio587; if (T && T.zone === 'tq') return 'Distrito Tóquio'; } catch (e) { }
+    const G = this.G; try { const T = G.toquio587; if (T && (T.zone === 'tq' || (x > -651 && x < -549 && z > -141 && z < -9))) return 'Distrito Tóquio'; } catch (e) { } // miolo do quarteirão (mesmo antes do módulo do Tóquio terminar de montar)
     try { const I = G.nov && G.nov.get && G.nov.get('ilhaoffroad586'); if (I && I.inIsland && z > 3060 && I.inIsland(x, z)) return 'Ilha Off-Road'; } catch (e) { }
     if (Math.abs(x + 850) < 14 && z > 425 && z < 3175) return 'Ponte da Ilha Off-Road';
     if (x > ARENA.x0 && x < ARENA.x1 && z > ARENA.z0 && z < ARENA.z1) return 'Arena do Big Truck';
