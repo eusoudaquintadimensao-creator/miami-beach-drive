@@ -55,6 +55,8 @@ const WORD_FIX = {
 };
 // conceito canônico de cada palavra (sinônimos, radicais, gírias)
 const CONCEPT = {
+  // t588: Relógio 3D
+  relogio: 'relogio', relogios: 'relogio', relojo: 'relogio', pulso: 'pulso', telemetria: 'telemetria', altitude: 'altitude', coordenada: 'coordenada', coordenadas: 'coordenada', fisica: 'fisica', vitoria: 'vitoria', vitorias: 'vitoria', venci: 'vitoria', guia: 'guia', mecanica: 'mecanica', mecanicas: 'mecanica',
   // t587: Distrito Tóquio
   toquio: 'toquio', tokyo: 'toquio', toquyo: 'toquio', japones: 'japones', japonesa: 'japones', japoneses: 'japones', japonesas: 'japones', japao: 'japones', torii: 'torii', toris: 'torii',
   samurai: 'samurai', samurais: 'samurai', samurae: 'samurai', kabuto: 'samurai', ninja: 'ninja', ninjas: 'ninja', shinobi: 'ninja', shinob: 'ninja',
@@ -612,6 +614,27 @@ export const TOPICS = deepFreeze([
     kw: [['ninja', 10], ['armadura', 2]], req: ['ninja'],
     s: 'A Armadura Shinobi Noturna (traje escuro com capuz e máscara, faixa, ombreiras, braçadeiras e caneleiras amarradas) é desbloqueada ao juntar os 3 Pergaminhos Shinobi do Distrito Tóquio. Para vestir ou tirar: use o manequim no Dojô Vento Sereno (tecla E) ou o celular > Avatar > Distrito Tóquio. Ela dá corrida +32%, pulo ágil +35% e solta uma nuvem de fumaça a cada pulo.',
     rel: ['armadura-samurai', 'toquio-segredos'], sug: ['Como conseguir a armadura samurai?'] }),
+  // ---- t588: Relógio 3D (pulso do avatar, app no celular, progresso real, telemetria científica e guia de botões)
+  T({ id: 'relogio-3d', badge: 'RELÓGIO 3D', audio: 'dicas-sistema', cat: 'controles',
+    ph: ['relogio 3d', 'relogio do pulso', 'relogio no pulso', 'como abrir o relogio', 'como abro o relogio', 'como usar o relogio', 'abrir o relogio', 'app relogio', 'relogio do celular', 'o que e o relogio', 'para que serve o relogio'],
+    kw: [['relogio', 10], ['pulso', 4]], req: ['relogio', 'pulso'],
+    s: 'O Relógio 3D fica no pulso esquerdo do seu avatar, com caixa metálica, aro luminoso azul e mostrador com ponteiros que marcam a hora do jogo. Para abrir o painel: aperte a tecla I (dá para trocar para 9 ou 0 na aba Guia & Botões), toque no mostrador redondo ⌚ na tela ou abra o celular (P) e toque no app ⌚ Relógio 3D. O painel tem 3 abas: Progresso, Telemetria e Guia & Botões. Para fechar, toque no ✕ ou aperte Esc.',
+    rel: ['telemetria-relogio', 'progresso-relogio', 'guia-botoes'], sug: ['Como vejo a telemetria?', 'Onde vejo meu progresso?'] }),
+  T({ id: 'telemetria-relogio', badge: 'TELEMETRIA', audio: 'dicas-sistema', cat: 'controles',
+    ph: ['telemetria', 'telemetria cientifica', 'como vejo a telemetria', 'forca g', 'ver a forca g', 'ver minha velocidade', 'ver a altitude', 'angulo de drift', 'minhas coordenadas', 'rpm do carro', 'fisica do jogo'],
+    kw: [['telemetria', 10], ['altitude', 5], ['coordenada', 5], ['fisica', 4]], req: ['telemetria', 'altitude', 'coordenada', 'fisica'],
+    s: 'A aba Telemetria do Relógio 3D mostra tudo ao vivo: velocidade em km/h e m/s, altitude e altura acima do solo, força G medida pela aceleração real entre os quadros (com o pico), ângulo de drift e guinada, rotação do motor com marcha estimada, acelerador, nitro, energia do avatar, coordenadas X e Z, a zona onde você está (Centro, Orla, Distrito Tóquio, Ilha Off-Road, Arena do Big Truck e outras), clima, hora do jogo e a física ativa: a pé, carro, moto, Big Truck, avião, helicóptero, paraquedas, asa-delta, bike ou patinete, jet ski e barco.',
+    rel: ['relogio-3d', 'guia-botoes'], sug: ['Como abro o Relógio 3D?'] }),
+  T({ id: 'progresso-relogio', badge: 'PAINEL DE PROGRESSO', audio: 'dicas-sistema', cat: 'inicio',
+    ph: ['painel de progresso', 'ver meu progresso', 'ver o meu progresso', 'onde vejo meu progresso', 'onde vejo o meu progresso', 'quantas corridas eu venci', 'quantas corridas venci', 'minhas vitorias', 'progresso no relogio', 'aba progresso', 'quantas reliquias eu tenho'],
+    kw: [['vitoria', 5], ['relogio', 3]], req: ['vitoria', 'relogio'],
+    s: 'Na aba Progresso do Relógio 3D você vê seus números reais salvos: dinheiro, seguidores e curtidas, nível de fama, vitórias somadas, corridas vencidas de rua, drift, circuito, aéreas, jet ski, Big Truck, motocross e rally da Ilha Off-Road, relíquias do Distrito Tóquio e as armaduras Samurai e Ninja desbloqueadas, missões, fotos e conchas, carros, roupas e itens e as regiões que você já visitou.',
+    rel: ['relogio-3d', 'telemetria-relogio'], sug: ['Como vejo a telemetria?'] }),
+  T({ id: 'guia-botoes', badge: 'GUIA & BOTÕES', audio: 'controles', cat: 'controles',
+    ph: ['guia de botoes', 'guia dos botoes', 'guia de mecanicas', 'guia interativo', 'aba guia', 'quais botoes usar agora', 'que botao eu aperto agora', 'controles de agora', 'guia e botoes', 'tem um guia de botoes'],
+    kw: [['guia', 6], ['mecanica', 6]], req: ['guia', 'mecanica'],
+    s: 'A aba Guia & Botões do Relógio 3D percebe o que você está fazendo (a pé, no carro, na moto, no helicóptero, no avião, no mar, no Distrito Tóquio ou na Ilha Off-Road) e destaca os controles exatos do teclado e do toque no celular. Você também pode tocar nas categorias: A pé, Direção & Nitro, Drift & Corridas, Aviação & Helicóptero, Mar & Jet Ski, Ilha Off-Road & Manobras, Distrito Tóquio & Armaduras e Celular & Solara IA.',
+    rel: ['relogio-3d', 'controles'], sug: ['Quais são os controles?'] }),
   T({ id: 'agradecimento', badge: 'POR NADA!', audio: null, cat: 'social',
     ph: ['obrigado', 'obrigada', 'valeu', 'muito obrigado', 'agradeco'],
     kw: [['obrigado', 7], ['obrigada', 7], ['valeu', 6]],
