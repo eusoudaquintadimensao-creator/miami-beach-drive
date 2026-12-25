@@ -48,7 +48,7 @@ const VPS = ALLV.filter(v => !ONLY || ONLY.split(',').includes(v[3]));
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 1800000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
-  const page = await b.newPage();
+  const page = await b.newPage(); page.setDefaultNavigationTimeout(900000); page.setDefaultTimeout(900000); // setViewport com isMobile recarrega a página
   const errs = []; let reqs = [], playing = false;
   page.on('request', r => { if (/relogio588\.js/.test(r.url())) reqs.push(playing ? 'depois' : 'antes'); });
   page.on('pageerror', e => { errs.push(e.message); console.log('PAGEERR', e.message); });
