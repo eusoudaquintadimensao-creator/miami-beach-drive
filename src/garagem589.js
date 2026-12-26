@@ -95,13 +95,23 @@ export const CATS = [
 ];
 const CAT_NAME = {}; for (const c of CATS) CAT_NAME[c.id] = c.nome;
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// t592 (ACDM-84): preço de compra por categoria + posição dentro da categoria (progressivo). Revenda = 60%.
+const PRICE_BASE = { classicos: 6000, jetskis: 9000, suv: 12000, esportivos: 18000, tunados: 26000, lanchas: 32000, helicopteros: 65000, aviao: 95000, super: 90000, voadores: 150000 };
+const PRICE_STEP = { classicos: 900, jetskis: 1200, suv: 1500, esportivos: 2000, tunados: 2400, lanchas: 3500, helicopteros: 8000, aviao: 0, super: 9000, voadores: 25000 };
+export const MAX_GARAGEM = 50;
+export const REVENDA = 0.6;
+export const INICIAIS = 3;
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const fnv = (str) => { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, '0'); };
+const fmt$ = (n) => '$' + Math.floor(n).toLocaleString('pt-BR');
 const DEF_COLOR = { esportivos: 0, tunados: 9, classicos: 5, super: 1, suv: 6, voadores: 8, helicopteros: 0, aviao: 0, lanchas: 0, jetskis: 7 };
 
 function buildCatalog(neon) {
   const land = neon ? LAND_NEON : LAND_SOLARA;
   const list = neon ? land.concat(FLYERS) : land.slice();
   const all = list.concat(AIRSEA);
-  return all.map((c, i) => ({ i, id: slug(c[0]), nome: c[0], cat: c[1], tipo: c[2], vel: c[3], acc: c[4], drift: c[5], estilo: c[6], cor: DEF_COLOR[c[1]] || 0 }));
+  const seen = {};
+  return all.map((c, i) => { const k = seen[c[1]] || 0; seen[c[1]] = k + 1; const preco = Math.round(((PRICE_BASE[c[1]] || 10000) + k * (PRICE_STEP[c[1]] || 1000)) / 100) * 100; return { i, id: slug(c[0]), nome: c[0], cat: c[1], tipo: c[2], vel: c[3], acc: c[4], drift: c[5], estilo: c[6], cor: DEF_COLOR[c[1]] || 0, preco }; });
 }
 
 // ---------------------------------------------------------------- geometria utilitária
@@ -175,6 +185,10 @@ export class Garagem589 {
     this.root = new THREE.Group(); this.root.name = 'garagem589'; G.scene.add(this.root);
     this.live = new Map(); this.disp = []; this.slots = [];
     this.open = false; this.filter = 'todos'; this.query = ''; this.sel = 0;
+    this.maximo = MAX_GARAGEM; this.tab = 'minha'; this.msg = ''; this.msgKind = ''; this._sellAsk = null; this._moneySeen = null;
+    this.storeKey = this.isNeon ? 'nd-garagem592-v1' : 'mbd-garagem592-v1';
+    this.ownStats = { compras: 0, vendas: 0, gasto: 0, recebido: 0, rejeitados: 0 };
+    this._loadOwn();
     this.stats = { opens: 0, drives: 0, calls: 0, colors: 0, teleports: 0, enters: 0, phoneOpens: 0 };
     this._near = null; this._hintT = 0; this._built = false;
     this._loadSave();
@@ -195,7 +209,8 @@ export class Garagem589 {
   _persist() {
     const G = this.G; if (!G.save) return; const cores = {};
     for (const c of this.catalog) if (Number.isInteger(c.cor) && c.cor >= 0 && c.cor < PAINTS.length) cores[c.id] = c.cor;
-    G.save.garagem589 = { cores, visitas: this.visits };
+    const prev = G.save.garagem589 && typeof G.save.garagem589 === 'object' && !Array.isArray(G.save.garagem589) ? G.save.garagem589 : {};
+    G.save.garagem589 = Object.assign({}, prev, { cores, visitas: this.visits });
     try { G.persist && G.persist(); } catch (e) { }
   }
 
@@ -423,7 +438,7 @@ export class Garagem589 {
       this._paintDisplay(s);
     }
   }
-  _paintDisplay(s) { s.mesh.material = this.dispMat; const col = new THREE.Color(PAINTS[s.c.cor]); s.tint = col; this._tintMesh(s.mesh, col, s); }
+  _paintDisplay(s) { s.mesh.material = this.dispMat; const col = new THREE.Color(PAINTS[s.c.cor]); s.tint = col; this._tintMesh(s.mesh, col, s); this._ownLook(s); }
   _tintMesh(mesh, col, s) {
     // material por cor compartilhado (cache) — evita 1 material por veículo
     const key = col.getHex(); this._mats = this._mats || new Map();
@@ -462,7 +477,13 @@ export class Garagem589 {
       + '#g589 .sw{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#g589 .sw button{width:30px;height:30px;padding:0;border-radius:50%}#g589 .sw button.on{outline:3px solid #fff}'
       + '#g589 .act{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#g589 .go{background:#3f6b4a;border-color:#6fae7e}'
       + '#g589hint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:40;background:#1d2128dd;color:#fff;padding:6px 12px;border-radius:10px;font:14px system-ui,sans-serif;pointer-events:none}#g589hint[hidden]{display:none}'
-      + '@media (max-width:640px),(orientation:portrait){#g589 .main{flex-direction:column}#g589 .list{max-height:30vh}#g589 header h2{font-size:15px}}';
+      + '#g589 .tabs{display:flex;gap:6px;padding:8px 12px 0}#g589 .tabs button{flex:1;font-weight:600}#g589 .tabs button.on{background:#4b5568;border-color:#c9d1e0}'
+      + '#g589 .saldo{display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 12px;font-size:14px}#g589 .saldo b{color:#ffd76a}#g589 .saldo .vg b{color:#9fe0b0}'
+      + '#g589 .fb{margin:0 12px 6px;padding:6px 10px;border-radius:8px;background:#2a3140;font-weight:700;text-align:center}#g589 .fb[hidden]{display:none}#g589 .fb.ok{background:#234a30;color:#bdf5cc}#g589 .fb.bad{background:#4d2630;color:#ffc2cc}'
+      + '#g589 .it small.pr{margin-left:8px;opacity:.9;color:#ffd76a}#g589 .it small.own{margin-left:8px;color:#9fe0b0;opacity:1}'
+      + '#g589 .buy{background:#2f5d8a;border-color:#6aa0d8}#g589 .sell{background:#7a3b2e;border-color:#d08a72}#g589 .lock{opacity:.85}'
+      + '#g589 .precos{margin:6px 0;padding:6px 8px;background:#1f2530;border-radius:8px;font-size:14px}'
+      + '@media (max-width:640px),(orientation:portrait){#g589 .main{flex-direction:column}#g589 .list{max-height:30vh}#g589 header h2{font-size:15px}#g589 .tabs button{padding:7px 6px;font-size:13px}}';
     document.head.appendChild(s);
   }
   _buildUI() {
@@ -471,6 +492,13 @@ export class Garagem589 {
     const hd = this._el('header', null, null, box); this._el('h2', null, '🏠 Mansão Ilha Estrela · Garagem 50 Veículos', hd);
     const bt = this._el('button', null, '📍 Ir à Mansão', hd); bt.type = 'button'; bt.onclick = () => { this.close(); this.teleportHome(); };
     const bx = this._el('button', 'x', '✕', hd); bx.type = 'button'; bx.setAttribute('aria-label', 'Fechar'); bx.onclick = () => this.close();
+    const tabs = this._el('div', 'tabs', null, box); tabs.setAttribute('role', 'tablist');
+    this.tabBtns = {};
+    for (const [tid, lab] of [['minha', 'Minha Garagem'], ['loja', 'Concessionária / Comprar']]) { const b = this._el('button', null, lab, tabs); b.type = 'button'; b.dataset.tab = tid; b.setAttribute('role', 'tab'); b.onclick = () => { this.tab = tid; this._sellAsk = null; this._renderList(); }; this.tabBtns[tid] = b; }
+    const saldo = this._el('div', 'saldo', null, box);
+    const s1 = this._el('span', null, null, saldo); this._el('span', null, 'Saldo: ', s1); this.saldoEl = this._el('b', null, '$0', s1);
+    const s2 = this._el('span', 'vg', null, saldo); this._el('span', null, 'Vagas: ', s2); this.vagasEl = this._el('b', null, '0/50', s2);
+    this.fbEl = this._el('div', 'fb', null, box); this.fbEl.hidden = true; this.fbEl.setAttribute('role', 'status'); this.fbEl.setAttribute('aria-live', 'polite');
     const tools = this._el('div', 'tools', null, box);
     const inp = this._el('input', null, null, tools); inp.type = 'search'; inp.placeholder = 'Buscar veículo pelo nome'; inp.maxLength = 30; inp.setAttribute('aria-label', 'Buscar veículo');
     inp.oninput = () => { this.query = String(inp.value || '').slice(0, 30); this._renderList(); };
@@ -493,27 +521,57 @@ export class Garagem589 {
   }
   close() { if (!this.open) return; this.open = false; this.panel.hidden = true; if (!this._wasPaused) this.G.paused = false; }
   _visible() {
+    const base = this.tab === 'minha' ? this.catalog.filter(c => this.possui(c.id)) : this.catalog;
     const q = this.query.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return this.catalog.filter(c => (this.filter === 'todos' || c.cat === this.filter) && (!q || c.nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)));
+    return base.filter(c => (this.filter === 'todos' || c.cat === this.filter) && (!q || c.nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)));
   }
+  _syncSaldo() {
+    if (this.saldoEl) this.saldoEl.textContent = fmt$(this.dinheiro);
+    if (this.vagasEl) this.vagasEl.textContent = this.espacoUsado + '/' + this.maximo;
+    if (this.tabBtns) { this.tabBtns.minha.textContent = 'Minha Garagem (' + this.espacoUsado + '/' + this.maximo + ')'; this.tabBtns.loja.textContent = 'Concessionária / Comprar (' + this.catalog.length + ')'; for (const k in this.tabBtns) { this.tabBtns[k].classList.toggle('on', k === this.tab); this.tabBtns[k].setAttribute('aria-selected', k === this.tab ? 'true' : 'false'); } }
+    if (this.fbEl) { this.fbEl.hidden = !this.msg; this.fbEl.textContent = this.msg || ''; this.fbEl.className = 'fb' + (this.msgKind ? ' ' + this.msgKind : ''); }
+    this._moneySeen = this.dinheiro;
+  }
+  _feedback(msg, kind) { this.msg = String(msg || ''); this.msgKind = kind || ''; const u = this.G.ui; if (u && u.toast && msg) { try { u.toast(msg, 2400); } catch (e) { } } }
   _renderList() {
+    this._syncSaldo();
     for (const k in this.catBtns) this.catBtns[k].classList.toggle('on', k === this.filter);
     const L = this._visible(); this.listEl.replaceChildren();
     if (!L.some(c => c.i === this.sel) && L.length) this.sel = L[0].i;
-    for (const c of L) { const b = this._el('button', 'it' + (c.i === this.sel ? ' on' : ''), null, this.listEl); b.type = 'button'; b.dataset.id = c.id; const i = this._el('i', null, null, b); i.style.background = '#' + PAINTS[c.cor].toString(16).padStart(6, '0'); this._el('span', null, c.nome, b); this._el('small', null, CAT_NAME[c.cat], b); b.onclick = () => { this.sel = c.i; this._renderList(); }; }
+    for (const c of L) { const b = this._el('button', 'it' + (c.i === this.sel ? ' on' : ''), null, this.listEl); b.type = 'button'; b.dataset.id = c.id; const i = this._el('i', null, null, b); i.style.background = '#' + PAINTS[c.cor].toString(16).padStart(6, '0'); this._el('span', null, c.nome, b); this._el('small', null, CAT_NAME[c.cat], b); if (this.possui(c.id)) this._el('small', 'own', '✔ Seu', b); else this._el('small', 'pr', fmt$(c.preco), b); b.dataset.own = this.possui(c.id) ? '1' : '0'; b.onclick = () => { this.sel = c.i; this._renderList(); }; }
     if (!L.length) this._el('p', null, 'Nenhum veículo encontrado.', this.listEl);
     this._renderDet();
   }
   _renderDet() {
     const d = this.detEl; d.replaceChildren(); const c = this.catalog[this.sel]; if (!c) return;
     this._el('h3', null, c.nome, d); this._el('div', null, CAT_NAME[c.cat] + ' · ' + c.estilo, d);
-    for (const [lab, v] of [['Velocidade', c.vel], ['Aceleração', c.acc], ['Drift', c.drift]]) { this._el('div', null, lab + ': ' + v + '/100', d); const b = this._el('div', 'bar', null, d); const f = this._el('b', null, null, b); f.style.width = v + '%'; }
+    const own = this.possui(c.id), venda = Math.floor(c.preco * REVENDA);
+    const pr = this._el('div', 'precos', null, d); pr.dataset.own = own ? '1' : '0';
+    this._el('div', null, own ? 'Situação: ✔ Seu veículo' : 'Situação: disponível na concessionária', pr);
+    this._el('div', null, 'Preço de compra: ' + fmt$(c.preco), pr);
+    this._el('div', null, 'Valor de revenda (60%): ' + fmt$(venda), pr);
+    const act = this._el('div', 'act', null, d);
+    if (own) {
+      const go = this._el('button', 'go', '🚗 Dirigir', act); go.type = 'button'; go.dataset.act = 'dirigir'; go.onclick = () => { this.close(); this.drive(c.id); };
+      const see = this._el('button', null, '📍 Ir até o veículo', act); see.type = 'button'; see.onclick = () => { this.close(); this.goTo(c.id); };
+      if (this.meusCarros.length > 1) {
+        if (this._sellAsk === c.id) {
+          const cf = this._el('button', 'sell', 'Confirmar venda (+' + fmt$(venda) + ')', act); cf.type = 'button'; cf.dataset.act = 'confirmar-venda';
+          cf.onclick = () => { this._sellAsk = null; const r = this.VenderCarro(c.id); this._feedback(r, /^VENDIDO/.test(r) ? 'ok' : 'bad'); this._renderList(); };
+          const cc = this._el('button', null, 'Cancelar', act); cc.type = 'button'; cc.dataset.act = 'cancelar-venda'; cc.onclick = () => { this._sellAsk = null; this._renderDet(); };
+        } else {
+          const sv = this._el('button', 'sell', 'Vender (+' + fmt$(venda) + ' · 60%)', act); sv.type = 'button'; sv.dataset.act = 'vender'; sv.onclick = () => { this._sellAsk = c.id; this._renderDet(); };
+        }
+      } else this._el('div', null, 'Você precisa manter pelo menos 1 veículo.', d);
+    } else {
+      const by = this._el('button', 'buy', 'Comprar (' + fmt$(c.preco) + ')', act); by.type = 'button'; by.dataset.act = 'comprar';
+      by.onclick = () => { const r = this.ComprarCarro(c.id); this._feedback(r, /^COMPROU/.test(r) ? 'ok' : 'bad'); if (/^COMPROU/.test(r)) this.tab = this.tab; this._renderList(); };
+      const see = this._el('button', null, '📍 Ver na vaga', act); see.type = 'button'; see.onclick = () => { this.close(); this.goTo(c.id); };
+    }
+      for (const [lab, v] of [['Velocidade', c.vel], ['Aceleração', c.acc], ['Drift', c.drift]]) { this._el('div', null, lab + ': ' + v + '/100', d); const b = this._el('div', 'bar', null, d); const f = this._el('b', null, null, b); f.style.width = v + '%'; }
     this._el('div', null, 'Cor / acabamento: ' + PAINT_NAMES[c.cor], d);
     const sw = this._el('div', 'sw', null, d);
     PAINTS.forEach((p, k) => { const b = this._el('button', k === c.cor ? 'on' : '', null, sw); b.type = 'button'; b.style.background = '#' + p.toString(16).padStart(6, '0'); b.title = PAINT_NAMES[k]; b.setAttribute('aria-label', 'Cor ' + PAINT_NAMES[k]); b.onclick = () => this.setColor(c.id, k); });
-    const act = this._el('div', 'act', null, d);
-    const go = this._el('button', 'go', '🚗 Dirigir / Chamar agora', act); go.type = 'button'; go.onclick = () => { this.close(); this.drive(c.id); };
-    const see = this._el('button', null, '📍 Ir até o veículo', act); see.type = 'button'; see.onclick = () => { this.close(); this.goTo(c.id); };
   }
   setColor(id, k) {
     const c = this.byId.get(id); if (!c || !Number.isInteger(k) || k < 0 || k >= PAINTS.length) return false;
@@ -567,7 +625,7 @@ export class Garagem589 {
     if (lv && this._alive(lv) && lv.v.driver && lv.v.driver !== G.player) return false;
     this._returnToSlot(id);
     const n = this._spawn(c, s.x, s.z, s.h); if (!n.v) return false;
-    this.live.set(id, n); s.mesh.visible = false;
+    this.live.set(id, n); s.mesh.visible = false; if (s.ring) s.ring.visible = false;
     if (n.kind === 'heli' || n.kind === 'plane') this._recolorLive(id);
     G.enterCar(n.v); this.stats.drives++; this.stats.calls++;
     if (G.snapCam) G.snapCam();
@@ -622,6 +680,7 @@ export class Garagem589 {
   act() {
     if (this.open || !this._near) return false;
     const s = this._near, G = this.G; if (G.player.vehicle) return false;
+    if (!this.possui(s.c.id)) { this.openPanel(s.c.id); this.tab = 'loja'; this._feedback('Este veículo está à venda na concessionária: ' + fmt$(s.c.preco), 'bad'); this._renderList(); return true; }
     this.stats.enters++;
     this.drive(s.c.id);
     return true;
@@ -631,7 +690,7 @@ export class Garagem589 {
     const nowMs = performance.now(); // tempo real: não depende do dt (quadros lentos/headless)
     if (!this._greenNext || nowMs >= this._greenNext) { this._greenNext = nowMs + (this._greenN < 30 || !this._greenN ? 1500 : 6000); this._greenN = (this._greenN || 0) + 1; try { this._clearGreen(); } catch (e) { } } // a vegetação da cidade pode ser montada depois da ilha
     // veículos da garagem devolvidos quando somem do mundo
-    for (const [id, lv] of this.live) if (!this._alive(lv)) { this.live.delete(id); const s = this._slotOf(id); if (s) s.mesh.visible = true; }
+    for (const [id, lv] of this.live) if (!this._alive(lv)) { this.live.delete(id); const s = this._slotOf(id); if (s) { s.mesh.visible = true; if (s.ring) s.ring.visible = this.possui(id); } }
     let near = null;
     if (!p.vehicle && !this.open) {
       let bd = 4.6;
@@ -645,6 +704,99 @@ export class Garagem589 {
     else if (this._nearPanel) { this.hint.hidden = false; this.hint.textContent = '🔑 Garagem 50 Veículos · abra o painel pelo celular (app 🔑 Garagem 50)'; }
     else if (!this.hint.hidden) this.hint.hidden = true;
     if (this.open && G.phoneOpen) this.close();
+    if (this.open && this._moneySeen !== this.dinheiro) this._syncSaldo();
   }
-  catalogInfo() { return this.catalog.map(c => ({ id: c.id, nome: c.nome, cat: c.cat, tipo: c.tipo, cor: c.cor })); }
+
+  // ---------------------------------------------------------------- t592: compra e venda (posse com checksum anti-tamper)
+  get dinheiro() { const m = this.G && this.G.save ? Number(this.G.save.money) : 0; return Number.isFinite(m) && m > 0 ? Math.floor(m) : 0; }
+  get espacoUsado() { return this.meusCarros.length; }
+  _sigOwn(list) { return fnv('g592|' + this.storeKey + '|' + list.join(',')); }
+  _defaults() { return this.catalog.slice(0, INICIAIS).map(c => c.id); }
+  // validação estrita: objeto {v,d,sig}; d = {meusCarros:[ids]}; sem __proto__/constructor/prototype; ids válidos, únicos, 1..50; checksum confere
+  _validateOwn(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    for (const k of Object.keys(p)) if (BAD_KEYS.has(k) || !['v', 'd', 'sig'].includes(k)) return null;
+    if (p.v !== 1 || typeof p.sig !== 'string' || !/^[0-9a-f]{8}$/.test(p.sig)) return null;
+    const d = p.d; if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    for (const k of Object.keys(d)) if (BAD_KEYS.has(k) || k !== 'meusCarros') return null;
+    const L = d.meusCarros; if (!Array.isArray(L) || L.length < 1 || L.length > MAX_GARAGEM) return null;
+    const out = [], seen = new Set();
+    for (let i = 0; i < L.length; i++) { const id = L[i]; if (typeof id !== 'string' || id.length > 48 || BAD_KEYS.has(id) || !this.byId.has(id) || seen.has(id)) return null; seen.add(id); out.push(id); }
+    if (p.sig !== this._sigOwn(out)) return null;
+    return out;
+  }
+  _loadOwn() {
+    let list = null, raw = null;
+    try { raw = localStorage.getItem(this.storeKey); } catch (e) { raw = null; }
+    if (typeof raw === 'string' && raw.length > 0) {
+      if (raw.length <= 4000) { try { list = this._validateOwn(JSON.parse(raw)); } catch (e) { list = null; } }
+      if (!list) { this.ownStats.rejeitados++; try { localStorage.removeItem(this.storeKey); } catch (e) { } }
+    }
+    this.meusCarros = list || this._defaults();
+    this._ownSet = new Set(this.meusCarros);
+  }
+  _saveOwn() {
+    this._ownSet = new Set(this.meusCarros);
+    const d = { meusCarros: this.meusCarros.slice() };
+    try { localStorage.setItem(this.storeKey, JSON.stringify({ v: 1, d, sig: this._sigOwn(d.meusCarros) })); } catch (e) { }
+  }
+  _car(id) { return typeof id === 'string' && !BAD_KEYS.has(id) && this.byId.has(id) ? this.byId.get(id) : null; }
+  possui(id) { return typeof id === 'string' && this._ownSet.has(id); }
+  _setMoney(n) {
+    const G = this.G; if (!G.save || !Number.isFinite(n) || n < 0) return false;
+    G.save.money = Math.floor(n);
+    try { if (G.ui && G.ui.stats) G.ui.stats(G.save.money, G.save.followers); } catch (e) { }
+    try { G.persist && G.persist(); } catch (e) { }
+    return true;
+  }
+  ComprarCarro(id) {
+    const c = this._car(id); if (!c) return 'VEÍCULO INVÁLIDO';
+    if (this.possui(c.id)) return 'VOCÊ JÁ POSSUI ESTE CARRO';
+    if (this.espacoUsado >= this.maximo) return 'GARAGEM CHEIA';
+    const preco = c.preco; if (!Number.isFinite(preco) || preco < 0) return 'VEÍCULO INVÁLIDO';
+    const saldo = this.dinheiro;
+    if (!(saldo >= preco)) return 'DINHEIRO INSUFICIENTE';
+    if (!this._setMoney(saldo - preco)) return 'DINHEIRO INSUFICIENTE';
+    this.meusCarros.push(c.id);
+    this._saveOwn();
+    this.ownStats.compras++; this.ownStats.gasto += preco;
+    this._refreshOwnVisual();
+    return 'COMPROU COM SUCESSO!';
+  }
+  VenderCarro(id) {
+    const c = this._car(id); if (!c) return 'VEÍCULO INVÁLIDO';
+    if (!this.possui(c.id)) return 'VOCÊ NÃO POSSUI ESTE CARRO';
+    if (this.meusCarros.length <= 1) return 'VOCÊ PRECISA MANTER PELO MENOS 1 VEÍCULO';
+    const preco = c.preco; if (!Number.isFinite(preco) || preco < 0) return 'VEÍCULO INVÁLIDO';
+    const valorVenda = Math.floor(preco * REVENDA);
+    const G = this.G;
+    // se o jogador estiver dirigindo este veículo, sai dele e ele volta para a vaga
+    const lv = this.live.get(c.id);
+    if (lv && this._alive(lv) && G.player && G.player.vehicle === lv.v) { try { G.leaveCar && G.leaveCar(true); } catch (e) { } }
+    if (lv) this._returnToSlot(c.id);
+    this.meusCarros = this.meusCarros.filter(x => x !== c.id);
+    this._setMoney(this.dinheiro + valorVenda);
+    this._saveOwn();
+    this.ownStats.vendas++; this.ownStats.recebido += valorVenda;
+    this._refreshOwnVisual();
+    return 'VENDIDO! +$' + valorVenda;
+  }
+  comprarCarro(id) { return this.ComprarCarro(id); }
+  venderCarro(id) { return this.VenderCarro(id); }
+  garagemInfo() { return { maximo: this.maximo, espacoUsado: this.espacoUsado, dinheiro: this.dinheiro, meusCarros: this.meusCarros.slice(), precos: this.catalog.map(c => ({ id: c.id, nome: c.nome, cat: c.cat, preco: c.preco, revenda: Math.floor(c.preco * REVENDA) })), stats: Object.assign({}, this.ownStats) }; }
+  // vagas 3D: possuídos em tamanho normal + anel luminoso; não possuídos reduzidos/apagados (vitrine da concessionária)
+  _ownLook(s) {
+    if (!s || !s.mesh) return;
+    const own = this.possui(s.c.id);
+    s.mesh.userData.g592own = own;
+    s.mesh.scale.setScalar(own ? 1 : 0.82);
+    if (own && !s.ring) {
+      if (!this._ringGeo) { this._ringGeo = new THREE.RingGeometry(2.3, 2.7, 28); this._ringGeo.rotateX(-Math.PI / 2); this._ringMat = new THREE.MeshBasicMaterial({ color: this.isNeon ? 0x29f0ff : 0xffd23f, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }); }
+      const r = new THREE.Mesh(this._ringGeo, this._ringMat); r.position.set(s.x, s.y + (s.kind === 'boat' || s.kind === 'jet' ? 0.25 : 0.16), s.z); r.name = 'g592_anel_' + s.c.id; this.root.add(r); s.ring = r;
+    }
+    if (s.ring) s.ring.visible = own && s.mesh.visible;
+  }
+  _refreshOwnVisual() { for (const s of this.slots) { if (!s.mesh) continue; if (s._sk590) { s.mesh.scale.setScalar(this.possui(s.c.id) ? 1 : 0.82); if (this.possui(s.c.id) && !s.ring) this._ownLook(s); if (s.ring) s.ring.visible = this.possui(s.c.id) && s.mesh.visible; s.mesh.userData.g592own = this.possui(s.c.id); } else this._paintDisplay(s); } }
+
+  catalogInfo() { return this.catalog.map(c => ({ id: c.id, nome: c.nome, cat: c.cat, tipo: c.tipo, cor: c.cor, preco: c.preco, seu: this.possui(c.id) })); }
 }
