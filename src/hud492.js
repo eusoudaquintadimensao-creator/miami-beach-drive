@@ -19,7 +19,8 @@ export class Hud492 {
     // t494: celular deitado (paisagem) — no máximo UM aviso grande (MISSÃO! ou recado da Solara) e UMA mensagem por vez; as outras
     // entram numa fila curta e aparecem em sequência (repetidas são descartadas)
     this.q = []; this.stats.queued = 0; const ui = G.ui; if (ui && ui.toast && !ui._t494) { const orig = ui.toast.bind(ui); ui._t494 = orig;
-      ui.toast = (html, ms = 3800) => { if (!this.land()) return orig(html, ms); const box = document.getElementById('toast'); if (this.q.some(x => x[0] === html) || (box && [...box.children].some(c => c._h494 === html))) return; this.q.push([html, ms]); if (this.q.length > 4) this.q.shift(); this.stats.queued++; this.pump(); }; }
+      ui.toast = (html, ms = 2000) => { return orig(html, ms); // t593: sem fila — o novo aviso substitui o anterior (~2 s)
+        if (!this.land()) return orig(html, ms); const box = document.getElementById('toast'); if (this.q.some(x => x[0] === html) || (box && [...box.children].some(c => c._h494 === html))) return; this.q.push([html, ms]); if (this.q.length > 4) this.q.shift(); this.stats.queued++; this.pump(); }; }
     G.hud492 = this; this._iv = setInterval(() => { try { this.tick(); } catch (e) { } }, 100);
   }
   land() { return innerWidth > innerHeight && innerHeight < 600; }

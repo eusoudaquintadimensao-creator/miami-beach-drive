@@ -1125,6 +1125,8 @@ function render() {
 // Fica lá em cima (nunca cobre o carro). Toque/deslize também fecha. Vários recados entram em fila, um de cada vez.
 const solQ = []; let solCur = null;
 function solaraNote(text, opt = {}) {
+  // t593: recados passam pelo moderador central (silêncio inicial, 1 aviso por vez, cooldown, sem duplicadas); recados com botão são importantes e aparecem
+  try { const U = window.UX593; if (U && !(opt && (opt.btn || opt.force))) { if (!U.allow(text, U.explicit())) return; } } catch (e) { }
   solQ.push({ text, opt }); if (!solCur) solNext();
 }
 function solNext() {

@@ -15,6 +15,7 @@ const FEED = [
 export class UI {
   constructor(G) {
     this.G = G; this.map = drawMap(); this.toasts = []; this.areaT = 0; this.lastArea = '';
+    try { uxInstallMod(); uxInstallCards(); } catch (e) { }
     this.mini = $('mini'); this.mctx = this.mini.getContext('2d');
     this.bm = $('bm'); this.bctx = this.bm.getContext('2d');
     this.waypoint = null;
@@ -43,10 +44,18 @@ export class UI {
   }
   refreshMap() { this.map = drawMap(); } // redesenha depois que todos os sistemas registraram seus HOOKS.map
   resize() { const s = this.mini.getBoundingClientRect(); const d = Math.min(2, devicePixelRatio || 1); this.mini.width = Math.round(s.width * d); this.mini.height = Math.round(s.height * d); }
-  toast(html, ms = 3800) {
-    const box = $('toast'); const d = document.createElement('div'); d.innerHTML = html; box.appendChild(d);
-    while (box.children.length > 3) box.removeChild(box.firstChild);
-    setTimeout(() => d.remove(), ms);
+  toast(html, ms = 2000) {
+    // t593: ~2 s, um aviso por vez (substitui o anterior), moderação de abertura/duplicadas/cooldown
+    const explicit = uxExplicit();
+    if (!uxAllow(html, explicit, true)) return;
+    const box = $('toast'); if (!box) return;
+    if (explicit) { for (const n of document.querySelectorAll('.solNote, #solaraHi')) if (!n.classList.contains('out')) { n.classList.add('out'); setTimeout(() => n.remove(), 300); } }
+    clearTimeout(this._t593); clearTimeout(this._t593b);
+    while (box.firstChild) box.removeChild(box.firstChild);
+    const d = document.createElement('div'); d.innerHTML = html; box.appendChild(d);
+    let dur = +ms; if (!isFinite(dur) || dur <= 0) dur = 2000; dur = Math.max(1700, Math.min(dur, 2000));
+    UX593.DUR = dur; UX593.coolUntil = uxNow() + dur + UX593.COOL;
+    this._t593 = setTimeout(() => { d.classList.add('uxOut'); this._t593b = setTimeout(() => { d.remove(); UX593.coolUntil = uxNow() + UX593.COOL; UX593.endedAt = uxNow(); }, 240); }, dur - 240);
   }
   big(text) { const b = $('big'); b.textContent = text; b.classList.add('on'); clearTimeout(this._bt); this._bt = setTimeout(() => b.classList.remove('on'), 1300); }
   setMission(title, text, left, elapsed) {
@@ -286,4 +295,82 @@ export class UI {
     let n = 0; const tgt = res.likes; const el = $('phLikes'); clearInterval(this._li);
     this._li = setInterval(() => { n = Math.min(tgt, n + Math.ceil(tgt / 25)); el.textContent = '♥ ' + n.toLocaleString('pt-BR'); if (n >= tgt) clearInterval(this._li); }, 60);
   }
+}
+
+// t593 (ACDM-85): moderador central de avisos + botão × nos cartões de proximidade.
+//  • abertura limpa: nos primeiros 6 s depois do Jogar, avisos automáticos (boas-vindas, dicas) não aparecem;
+//  • no máximo 1 aviso por vez (#toast, recados .solNote) e respiro (cooldown) entre avisos automáticos;
+//  • duplicadas e secundárias são descartadas enquanto há aviso ativo ou cooldown; resposta a clique/tecla do jogador aparece na hora;
+//  • cartões importantes/interativos ganham botão × (fecha na hora e só volta quando o jogador se afastar e voltar).
+const UX593 = { SILENCE: 6000, COOL: 1200, TOAST: 2000, playAt: 0, lastUser: 0, lastKey: '', lastKeyAt: 0, coolUntil: 0, stats: { shown: 0, droppedSilence: 0, droppedBusy: 0, droppedDup: 0, explicit: 0 } };
+window.UX593 = UX593;
+const uxNow = () => performance.now();
+function uxStarted() { try { return !!(window.MBD && MBD.flags && MBD.flags.started); } catch (e) { return false; } }
+function uxMarkPlay() { if (!UX593.playAt) UX593.playAt = uxNow(); }
+function uxVisible(el) { if (!el || !el.isConnected || el.hidden) return false; const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; }
+function uxNoteOn() { for (const n of document.querySelectorAll('.solNote, #solaraHi')) if (uxVisible(n) && !n.classList.contains('out')) return true; return false; }
+function uxBusy() {
+  const box = document.getElementById('toast'); if (box && [...box.children].some(uxVisible)) return true;
+  for (const n of document.querySelectorAll('.solNote, #solaraHi')) if (uxVisible(n) && !n.classList.contains('out')) return true;
+  return false;
+}
+function uxExplicit() { return UX593.lastUser > 0 && uxNow() - UX593.lastUser < 900; }
+function uxKey(html) { const d = document.createElement('div'); d.textContent = String(html == null ? '' : html).replace(/<[^>]*>/g, ' '); return d.textContent.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120); }
+// decide se um aviso pode aparecer; devolve true = mostrar
+function uxAllow(html, explicit, isToast) {
+  const now = uxNow();
+  if (!UX593.playAt && uxStarted()) UX593.playAt = now;
+  const key = uxKey(html);
+  if (explicit) { UX593.stats.explicit++; UX593.lastKey = key; UX593.lastKeyAt = now; return true; }
+  if (UX593.playAt && now - UX593.playAt < UX593.SILENCE) { UX593.stats.droppedSilence++; return false; }
+  if (key && key === UX593.lastKey && now - UX593.lastKeyAt < 60000) { UX593.stats.droppedDup++; return false; }
+  const box = document.getElementById('toast'); const toastOn = !!(box && box.children.length); // inclusive durante o fade de saída
+  if (isToast && toastOn && !uxNoteOn()) { UX593.stats.replaced = (UX593.stats.replaced || 0) + 1; UX593.lastKey = key; UX593.lastKeyAt = now; return true; } // novo toast substitui o anterior
+  if (uxBusy() || now < UX593.coolUntil) { UX593.stats.droppedBusy++; return false; }
+  UX593.lastKey = key; UX593.lastKeyAt = now; return true;
+}
+UX593.allow = uxAllow; UX593.busy = uxBusy; UX593.explicit = uxExplicit;
+function uxInstallMod() {
+  if (UX593.installed) return; UX593.installed = true;
+  const play = document.getElementById('play'); if (play) play.addEventListener('click', () => { UX593.playAt = uxNow(); }, true);
+  const race = document.getElementById('raceBtn'); if (race) race.addEventListener('click', () => { UX593.playAt = uxNow(); }, true);
+  const mark = (e) => { if (!uxStarted()) return; const t = e.target; if (t && t.closest && t.closest('#play, #raceBtn, #start')) return; UX593.lastUser = uxNow(); };
+  addEventListener('pointerdown', mark, true); addEventListener('keydown', (e) => { if (e.repeat) return; mark(e); }, true);
+  // recados da Solara (.solNote) passam pelo mesmo moderador
+  let tries = 0; const hook = () => {
+    const G = window.MBD && MBD.home ? null : null;
+    const sn = window.__solNote593;
+    if (++tries < 600 && !uxStarted()) { setTimeout(hook, 250); }
+  };
+  setTimeout(hook, 500);
+}
+// ---------- botão × ----------
+const UX_CARDS = ['solCard', 'lojaCard', 'estabCard', 'jetPierCard', 'metroCard', 'orlaCard', 'pintCard', 'vida489Card', 'adCard', 'av591Card', 'megaCard', 'bordoCard', 'panoCard', 'g589hint', 'tq587hint'];
+function uxClosedCheck(el) {
+  if (!el.classList.contains('uxClosed')) return;
+  const cs = getComputedStyle(el);
+  if (el.hidden || cs.display === 'none' && !el.classList.contains('uxClosed')) return;
+  if (el.hidden || el.style.display === 'none') { el.classList.remove('uxClosed'); el._uxAway = 1; }
+}
+function uxEnsureX(el) {
+  if (!el || el.querySelector(':scope > button.uxX')) { if (el) el.classList.add('uxHasX'); return; }
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'uxX'; b.textContent = '×'; b.setAttribute('aria-label', 'Fechar'); b.title = 'Fechar';
+  const stop = (e) => { e.stopPropagation(); };
+  b.addEventListener('pointerdown', stop); b.addEventListener('touchstart', stop, { passive: true }); b.addEventListener('mousedown', stop);
+  b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('uxClosed'); UX593.stats.closed = (UX593.stats.closed || 0) + 1; });
+  if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  el.appendChild(b); el.classList.add('uxHasX');
+}
+function uxScan() {
+  for (const id of UX_CARDS) { const el = document.getElementById(id); if (!el) continue; uxEnsureX(el);
+    if (el.classList.contains('uxClosed') && (el.hidden || el.style.display === 'none')) el.classList.remove('uxClosed');
+  }
+  // no máximo 1 recado da Solara visível junto com toast: se um toast está ativo, nada extra
+}
+function uxInstallCards() {
+  if (UX593.cards) return; UX593.cards = true;
+  const mo = new MutationObserver(() => { try { uxScan(); } catch (e) { } });
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style'] });
+  setInterval(() => { try { uxScan(); } catch (e) { } }, 400);
+  uxScan();
 }
