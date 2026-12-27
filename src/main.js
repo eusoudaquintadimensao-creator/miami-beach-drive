@@ -719,6 +719,9 @@ function startNear() { if (!G.started || G.paused) return; const s = startableNe
 const tmp = new THREE.Vector3();
 let trauma = 0; G.shake = (v) => { trauma = Math.min(1, Math.max(trauma, v)); };
 G.shakeAmt = () => trauma; // testes
+// t595 (ACDM-87): listas reaproveitadas entre quadros — evita criar arrays novos por quadro (menos pausas do coletor de lixo)
+const _L595 = { others: [], near: [], movers: [], au: { venue: null }, ven: { kind: '', d: 0 } };
+function _fill595(out, a, b, c, d, e, activeOnly) { out.length = 0; for (let j = 0; j < 5; j++) { const L = j === 0 ? a : j === 1 ? b : j === 2 ? c : j === 3 ? d : e; if (!L || typeof L.length !== 'number') continue; for (let i = 0; i < L.length; i++) { const c = L[i]; if (activeOnly && L === G.traffic.cars && !c.active) continue; out.push(c); } } return out; }
 function updatePlayer(dt) {
   const p = G.player, v = p.vehicle, hero = G.hero;
   updateDoorAnims(dt);
@@ -763,7 +766,7 @@ function updatePlayer(dt) {
     }
     // passo fixo 1/60, no máximo 3 por quadro; depois de um hitch o resto é descartado (physics-tuning)
     const F = 1 / 60; v._acc = (v._acc || 0) + dt; let impact = 0, n = 0;
-    const others = G.vehicles.concat(G.traffic.cars.filter(c => c.active), G.rivals.cars, G.race.cars, G.street.cars);
+    const others = _fill595(_L595.others, G.vehicles, G.traffic.cars, G.rivals.cars, G.race.cars, G.street.cars, true); // t595
     if (G.palms) G.palms.check(v, dt); // t393: palmeira quebra antes da batida
     if (!v.spec.boat && !v.spec.air) { // t420: carro no mar raso — mais lento, borrifos, rastro e som de água; perto do limite freia com suavidade
       const gy0 = groundY(v.x, v.z), dep = WATER_Y - gy0, spd0 = Math.hypot(v.vx, v.vz);
@@ -820,7 +823,7 @@ function updatePlayer(dt) {
   if (tryMove(p.x, nz)) p.z = nz; else { if (Math.abs(p.vz) > 0.3) blocked = { x: 0, z: -Math.sign(p.vz) }; p.vz = 0; }
   tmp.set(p.x, 0, p.z); const wall = collide(tmp, 0.35, false, p.y + 0.2, !p.grounded || !!p.inWater); p.x = tmp.x; p.z = tmp.z; // t522: pulo passa o guarda-corpo; na água nada livre
   if (wall) { const vn = p.vx * wall.x + p.vz * wall.z; if (vn < 0) { p.vx -= vn * wall.x; p.vz -= vn * wall.z; } } // desliza rente à parede, sem atravessar
-  for (const o of G.vehicles.concat(G.traffic.cars, G.rivals.cars, G.race.cars, G.street.cars)) { if (o.npc && !o.active) continue; for (const c of o.circles()) { const ex = p.x - c[0], ez = p.z - c[1], d = Math.hypot(ex, ez), rr = o.r + 0.35; if (d < rr && d > 1e-4) { if (G.gifts.push(o, ex / d, ez / d)) break; p.x = c[0] + ex / d * rr; p.z = c[1] + ez / d * rr; } } }
+  for (const o of _fill595(_L595.near, G.vehicles, G.traffic.cars, G.rivals.cars, G.race.cars, G.street.cars, false)) { if (o.npc && !o.active) continue; /* t595 */ for (const c of o.circles()) { const ex = p.x - c[0], ez = p.z - c[1], d = Math.hypot(ex, ez), rr = o.r + 0.35; if (d < rr && d > 1e-4) { if (G.gifts.push(o, ex / d, ez / d)) break; p.x = c[0] + ex / d * rr; p.z = c[1] + ez / d * rr; } } }
   const gy = supY(p.x, p.z)[0]; let jumped = false;
   // coyote time + buffer de pulo (~120 ms): um pulo um pouco atrasado ou antecipado ainda vale (input-systems)
   if (p.grounded) p.coyote = 0.12; else p.coyote = Math.max(0, (p.coyote || 0) - dt);
@@ -1024,7 +1027,7 @@ function step(dt) {
   updatePlayer(dt); stuckCheck(dt);
   const honk = G.traffic.update(dt, t, G.player, G.crowd, Q);
   if (honk) G.audio.far_horn(clamp(1 - Math.hypot(honk.x - G.player.x, honk.z - G.player.z) / 60, 0.2, 1));
-  const movers = [G.player.vehicle, G.bail && G.bail.coast, ...G.traffic.cars.filter(c => c.active), ...G.rivals.cars, ...G.street.cars].filter(Boolean);
+  const movers = _fill595(_L595.movers, G.traffic.cars, G.rivals.cars, G.street.cars, null, null, true); if (G.bail && G.bail.coast) movers.unshift(G.bail.coast); if (G.player.vehicle) movers.unshift(G.player.vehicle); // t595
   G.crowd.update(dt, t, G.player, movers, camera, (p, txt) => G.ui.pedBubble(p, txt), G.env.hour);
   G.life.update(dt, t, G.env.night, G.env.hour); G.birds.update(dt, t, camera); G.gifts.update(dt, t, camera); G.street.update(dt, t, camera); G.serp.update(dt, t, camera); G.ponte.update(dt, t, camera); G.ilhas.update(dt, t, camera); G.boatRace.update(dt, t); G.mar.update(dt, t); G.jetRace.update(dt, t); G.fleet.update(dt); G.palms.update(dt, camera.position); if (G.breaks) G.breaks.update(dt, camera.position); G.ads.update(dt, t, camera); G.gauchos.update(dt); G.mega.update(dt, t, camera, G.env.night); G.boutique.update(dt, t, camera, G.env.night); G.estabs.update(dt, t, camera, G.env.night); G.offroad.update(dt, t, camera); if (G.nov) G.nov.update(dt, t, camera); if (G.sol3d) G.sol3d.update(dt, t, camera); if (G.paint) G.paint.update(dt, t, camera, G.env.night); G.beach.update(dt, t, camera, G.env.hour); G.orla.update(dt, t, camera, G.env.hour); G.bail.update(dt, camera);
   G._hudT = (G._hudT || 0) - dt; if (G._hudT <= 0) { G._hudT = 0.5; const h = $('hud'); if (G.started && !G.paused && !G.garageOpen && !G.raceMenu && !G.homeIntro && h) { let fixed = 0; if (h.classList.contains('ghide')) { h.classList.remove('ghide'); fixed++; } if (h.hidden) { h.hidden = false; fixed++; } if (document.body.classList.contains('cine')) { document.body.classList.remove('cine'); fixed++; } if (fixed) G.hudFixes = (G.hudFixes || 0) + fixed; } }
@@ -1056,7 +1059,7 @@ function step(dt) {
   const p = G.player; const sea = Math.max(smooth(140, 10, Math.abs(p.x - 390)), p.x > -300 && p.x < 70 ? smooth(80, 0, Math.min(Math.abs(p.x + 260), Math.abs(p.x - 30))) * 0.6 : 0);
   const city = p.x > -680 && p.x < 330 ? 1 : 0.3;
   const vn = !v && G.life ? G.life.nearest(p.x, p.z, G.env.hour, 40) : null; G._venue = vn;
-  G.audio.update(dt, { venue: vn && { kind: vn.v.kind, d: vn.d }, chatter: vn ? Math.max(0, 1 - vn.d / 30) * (G.crowd.nearSit || 0.6) : 0, inVehicle: !!v, engine: G.engine, skid: G.skid, sea, city, rain: G.env.rain, boost: !!(v && v.boosting), heliFar: G.heliFar || 0 });
+  const _au = _L595.au; if (vn) { _L595.ven.kind = vn.v.kind; _L595.ven.d = vn.d; } _au.venue = vn ? _L595.ven : null; _au.chatter = vn ? Math.max(0, 1 - vn.d / 30) * (G.crowd.nearSit || 0.6) : 0; _au.inVehicle = !!v; _au.engine = G.engine; _au.skid = G.skid; _au.sea = sea; _au.city = city; _au.rain = G.env.rain; _au.boost = !!(v && v.boosting); _au.heliFar = G.heliFar || 0; G.audio.update(dt, _au); // t595: objeto reaproveitado
   if (G.env.flash > 0.95) G.audio.thunder();
   G.ui.frame(dt, camera); updatePrompts();
   saveT += dt; if (saveT > 8) { saveT = 0; persist(); }
