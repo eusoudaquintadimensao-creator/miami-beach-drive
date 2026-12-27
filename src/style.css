@@ -693,7 +693,7 @@ body.touch #stick{background:radial-gradient(circle,rgba(120,240,255,.10),rgba(1
 body.touch #knob{background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.75),rgba(120,240,255,.35));border:1.5px solid rgba(255,255,255,.8);box-shadow:0 0 12px var(--gGlow)}
 /* retrato: tudo sobe ~80 px (base livre para ver o jogo) */
 body.touch:not(.land) #btns{bottom:calc(var(--sab) + 96px)}
-body.touch:not(.land) #stick{top:calc(100% - 200px - var(--sab))}
+body.touch:not(.land) #stick{top:calc(100% - 103px - var(--sab))} /* ACDM-91: fundo do analógico ~38px (1 cm) acima da borda inferior */
 body.touch:not(.land) #area{bottom:calc(var(--sab) + 300px)}
 body.touch:not(.land) #radio{bottom:calc(var(--sab) + 384px)}
 body.touch:not(.land) #nitroW{bottom:calc(var(--sab) + 342px)}
@@ -707,7 +707,7 @@ body.driving.touch:not(.land) #btns #bNeutral{bottom:calc(var(--sab) + 330px)}
 body.driving.touch:not(.land) #drvWheel{bottom:calc(var(--sab) + 70px)}
 /* paisagem: botões mais altos nas laterais */
 body.touch.land #btns{bottom:calc(var(--sab) + 56px)}
-body.touch.land #stick{top:calc(100% - 166px - var(--sab))}
+body.touch.land #stick{top:calc(100% - 103px - var(--sab))} /* ACDM-91: fundo do analógico ~38px (1 cm) acima da borda inferior */
 body.touch.land #nitroW{bottom:calc(var(--sab) + 60px)}
 body.touch.land.driving .drvRight{display:grid;grid-template-columns:64px 80px;grid-template-areas:"beam act" "rev brake";gap:10px;align-items:end;justify-items:center;bottom:calc(var(--sab) + 48px)}
 body.touch.land.driving .drvRight #drvBeam{grid-area:beam}body.touch.land.driving .drvRight #drvRev{grid-area:rev}body.touch.land.driving .drvRight #drvBrake{grid-area:brake}body.touch.land.driving .drvRight #bAct{grid-area:act}

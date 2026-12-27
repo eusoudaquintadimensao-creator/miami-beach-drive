@@ -815,7 +815,7 @@ export class Solara557 {
 
   obstacles(ignoreEl) {
     const out = [], W = window.innerWidth, H = window.innerHeight;
-    const sel = 'button, a, input, select, canvas, [role=button], .solNote, #stick, #knob, #stickZone, #volante541, #mapw, #topR, #topBar, #edgeCol, #bPause, #sair543, #fs544, #solara553Card, #area, #vida489Hud, #spd, #toast, #note, #prompt, #radio, #radioSub, #mis, #say, #big, #btns, [id$="Hud"], [id$="Tip"], [id$="Card"], [id$="Prompt"], [id$="Hint"], #d558Invite, #d558Hud, #d558Result';
+    const sel = 'button, a, input, select, canvas, [role=button], .solNote, #stick, #knob, #stickZone, #ds534StickL, #ds534StickR, #volante541, #mapw, #topR, #topBar, #edgeCol, #bPause, #sair543, #fs544, #solara553Card, #area, #vida489Hud, #spd, #toast, #note, #prompt, #radio, #radioSub, #mis, #say, #big, #btns, [id$="Hud"], [id$="Tip"], [id$="Card"], [id$="Prompt"], [id$="Hint"], #d558Invite, #d558Hud, #d558Result';
     const all = document.body.querySelectorAll(sel);
     for (const e of all) {
       if (e === ignoreEl || (ignoreEl && ignoreEl.contains(e)) || e.id === 'c') continue;

@@ -122,7 +122,7 @@ export class Painel575 {
   // obstáculos: botões e painéis visíveis
   obstacles(ignore) {
     const W = innerWidth, H = innerHeight, out = [];
-    const sel = 'button, a, input, select, [role=button], #mapw, #topR, #topBar, #edgeCol, #spd, #area, #vida489Hud, #stick, #drvCruise, .drvRight, #btns, #solaraHi, .solNote, #fs544, #sair543, #solara553Card, #corr508Card, #prancha517, #toast, #note, #mis, #raceHud, #drvModeHint, #driftW, #nitroW, [id$="Hud"], [id$="Card"], [id$="Tip"]';
+    const sel = 'button, a, input, select, [role=button], #mapw, #topR, #topBar, #edgeCol, #spd, #area, #vida489Hud, #stick, #ds534StickL, #ds534StickR, #drvCruise, .drvRight, #btns, #solaraHi, .solNote, #fs544, #sair543, #solara553Card, #corr508Card, #prancha517, #toast, #note, #mis, #raceHud, #drvModeHint, #driftW, #nitroW, [id$="Hud"], [id$="Card"], [id$="Tip"]';
     for (const e of document.querySelectorAll(sel)) {
       if (ignore && (e === ignore || ignore.contains(e) || e.contains(ignore))) continue;
       if (e.id === 'painel575Btn' || e.closest('#painel575') || e.closest('#start, #loader, #ldSol')) continue;
