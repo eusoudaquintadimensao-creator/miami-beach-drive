@@ -63,6 +63,7 @@ const CSS = `
 }
 `;
 
+const GUIA90_URL = 'https://solara-gps-miami-beach.conhecimento-solar.workers.dev/#miami'; // ACDM-90
 function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
 export class Links542 {
@@ -98,6 +99,19 @@ export class Links542 {
       btn.appendChild(document.createTextNode('Versões do jogo'));
       btn.onclick = () => self.showPage();
       apps.appendChild(btn);
+      // ACDM-90: atalho 🗺️ Guia Miami · Solara GPS (abre o Guia de Viagem Miami em nova aba)
+      if (!apps.querySelector('[data-p="guia90"]')) {
+        const ga = el('a', 'app');
+        ga.dataset.p = 'guia90';
+        ga.href = GUIA90_URL; ga.target = '_blank'; ga.rel = 'noopener noreferrer';
+        ga.style.cssText = 'text-decoration:none;color:inherit;cursor:pointer';
+        ga.setAttribute('aria-label', 'Guia Miami · Solara GPS: abrir o Guia de Viagem Miami em nova aba');
+        const gi = el('i', null, '🗺️');
+        gi.style.background = 'linear-gradient(135deg,#2ab3b8,#1f8f5f)';
+        ga.appendChild(gi);
+        ga.appendChild(document.createTextNode('Guia Miami · Solara GPS'));
+        apps.appendChild(ga);
+      }
     };
     if (ui.phonePage) {
       const origPage = ui.phonePage.bind(ui);

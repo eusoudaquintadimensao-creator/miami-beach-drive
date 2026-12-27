@@ -14,7 +14,7 @@ export const ADS = [
   { id: 'sky', name: 'SOLARA SKY 2088', tag: 'Voe sobre a Miami Beach de 2088', url: 'https://solara-sky-2088.conhecimento-solar.workers.dev/', col: '#29f0ff' },
   { id: 'hc', name: 'Homem Cinza', tag: 'Comportamento, preparação e expansão de consciência', url: 'https://homem-cinza.conhecimento-solar.workers.dev/', col: '#c9d1d9' },
   { id: 'cs', name: 'Conhecimento Solar', tag: 'O portal do conhecimento: lições, Águia e a Jornada', url: 'https://eusoudaquintadimensao-creator.github.io/mestre-solar/', col: '#ffd23f' },
-  { id: 'gps', name: 'Solara GPS: Miami Beach', tag: 'Mapa GPS de Miami em português · dólar e real', url: 'https://solara-gps-miami-beach.conhecimento-solar.workers.dev/', col: '#2ab3b8' },
+  { id: 'gps', name: 'Solara GPS: Miami Beach', tag: 'Mapa GPS de Miami em português · Guia de Viagem, dólar e real', url: 'https://solara-gps-miami-beach.conhecimento-solar.workers.dev/#miami', col: '#2ab3b8' },
   { id: 'md', name: 'MIAMI DRIVE SOLARA 2088', tag: 'Dois jogos de direção em mundo aberto, grátis', url: 'https://miami-drive-solara-2088.conhecimento-solar.workers.dev/', col: '#ff4fb8' },
   { id: 'vl', name: 'Vibra Língua', tag: 'Aprenda inglês ouvindo, sem gramática na frente', url: 'https://fern-fern-pearl-gem.grok.me/', col: '#46c08c' },
   { id: 'orbe', name: 'ORBE', tag: 'Geometria sagrada e tom de escuta', url: 'https://arrow-blade-slate-tiger.grok.me/', col: '#7d6cf0' },
