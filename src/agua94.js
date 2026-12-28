@@ -170,13 +170,14 @@ export class Agua94 {
     this.root = new THREE.Group(); this.root.name = 'agua94'; G.scene.add(this.root);
     // a névoa do ambiente é recalculada depois do nosso update; aplica a névoa subaquática logo antes de desenhar
     const hook = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new THREE.MeshBasicMaterial({ visible: true })); hook.name = 'agua94_fog'; hook.frustumCulled = false;
-    hook.onBeforeRender = () => { if (this.under) this._applyFog(); };
+    hook.onBeforeRender = () => { if (this.under) this._applyFog(); if (this.submerged || this._skyHidden) this._r2Env(0, this.t); };
     G.scene.add(hook);
     this._buildUnderwater();
     this._buildFish();
     this._buildFx();
     this._buildUI();
     this._bindKeys();
+    this._r2Init();
     this._expose();
   }
 
@@ -453,6 +454,8 @@ export class Agua94 {
     this._updateFish(dt, t, inWater || camUnder, body || this._lastBody);
     if (body) this._lastBody = body;
     this.depth = depth;
+    this._animateSwim(dt);
+    this._r2Env(dt, t);
   }
 
   _updateFx(dt, surf) {
@@ -470,9 +473,9 @@ export class Agua94 {
     if (scene.background && scene.background.isColor) scene.background.setHex(f.c);
   }
   _fogFor(body) {
-    if (body === 'river') return { c: 0x2f8f78, d: 0.05 };
-    if (IS_NEON) return { c: 0x0f7f9e, d: 0.042 };
-    return { c: 0x159fbe, d: 0.04 };
+    if (body === 'river') return { c: 0x0e4d45, d: 0.05 };
+    if (IS_NEON) return { c: 0x062b42, d: 0.05 };
+    return { c: 0x0a4c6e, d: 0.048 };
   }
 
   _updateUnderwater(dt, t, inWater, camUnder) {
@@ -639,17 +642,20 @@ export class Agua94 {
     const yaw = G.camYaw || 0, pit = clamp(G.camPitch || 0.15, -0.3, 0.9);
     const D = 4.6;
     const fx = p.x, fy = p.y + 0.9, fz = p.z;
-    let cx = fx - Math.sin(yaw) * Math.cos(pit) * D, cz = fz - Math.cos(yaw) * Math.cos(pit) * D, cy = fy + 0.25 + Math.sin(pit) * D * 0.3;
+    // vista 3/4 lateral: mostra o perfil do mergulhador deitado (braçadas e pernadas bem visíveis)
+    const bx = -Math.sin(yaw), bz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    let cx = fx + (bx * 0.62 + rx * 0.78) * D, cz = fz + (bz * 0.62 + rz * 0.78) * D, cy = fy + 0.25 + Math.sin(pit) * D * 0.3;
     const surf = WATER_Y + waveH(cx, cz, t);
     const fl = baseGroundY(cx, cz);
-    cy = clamp(cy, fl + 0.45, surf - 0.7);
+    cy = Math.min(cy, fy - 0.15); // câmera na altura do corpo, dentro do volume
+    cy = clamp(cy, fl + 0.45, Math.min(surf - 0.85, WATER_Y - 0.7));
     if (!this._camUnder) { this._cp = new THREE.Vector3(cx, cy, cz); this._camUnder = true; }
     const k = Math.min(1, (dt || 0.016) * 5);
     this._cp.x = lerp(this._cp.x, cx, k); this._cp.y = lerp(this._cp.y, cy, k); this._cp.z = lerp(this._cp.z, cz, k);
     const s2 = WATER_Y + waveH(this._cp.x, this._cp.z, t);
-    if (this._cp.y > s2 - 0.6) this._cp.y = s2 - 0.6;
+    if (this._cp.y > Math.min(s2 - 0.75, WATER_Y - 0.62)) this._cp.y = Math.min(s2 - 0.75, WATER_Y - 0.62);
     camera.position.copy(this._cp);
-    camera.lookAt(fx + Math.sin(yaw) * 1.5, fy, fz + Math.cos(yaw) * 1.5);
+    camera.lookAt(fx + Math.sin(yaw) * 1.2, fy + 0.55, fz + Math.cos(yaw) * 1.2);
     return true;
   }
 
@@ -666,7 +672,7 @@ export class Agua94 {
       species, speciesNames: [...new Set(vis.map(f => f.sp.name))],
       sizes: vis.map(f => f.sp.size),
       buttons: { dive: !this.btnDive.hidden, rise: !this.btnRise.hidden, placed: this._placed || null },
-      overlaps: this.overlaps(),
+      overlaps: this.overlaps(), submerged: !!this.submerged, skyHidden: !!this._skyHidden, pose: this._dbgPose || null, heroRotX: this.G.hero && this.G.hero.g ? +this.G.hero.g.rotation.x.toFixed(3) : null,
       fog: this.G.scene.fog ? { color: '#' + this.G.scene.fog.color.getHexString(), density: this.G.scene.fog.density } : null,
     };
   }
@@ -693,3 +699,335 @@ export class Agua94 {
     window.__agua94 = api; this.G.agua94 = api;
   }
 }
+
+
+// ======================= ACDM-94 rodada 2: imersão total + braçadas/pernadas =======================
+const _v94a = new THREE.Vector3(), _v94b = new THREE.Vector3(), _v94c = new THREE.Vector3(), _v94d = new THREE.Vector3();
+const _q94a = new THREE.Quaternion(), _q94b = new THREE.Quaternion(), _q94c = new THREE.Quaternion();
+
+// gira o objeto para que a direção local 'axisLocal' (do osso até o filho) aponte para 'dirW' (mundo)
+function aimAxis(obj, axisLocal, dirW) {
+  if (!obj || !obj.parent) return;
+  obj.updateWorldMatrix(true, false);
+  obj.getWorldQuaternion(_q94a);
+  _v94a.copy(axisLocal).applyQuaternion(_q94a).normalize();
+  _v94b.copy(dirW).normalize();
+  _q94b.setFromUnitVectors(_v94a, _v94b);
+  _q94a.premultiply(_q94b);
+  obj.parent.getWorldQuaternion(_q94c).invert();
+  obj.quaternion.copy(_q94c.multiply(_q94a));
+  obj.updateWorldMatrix(false, true);
+}
+function axisToChild(obj, child, out) {
+  obj.updateWorldMatrix(true, false); child.updateWorldMatrix(true, false);
+  obj.getWorldPosition(_v94c); child.getWorldPosition(_v94d);
+  out.copy(_v94d).sub(_v94c);
+  // para o espaço local do objeto
+  obj.getWorldQuaternion(_q94c).invert();
+  out.applyQuaternion(_q94c);
+  if (out.lengthSq() < 1e-8) out.set(0, 1, 0);
+  return out.normalize();
+}
+
+export function installRound2(A) {
+  const P = A.prototype;
+
+  P._r2Init = function () {
+    // cúpula de água: envolve a câmera 360°, esconde céu/cidade distante acima da linha d'água
+    const domeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+      uniforms: { uCol: { value: new THREE.Color(0x0a4c6e) }, uTop: { value: new THREE.Color(0x2f9fc4) }, uSurfY: { value: 0 }, uT: { value: 0 } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+      fragmentShader: 'varying vec3 vW; uniform vec3 uCol; uniform vec3 uTop; uniform float uSurfY; uniform float uT; void main(){ float up = normalize(vW - cameraPosition).y; float k = smoothstep(-0.55, 0.75, up); vec3 c = mix(uCol*0.72, uTop, k); float band = 0.5+0.5*sin(vW.x*0.35+vW.z*0.27+uT*0.8); c += vec3(0.03,0.07,0.08)*band*k; gl_FragColor = vec4(c,1.0); }',
+    });
+    this.domeMat = domeMat;
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(60, 24, 16), domeMat);
+    this.dome.name = 'agua94_cupula'; this.dome.renderOrder = -1000; this.dome.frustumCulled = false; this.dome.visible = false;
+    this.root.add(this.dome);
+    // teto da superfície visto por baixo (janela de Snell)
+    const ceilMat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false,
+      uniforms: { uT: { value: 0 }, uCol: { value: new THREE.Color(0x1d7fa6) }, uLite: { value: new THREE.Color(0xbdf3ff) }, uDeep: { value: new THREE.Color(0x0a4c6e) } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+      fragmentShader: [
+        'varying vec3 vW; uniform float uT; uniform vec3 uCol; uniform vec3 uLite; uniform vec3 uDeep;',
+        'void main(){',
+        ' vec2 p = vW.xz;',
+        ' float w1 = sin(p.x*0.9 + uT*1.1 + sin(p.y*0.7 - uT*0.6));',
+        ' float w2 = sin(p.y*1.3 - uT*0.9 + sin(p.x*0.8 + uT*0.5));',
+        ' float w3 = sin((p.x+p.y)*2.1 + uT*1.7)*sin((p.x-p.y)*1.7 - uT*1.3);',
+        ' float rip = w1*0.4 + w2*0.4 + w3*0.35;',
+        ' vec3 V = normalize(vW - cameraPosition);',
+        ' float up = clamp(V.y, 0.0, 1.0);',
+        ' float snell = smoothstep(0.42, 0.95, up + rip*0.08);', // janela de Snell: círculo claro acima
+        ' float glint = pow(clamp(rip*0.5+0.5,0.0,1.0), 5.0);',
+        ' vec3 c = mix(uDeep*1.15, uCol, smoothstep(0.0, 0.6, up));',
+        ' c = mix(c, uLite, snell*0.75);',
+        ' c += uLite * glint * (0.25 + 0.55*up);',
+        ' float d = length(vW.xz - cameraPosition.xz);',
+        ' c = mix(c, uDeep, smoothstep(18.0, 55.0, d));',
+        ' gl_FragColor = vec4(c, 0.97);',
+        '}'].join('\n'),
+    });
+    this.ceilMat = ceilMat;
+    const cg = new THREE.CircleGeometry(140, 64, 0, TAU); cg.rotateX(Math.PI / 2);
+    this.ceil = new THREE.Mesh(cg, ceilMat); this.ceil.name = 'agua94_teto'; this.ceil.renderOrder = -900; this.ceil.frustumCulled = false; this.ceil.visible = false;
+    this.root.add(this.ceil);
+    // plâncton em suspensão
+    const nP = this.lowQ ? 90 : 180;
+    const pp = new Float32Array(nP * 3); this.plankton = [];
+    for (let i = 0; i < nP; i++) { const o = { dx: (Math.random() - 0.5) * 26, dy: -Math.random() * 7, dz: (Math.random() - 0.5) * 26, ph: Math.random() * TAU }; this.plankton.push(o); pp[i * 3] = 0; pp[i * 3 + 1] = -999; pp[i * 3 + 2] = 0; }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+    this.plankPts = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xd8fbff, size: 0.07, transparent: true, opacity: 0.7, depthWrite: false, fog: false }));
+    this.plankPts.frustumCulled = false; this.plankPts.visible = false; this.root.add(this.plankPts);
+    // overlay CSS subaquático
+    if (!document.getElementById('agua94OverlayCss')) {
+      const st = document.createElement('style'); st.id = 'agua94OverlayCss';
+      st.textContent = '#agua94Overlay{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .45s ease;background:radial-gradient(ellipse at 50% 38%, rgba(120,220,245,.10) 0%, rgba(20,120,160,.10) 45%, rgba(4,40,64,.42) 100%), linear-gradient(to bottom, rgba(170,240,255,.16) 0%, rgba(0,0,0,0) 28%)}#agua94Overlay.on{opacity:1}';
+      document.head.appendChild(st);
+    }
+    let ov = document.getElementById('agua94Overlay');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'agua94Overlay'; ov.setAttribute('aria-hidden', 'true'); document.body.appendChild(ov); }
+    this.overlay = ov;
+    this.wallMat = new THREE.MeshBasicMaterial({ color: 0x0a4c6e, side: THREE.BackSide, fog: false });
+    this.wall = new THREE.Mesh(new THREE.CylinderGeometry(46, 46, 70, 40, 1, true), this.wallMat);
+    this.wall.name = 'agua94_parede'; this.wall.frustumCulled = false; this.wall.visible = false; this.wall.renderOrder = -950;
+    this.root.add(this.wall);
+    // bolhas redondas
+    const bt = canvasTex(64, 64, (c) => { c.clearRect(0, 0, 64, 64); const g = c.createRadialGradient(32, 32, 6, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,0.15)'); g.addColorStop(0.7, 'rgba(220,250,255,0.55)'); g.addColorStop(0.9, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(32, 32, 30, 0, TAU); c.fill(); });
+    this.bubPts.material.map = bt; this.bubPts.material.size = 0.22; this.bubPts.material.needsUpdate = true;
+    this._skyHidden = null;
+    this._strokePh = 0; this._kickPh = 0; this._posed = false; this._r2Limb = null;
+    this._lastStroke = 0;
+  };
+
+  // ---------- céu / astros: esconder enquanto a câmera está submersa
+  P._findSky = function () {
+    if (this._skyObjs) return this._skyObjs;
+    const out = [];
+    for (const o of this.G.scene.children) {
+      const m = o.material; const u = m && m.uniforms;
+      if (u && u.turbidity) out.push(o);
+      else if (o.isPoints && m && m.fog === false && m.sizeAttenuation === false) out.push(o);
+      else if (o.isMesh && o.geometry && o.geometry.type === 'CircleGeometry' && m && m.fog === false && o.geometry.parameters && o.geometry.parameters.radius === 60) out.push(o);
+      else if (o.isMesh && o.geometry && o.geometry.type === 'PlaneGeometry' && o.geometry.parameters && o.geometry.parameters.width === 8000) out.push(o);
+    }
+    this._skyObjs = out; return out;
+  };
+  P._hideSky = function (hide) {
+    const objs = this._findSky();
+    if (hide) {
+      if (!this._skyHidden) { this._skyHidden = objs.map(o => o.visible); }
+      for (const o of objs) o.visible = false;
+    } else if (this._skyHidden) {
+      objs.forEach((o, i) => { o.visible = this._skyHidden[i]; });
+      this._skyHidden = null;
+    }
+  };
+
+  P._r2Colors = function () {
+    const body = this.body || this._lastBody;
+    if (body === 'river') return { deep: 0x0e4d45, top: 0x2f9a86, ceil: 0x2a8f7a, lite: 0xc8ffe8 };
+    if (IS_NEON) return { deep: 0x062b42, top: 0x0f5f86, ceil: 0x0e5a80, lite: 0x9ff0ff };
+    return { deep: 0x0a4c6e, top: 0x1f86ad, ceil: 0x1d7fa6, lite: 0xbdf3ff };
+  };
+
+  // ---------- membros
+  P._limbs = function () {
+    const hero = this.G.hero; if (!hero) return null;
+    const nov = this.G.nov; const av = nov && nov.get && nov.get('avatares597');
+    if (av && av.activeCustom && av.avatars && av.avatars[hero.id]) {
+      const A = av.avatars[hero.id];
+      if (A.arms && A.legs && A.root && A.root.visible !== false) {
+        const L = A.arms.find(a => a.s < 0) || A.arms[0], R = A.arms.find(a => a.s > 0) || A.arms[1];
+        const lL = A.legs[0], lR = A.legs[1];
+        return { kind: 'custom', armL: L.sh, foreL: L.fore, armR: R.sh, foreR: R.fore, legL: lL.hip, kneeL: lL.knee, legR: lR.hip, kneeR: lR.knee, head: A.head || null, torso: A.torso, axis: new THREE.Vector3(0, -1, 0), headAxis: new THREE.Vector3(0, 1, 0) };
+      }
+    }
+    if (hero.rig && hero.rig.model) {
+      let B = this._boneCache && this._boneCache.model === hero.rig.model ? this._boneCache : null;
+      if (!B) {
+        const bones = {}; hero.rig.model.traverse(o => { if (o.isBone) bones[o.name] = o; });
+        if (bones.UpperArmL && bones.LowerArmL && bones.UpperLegL && bones.LowerLegL) {
+          B = { model: hero.rig.model, b: bones, ax: {} };
+          const ax = (a, c) => axisToChild(bones[a], bones[c], new THREE.Vector3());
+          B.ax.armL = ax('UpperArmL', 'LowerArmL'); B.ax.armR = ax('UpperArmR', 'LowerArmR');
+          B.ax.foreL = bones.PalmL ? ax('LowerArmL', 'PalmL') : B.ax.armL.clone(); B.ax.foreR = bones.PalmR ? ax('LowerArmR', 'PalmR') : B.ax.armR.clone();
+          B.ax.legL = ax('UpperLegL', 'LowerLegL'); B.ax.legR = ax('UpperLegR', 'LowerLegR');
+          B.ax.kneeL = bones.FootL ? ax('LowerLegL', 'FootL') : B.ax.legL.clone(); B.ax.kneeR = bones.FootR ? ax('LowerLegR', 'FootR') : B.ax.legR.clone();
+          B.ax.head = bones.Head && bones.Head.children.length ? axisToChild(bones.Head, bones.Head.children.find(c => c.isBone) || bones.Head.children[0], new THREE.Vector3()) : new THREE.Vector3(0, 1, 0);
+          this._boneCache = B;
+        }
+      }
+      if (B) { const b = B.b; return { kind: 'rig', armL: b.UpperArmL, foreL: b.LowerArmL, armR: b.UpperArmR, foreR: b.LowerArmR, legL: b.UpperLegL, kneeL: b.LowerLegL, legR: b.UpperLegR, kneeR: b.LowerLegR, head: b.Head, torso: b.Torso || b.Abdomen, axis: null, ax: B.ax }; }
+    }
+    const fb = hero.fb;
+    if (fb && fb.armL) return { kind: 'fb', armL: fb.armL, armR: fb.armR, legL: fb.legL, legR: fb.legR, head: fb.head, torso: fb.inner, axis: new THREE.Vector3(0, -1, 0), headAxis: new THREE.Vector3(0, 1, 0) };
+    return null;
+  };
+
+  P._animateSwim = function (dt) {
+    const G = this.G, p = G.player, hero = G.hero;
+    if (!hero || !hero.g) return;
+    const st = this.state;
+    if (st !== 'swimming' && st !== 'diving') {
+      if (this._posed) { this._posed = false; this._r2Restore = 1.2; hero.g.rotation.z = 0; hero.g.rotation.order = 'XYZ'; hero.g.rotation.x = 0; hero.g.quaternion.setFromEuler(hero.g.rotation); }
+      else if (this._r2Restore > 0) { this._r2Restore -= dt; if (!p.swim && Math.abs(hero.g.rotation.x) > 0.001) { hero.g.rotation.x = 0; hero.g.rotation.z = 0; hero.g.quaternion.setFromEuler(hero.g.rotation); } }
+      return;
+    }
+    const hk = clamp(hero.heightK || 1, 0.8, 1.5);
+    const sp = Math.hypot(p.vx || 0, p.vz || 0);
+    const diving = st === 'diving';
+    const surf = WATER_Y + waveH(p.x, p.z, this.t);
+    // ritmo das braçadas acompanha o movimento; parado mantém braçada suave de equilíbrio
+    const rate = diving ? 2.2 + Math.min(2.2, sp * 0.55) : 2.6 + Math.min(3.2, sp * 0.8);
+    this._strokePh = (this._strokePh + dt * rate) % TAU;
+    this._kickPh = (this._kickPh + dt * (diving ? 7.5 : 9.5) * (0.75 + Math.min(0.6, sp * 0.15))) % TAU;
+    const ph = this._strokePh;
+    // postura do corpo
+    hero.g.rotation.order = 'YXZ';
+    let pitch;
+    if (diving) {
+      const dv = this.subTarget - this.sub; // >0 descendo
+      pitch = Math.PI / 2 - 0.06 + (dv > 0.05 ? 0.3 : dv < -0.05 ? -0.28 : 0) + Math.sin(ph) * 0.04; // descendo: inclina para baixo; subindo: para cima
+      // corpo deitado: a origem do grupo fica nos pés; ergue para o centro do corpo ficar na profundidade
+      hero.g.position.set(p.x - Math.sin(p.h) * 0.85 * hk, p.y + 0.62 * hk, p.z - Math.cos(p.h) * 0.85 * hk);
+    } else {
+      pitch = Math.PI / 2 - 0.16 + Math.sin(ph) * 0.03; // deitado na linha d'água, leve inclinação
+      hero.g.position.set(p.x - Math.sin(p.h) * 0.8 * hk, surf - 0.02 * hk + Math.sin(this.t * 2.2) * 0.025, p.z - Math.cos(p.h) * 0.8 * hk);
+    }
+    hero.g.rotation.x = pitch;
+    hero.g.rotation.y = p.h;
+    hero.g.rotation.z = Math.sin(this._kickPh) * 0.05; // leve ondulação do quadril
+    hero.g.updateMatrixWorld(true);
+    this._posed = true;
+
+    const L = this._limbs(); if (!L) return;
+    this._r2Limb = L.kind;
+    const fwd = _fwd94 || (_fwd94 = new THREE.Vector3()); fwd.set(Math.sin(p.h), 0, Math.cos(p.h));
+    const right = _rgt94 || (_rgt94 = new THREE.Vector3()); right.set(Math.cos(p.h), 0, -Math.sin(p.h));
+    const up = _up94 || (_up94 = new THREE.Vector3(0, 1, 0));
+    const D = _dir94 || (_dir94 = new THREE.Vector3());
+    const ax = (name) => L.axis || L.ax[name];
+    // ---- braços
+    if (diving) {
+      // nado peito: estende à frente juntos -> abre em arco para os lados -> empurra para trás -> recolhe
+      const u = ph / TAU; // 0..1
+      let f, s, d;
+      if (u < 0.25) { const k = u / 0.25; f = 0.55 + 0.45 * k; s = 0.55 - 0.4 * k; d = 0.25 - 0.2 * k; }            // recuperação à frente
+      else if (u < 0.5) { const k = (u - 0.25) / 0.25; f = 1.0 - 0.35 * k; s = 0.15 + 0.85 * k; d = 0.05 + 0.1 * k; }   // abre para os lados
+      else if (u < 0.75) { const k = (u - 0.5) / 0.25; f = 0.65 - 1.25 * k; s = 1.0 - 0.35 * k; d = 0.15 + 0.25 * k; }  // empurra para trás
+      else { const k = (u - 0.75) / 0.25; f = -0.6 + 1.15 * k; s = 0.65 - 0.1 * k; d = 0.4 - 0.15 * k; }               // volta
+      for (const side of [-1, 1]) {
+        const arm = side < 0 ? L.armL : L.armR, fore = side < 0 ? L.foreL : L.foreR;
+        D.copy(fwd).multiplyScalar(f).addScaledVector(right, s * side).addScaledVector(up, -d);
+        aimAxis(arm, ax(side < 0 ? 'armL' : 'armR'), D);
+        if (fore) {
+          const bend = u > 0.5 && u < 0.8 ? 0.55 : 0.12;
+          D.copy(fwd).multiplyScalar(f + bend * 0.6).addScaledVector(right, s * side * (1 - bend * 0.5)).addScaledVector(up, -d - bend * 0.3);
+          aimAxis(fore, ax(side < 0 ? 'foreL' : 'foreR'), D);
+        }
+      }
+    } else {
+      // nado crawl: braços alternados girando (entram à frente, puxam por baixo até atrás)
+      for (const side of [-1, 1]) {
+        const a = ph + (side < 0 ? 0 : Math.PI);
+        const c = Math.cos(a), sn = Math.sin(a);
+        const arm = side < 0 ? L.armL : L.armR, fore = side < 0 ? L.foreL : L.foreR;
+        // c=1 braço à frente; c=-1 braço atrás; sn>0 fase de recuperação por cima/fora
+        D.copy(fwd).multiplyScalar(c * 1.0).addScaledVector(up, -0.55 + Math.max(0, sn) * 0.35 + (c < 0 ? 0.1 : 0)).addScaledVector(right, side * (0.22 + Math.max(0, sn) * 0.45));
+        aimAxis(arm, ax(side < 0 ? 'armL' : 'armR'), D);
+        if (fore) {
+          D.copy(fwd).multiplyScalar(c * 0.9 + 0.15).addScaledVector(up, -0.7 + Math.max(0, sn) * 0.6).addScaledVector(right, side * (0.15 + Math.max(0, sn) * 0.3));
+          aimAxis(fore, ax(side < 0 ? 'foreL' : 'foreR'), D);
+        }
+      }
+    }
+    // ---- pernas: batida alternada (flutter kick)
+    const kickAmp = diving ? 0.42 : 0.5;
+    for (const side of [-1, 1]) {
+      const k = Math.sin(this._kickPh + (side < 0 ? 0 : Math.PI));
+      const leg = side < 0 ? L.legL : L.legR, knee = side < 0 ? L.kneeL : L.kneeR;
+      // pernas apontam para trás (-fwd), oscilando para cima/baixo
+      D.copy(fwd).multiplyScalar(-1).addScaledVector(up, k * kickAmp - 0.04).addScaledVector(right, side * 0.08);
+      aimAxis(leg, ax(side < 0 ? 'legL' : 'legR'), D);
+      if (knee) {
+        const kk = Math.sin(this._kickPh + (side < 0 ? 0 : Math.PI) - 0.9); // joelho acompanha com atraso (chicote)
+        D.copy(fwd).multiplyScalar(-1).addScaledVector(up, kk * kickAmp * 1.25 - 0.06).addScaledVector(right, side * 0.06);
+        aimAxis(knee, ax(side < 0 ? 'kneeL' : 'kneeR'), D);
+      }
+    }
+    // ---- cabeça: no mergulho alinhada ao corpo olhando à frente/baixo; na superfície erguida para respirar
+    if (L.head) {
+      const hax = L.headAxis || L.ax.head;
+      if (diving) D.copy(fwd).multiplyScalar(1).addScaledVector(up, 0.25);
+      else D.copy(fwd).multiplyScalar(0.55).addScaledVector(up, 0.85);
+      // eixo da cabeça aponta para cima do crânio; quando deitado, "para cima do crânio" aponta para frente
+      aimAxis(L.head, hax, D);
+    }
+    // bolhas a cada braçada (mãos) e pernada (pés)
+    if (diving) {
+      const cyc = Math.floor(ph / Math.PI);
+      if (cyc !== this._lastStroke) { this._lastStroke = cyc; this._emitLimbBubbles(3); }
+      this._kickBub = (this._kickBub || 0) - dt;
+      if (this._kickBub <= 0) { this._kickBub = 0.22; this._emitLimbBubbles(1, true); }
+    }
+    // guarda ângulos para teste
+    this._dbgPose = { kind: L.kind, pitch: +hero.g.rotation.x.toFixed(3), strokePh: +ph.toFixed(3), kickPh: +this._kickPh.toFixed(3), armL: L.armL ? [+L.armL.quaternion.x.toFixed(3), +L.armL.quaternion.y.toFixed(3), +L.armL.quaternion.z.toFixed(3), +L.armL.quaternion.w.toFixed(3)] : null, armR: L.armR ? [+L.armR.quaternion.x.toFixed(3), +L.armR.quaternion.y.toFixed(3), +L.armR.quaternion.z.toFixed(3), +L.armR.quaternion.w.toFixed(3)] : null, legL: L.legL ? [+L.legL.quaternion.x.toFixed(3), +L.legL.quaternion.y.toFixed(3), +L.legL.quaternion.z.toFixed(3), +L.legL.quaternion.w.toFixed(3)] : null, legR: L.legR ? [+L.legR.quaternion.x.toFixed(3), +L.legR.quaternion.y.toFixed(3), +L.legR.quaternion.z.toFixed(3), +L.legR.quaternion.w.toFixed(3)] : null, gy: +hero.g.position.y.toFixed(2) };
+  };
+  let _fwd94, _rgt94, _up94, _dir94;
+
+  P._emitLimbBubbles = function (n, feet) {
+    const p = this.G.player;
+    for (let i = 0; i < n; i++) {
+      const b = this.bub.find(b => b.life <= 0); if (!b) return;
+      const back = feet ? -0.9 : 0.5;
+      b.x = p.x + Math.sin(p.h) * back + (Math.random() - 0.5) * 0.6;
+      b.y = p.y + 0.5 + Math.random() * 0.3;
+      b.z = p.z + Math.cos(p.h) * back + (Math.random() - 0.5) * 0.6;
+      b.vy = 0.8 + Math.random() * 0.6; b.life = 5; b.ph = Math.random() * TAU;
+    }
+  };
+
+  // ---------- ambiente subaquático rodada 2
+  P._r2Env = function (dt, t) {
+    const G = this.G, cam = G.camera, p = G.player;
+    const surfC = WATER_Y + waveH(cam.position.x, cam.position.z, t);
+    const camUnder = cam.position.y < surfC - 0.05;
+    const submerged = this.state === 'diving' && camUnder;
+    this.submerged = submerged;
+    const C = this._r2Colors();
+    if (submerged) {
+      this._hideSky(true);
+      this.dome.visible = true; this.ceil.visible = true; this.plankPts.visible = true; this.wall.visible = true;
+      this.wall.position.set(cam.position.x, WATER_Y - 33, cam.position.z); this.wallMat.color.setHex(C.deep);
+      this.dome.position.copy(cam.position);
+      this.domeMat.uniforms.uCol.value.setHex(C.deep); this.domeMat.uniforms.uTop.value.setHex(C.top); this.domeMat.uniforms.uT.value = t;
+      const cx = cam.position.x, cz = cam.position.z;
+      this.ceil.position.set(cx, WATER_Y + waveH(cx, cz, t) - 0.04, cz);
+      this.ceilMat.uniforms.uT.value = t; this.ceilMat.uniforms.uCol.value.setHex(C.ceil); this.ceilMat.uniforms.uLite.value.setHex(C.lite); this.ceilMat.uniforms.uDeep.value.setHex(C.deep);
+      // cenário subaquático sempre visível quando submerso
+      this.uw.visible = true;
+      this.rayMat.opacity = (IS_NEON ? 0.22 : 0.34) + 0.06 * Math.sin(t * 0.7);
+      // plâncton acompanha a câmera
+      const arr = this.plankPts.geometry.attributes.position.array;
+      this.plankton.forEach((o, i) => {
+        let x = cx + o.dx + Math.sin(t * 0.3 + o.ph) * 0.4, y = cam.position.y + o.dy + 2.5 + Math.sin(t * 0.5 + o.ph) * 0.2, z = cz + o.dz + Math.cos(t * 0.25 + o.ph) * 0.4;
+        if (y > WATER_Y - 0.1) y -= 6;
+        arr[i * 3] = x; arr[i * 3 + 1] = y; arr[i * 3 + 2] = z;
+      });
+      this.plankPts.geometry.attributes.position.needsUpdate = true;
+      // névoa densa na cor profunda
+      const fog = G.scene.fog;
+      if (fog) { fog.color.setHex(C.deep); if (fog.isFogExp2) fog.density = 0.05; else { fog.near = 1.5; fog.far = 55; } }
+      if (G.scene.background && G.scene.background.isColor) G.scene.background.setHex(C.deep);
+      if (!this.overlay.classList.contains('on')) this.overlay.classList.add('on');
+    } else {
+      this._hideSky(false);
+      if (this.dome.visible) { this.dome.visible = false; this.ceil.visible = false; this.plankPts.visible = false; this.wall.visible = false; }
+      if (this.overlay.classList.contains('on')) this.overlay.classList.remove('on');
+    }
+  };
+}
+
+installRound2(Agua94);
