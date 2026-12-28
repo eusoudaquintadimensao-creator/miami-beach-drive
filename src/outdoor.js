@@ -28,7 +28,7 @@ const SCREENS = [[334, -500], [334, -350], [334, -100], [334, 40], [334, 190], [
 export class Outdoor {
   constructor(G, scene, Q) {
     this.G = G; this.Q = Q; const lo = Q.level === 'low' || !!G.touch;
-    const tex = new THREE.TextureLoader().load(lo ? 'assets/ads/ads-lo.jpg' : 'assets/ads/ads.jpg'); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, Q.aniso || 2); tex.generateMipmaps = true; this.tex = tex;
+    const tex = new THREE.TextureLoader().load(lo ? 'assets/ads/ads-lo.webp' : 'assets/ads/ads.jpg'); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, Q.aniso || 2); tex.generateMipmaps = true; this.tex = tex;
     const root = new THREE.Group(); root.name = 'outdoor'; scene.add(root); this.root = root;
     this.items = [];
     // ---- outdoors (painel frontal num só desenho; moldura/costas e postes também)
