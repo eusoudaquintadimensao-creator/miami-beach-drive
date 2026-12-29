@@ -284,6 +284,19 @@ export class Hud96 {
       };
       rowFillSides(y2);
     }
+    // ainda sobrou (paisagem com vários olhos abertos): 2ª linha inteira, depois 3ª linha só nas pontas — o centro da tela continua livre
+    if (land && qi < order.length) {
+      const fillAny = (yy, xa, xb, fromRight) => {
+        for (const it of order) {
+          if (it.rc) continue;
+          if (fromRight) { for (let x = xb - it.w; x >= xa; x -= 3) { const rc = { l: x, t: yy, r: x + it.w, b: yy + it.h }; if (!blocked(rc)) { place.push(rc); it.rc = rc; qi++; break; } } }
+          else { for (let x = xa; x + it.w <= xb; x += 3) { const rc = { l: x, t: yy, r: x + it.w, b: yy + it.h }; if (!blocked(rc)) { place.push(rc); it.rc = rc; qi++; break; } } }
+        }
+      };
+      fillAny(y2, x0, x1, false);
+      const y3l = y2 + topH + GAP;
+      if (qi < order.length && y3l + MIN <= H * 0.45) { fillAny(y3l, x0, bandL + 60, false); fillAny(y3l, bandR - 60, x1, true); }
+    }
     // ainda sobrou: procura qualquer vaga nas faixas laterais (20%) entre o topo e 74% da altura
     if (qi < order.length) {
       const spots = [];
