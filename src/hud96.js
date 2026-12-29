@@ -391,7 +391,7 @@ export class Hud96 {
   _placeMisCard(W, H, y0, topH, place, obs, ess = []) {
     const c = document.getElementById('mis');
     if (!c) return;
-    const props = ['top', 'bottom', 'left', 'width', 'min-width', 'max-width', 'transform', 'transition'];
+    const props = ['top', 'bottom', 'left', 'width', 'min-width', 'max-width', 'transform', 'transition', 'box-sizing'];
     // no celular o hud96 é o dono do cartão: desfaz o que o msgguard/hud492 fizeram (deslocar ou esconder) antes de medir,
     // senão os dois brigam (um esconde, o outro solta) e o cartão acaba fora da tela
     if (!c.hidden && (c._g || c._h492)) { c.style.translate = ''; if (c._g && c._g.hid) c.style.visibility = ''; if (c._h492 && c._h492.hid) c.style.opacity = ''; c._g = null; c._h492 = null; }
@@ -402,7 +402,7 @@ export class Hud96 {
     const rc = document.getElementById('corr508Card'); if (rc && !rc.hidden && shown(rc)) blocks.push(rectOf(rc)); // cartão de corrida
     { const Z = this.G && this.G.msgZone; const A = Z && Z.all; if (A && A.x1 > A.x0) blocks.push({ l: A.x0, t: A.y0, r: A.x1, b: A.y1 }); } // no veículo: área do carro na tela (a mesma que o msgguard evita)
     const open = this._misOpenUntil > performance.now();
-    if (W > H && this.G && this.G.msgZone && !open) { this._misChip(c, W, H, y0, blocks, set); return; } // deitado no veículo: pouco espaço -> chip
+    if (((W > H && this.G && this.G.msgZone) || this._chipUntil > performance.now()) && !open) { this._misChip(c, W, H, y0, blocks, set); return; } // deitado no veículo (ou o cartão não coube): chip
     if (c.classList.contains('h96chip')) c.classList.remove('h96chip');
     const r0 = c.getBoundingClientRect(); const cur = { l: r0.left, t: r0.top - 16, r: r0.right, b: r0.bottom };
     if (!this._mis && !(this.G && this.G.msgZone) && !blocks.some(b => overlaps(cur, b, 0))) return; // só mexe se estiver embaixo de algum botão/cartão (no veículo o hud96 sempre assume, senão o msgguard esconde)
@@ -433,7 +433,11 @@ export class Hud96 {
     set('transition', 'none'); // #mis tem transition:all — sem isso o cartão fica "voando" entre posições e a medição seguinte erra
     set('top', best.top + 'px'); set('bottom', 'auto'); set('left', best.left + 'px'); set('transform', 'none');
     set('width', best.w + 'px'); set('min-width', '0px'); set('max-width', best.w + 'px');
+    set('box-sizing', 'border-box');
     this._mis = true; this.stats.mis = [best.left, best.top, best.w];
+    // rede de segurança: se o cartão real (texto quebrando, padding) ainda encosta em botão ou sai da tela, vira chip por 4 s
+    if (!open) { const rr = c.getBoundingClientRect(); const q = { l: rr.left, t: rr.top - PADTOP, r: rr.right, b: rr.bottom };
+      if (q.t < 0 || q.r > W - 2 || q.b > H - 2 || blocks.some(b => overlaps(q, b, 0))) { this._chipUntil = performance.now() + 4000; this._misChip(c, W, H, y0, blocks, set); } }
   }
 
   // chip da missão: ícone + nome curto, 44 px de altura, numa vaga livre da borda (direita, esquerda, depois topo)
