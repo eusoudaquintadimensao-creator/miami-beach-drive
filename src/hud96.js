@@ -388,12 +388,13 @@ export class Hud96 {
   _placeMisCard(W, H, y0, topH, place, obs, ess = []) {
     const c = document.getElementById('mis');
     if (!c) return;
-    const props = ['top', 'bottom', 'left', 'width', 'min-width', 'max-width', 'transform'];
+    const props = ['top', 'bottom', 'left', 'width', 'min-width', 'max-width', 'transform', 'transition'];
     const vis = !c.hidden && shown(c);
-    if (!vis) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; } return; }
+    if (!vis) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; c._h96 = false; } return; }
     const set = (p, v) => { if (c.style.getPropertyValue(p) !== v || c.style.getPropertyPriority(p) !== 'important') c.style.setProperty(p, v, 'important'); };
     const blocks = place.concat(obs, ess);
     const rc = document.getElementById('corr508Card'); if (rc && !rc.hidden && shown(rc)) blocks.push(rectOf(rc)); // cartão de corrida
+    { const Z = this.G && this.G.msgZone; const A = Z && Z.all; if (A && A.x1 > A.x0) blocks.push({ l: A.x0, t: A.y0, r: A.x1, b: A.y1 }); } // no veículo: área do carro na tela (a mesma que o msgguard evita)
     const r0 = c.getBoundingClientRect(); const cur = { l: r0.left, t: r0.top - 16, r: r0.right, b: r0.bottom };
     if (!this._mis && !blocks.some(b => overlaps(cur, b, 0))) return; // só mexe se estiver embaixo de algum botão/cartão
     const MINW = 200, PADTOP = 16; // 16: botão de minimizar do cartão fica 14 px acima da borda
@@ -410,7 +411,9 @@ export class Hud96 {
         if (w >= MINW) { best = { top, left: Math.round(l + (r - l - w) / 2), w: Math.round(w) }; break; }
       }
     }
-    if (!best) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; } return; }
+    if (!best) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; c._h96 = false; } return; }
+    c._h96 = true; if (c.style.translate) c.style.translate = ''; // hud96 é o dono do cartão: msgguard/hud492 não somam deslocamento por cima
+    set('transition', 'none'); // #mis tem transition:all — sem isso o cartão fica "voando" entre posições e a medição seguinte erra
     set('top', best.top + 'px'); set('bottom', 'auto'); set('left', best.left + 'px'); set('transform', 'none');
     set('width', best.w + 'px'); set('min-width', '0px'); set('max-width', best.w + 'px');
     this._mis = true; this.stats.mis = [best.left, best.top, best.w];
@@ -486,7 +489,25 @@ export class Olhos99 {
     const G = this.G; if (!G.started) return;
     const [base, key] = this.detect();
     if (key !== this.key) { this.key = key; this.moment = base; this.stats.switches++; this._apply(true); return; }
-    if (++this._f % 5 === 0) this._apply(false); // novos botões que aparecem (módulos lazy) entram no grupo certo
+    if (++this._f % 5 === 0) { this._apply(false); this._dodgeDesk(touch); } // novos botões que aparecem (módulos lazy) entram no grupo certo
+  }
+  // computador: dois botões de grupos abertos no mesmo lugar (ex.: relógio e corridas sob o minimapa) -> o de baixo desce
+  _dodgeDesk(touch) {
+    const mark = [...document.querySelectorAll('button[data-o99dy]')];
+    if (touch) { for (const e of mark) { e.style.removeProperty('margin-top'); delete e.dataset.o99dy; } return; }
+    const ids = [];
+    for (const gr of O99_GROUPS) for (const id of gr.ids) ids.push(id);
+    const els = ids.map(id => document.getElementById(id)).filter(e => e && !e.hidden && !e.classList.contains('o99hide') && e.getClientRects().length);
+    const placed = [];
+    for (const e of els) {
+      let dy = +(e.dataset.o99dy || 0);
+      const r = e.getBoundingClientRect(); const t0 = r.top - dy;
+      let t = t0;
+      for (let k = 0; k < 8; k++) { const hit = placed.find(q => r.left < q.r && r.right > q.l && t < q.b + 4 && t + r.height > q.t - 4); if (!hit) break; t = hit.b + 6; }
+      const nd = Math.round(t - t0);
+      if (nd !== dy) { if (nd) { e.style.setProperty('margin-top', nd + 'px', 'important'); e.dataset.o99dy = String(nd); } else { e.style.removeProperty('margin-top'); delete e.dataset.o99dy; } }
+      placed.push({ l: r.left, r: r.right, t, b: t + r.height });
+    }
   }
   _apply() {
     const ess = O99_ESS[this.moment] || []; const present = {}; let hidden = 0;
