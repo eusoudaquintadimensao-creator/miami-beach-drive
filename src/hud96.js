@@ -342,6 +342,7 @@ export class Hud96 {
       this._freeContainingBlocks(e);
     }
     this._placeRaceCard(W, H, y0, topH, place, obs);
+    this._placeMisCard(W, H, y0, topH, place, obs);
     this.stats.runs++; this.stats.placed = order.filter(i => i.rc).length; this.stats.unplaced = order.filter(i => !i.rc).map(i => i.e.id);
     this.stats.total = order.length;
   }
@@ -351,7 +352,7 @@ export class Hud96 {
     const c = document.getElementById('corr508Card');
     if (!c) return;
     const vis = !c.hidden && shown(c);
-    if (!vis) { if (this._card) { for (const p of ['top', 'bottom', 'left', 'transform', 'max-height']) c.style.removeProperty(p); this._card = false; } return; }
+    if (!vis) { if (this._card) { for (const p of ['top', 'bottom', 'left', 'transform', 'max-height', 'max-width']) c.style.removeProperty(p); this._card = false; } return; }
     let bottom = y0 + topH;
     for (const rc of place) if (rc.t < H * 0.2 && rc.l > W * 0.2 && rc.r < W * 0.8) bottom = Math.max(bottom, rc.b);
     for (const o of obs) if (o.l < W * 0.5) bottom = Math.max(bottom, Math.min(o.b, y0 + topH));
@@ -360,6 +361,40 @@ export class Hud96 {
     set('bottom', 'auto');
     set('left', '50%');
     set('transform', 'translateX(-50%)');
+    // ACDM-99: no retrato o cartão encostava nos botões largos da coluna esquerda; centraliza no vão livre
+    { const r0 = c.getBoundingClientRect(); let l = 6, r = W - 6; const cx = W / 2;
+      for (const b of place) { if (b.b <= r0.top || b.t >= r0.bottom) continue; if (b.r <= cx) l = Math.max(l, b.r + GAP); else if (b.l >= cx) r = Math.min(r, b.l - GAP); }
+      if (r - l >= 180) { set('left', Math.round((l + r) / 2) + 'px'); set('max-width', Math.round(r - l) + 'px'); } }
     this._card = true;
+  }
+
+  // ACDM-99: cartão da missão (#mis) no celular ficava embaixo da linha de botões do topo (paisagem) ou das colunas
+  // laterais (retrato). Procura a primeira faixa livre abaixo do topo, entre os botões, e ajusta largura e posição.
+  _placeMisCard(W, H, y0, topH, place, obs) {
+    const c = document.getElementById('mis');
+    if (!c) return;
+    const props = ['top', 'bottom', 'left', 'width', 'min-width', 'max-width', 'transform'];
+    const vis = !c.hidden && shown(c);
+    if (!vis) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; } return; }
+    const set = (p, v) => { if (c.style.getPropertyValue(p) !== v || c.style.getPropertyPriority(p) !== 'important') c.style.setProperty(p, v, 'important'); };
+    const blocks = place.concat(obs);
+    if (!this._mis) { const r0 = c.getBoundingClientRect(); const cr = { l: r0.left, t: r0.top - 16, r: r0.right, b: r0.bottom }; if (!place.some(b => overlaps(cr, b, 0))) return; } // só mexe se estiver embaixo de algum botão
+    const MINW = 200, PADTOP = 16; // 16: botão de minimizar do cartão fica 14 px acima da borda
+    const want = Math.min(W - 16, 420);
+    const h0 = Math.max(60, Math.round(c.getBoundingClientRect().height) || 80);
+    let best = null;
+    for (let top = y0 + PADTOP; top < H * 0.62 && !best; top += 6) {
+      for (const hh of [h0, Math.round(h0 * 1.4)]) {
+        // vão horizontal livre em volta do centro na faixa [top-PADTOP, top+hh]
+        let l = 8, r = W - 8; const cx = W / 2;
+        for (const b of blocks) { if (b.b <= top - PADTOP || b.t >= top + hh) continue; if (b.r <= cx) l = Math.max(l, b.r + GAP); else if (b.l >= cx) r = Math.min(r, b.l - GAP); else { l = r = 0; break; } }
+        const w = Math.min(want, r - l);
+        if (w >= MINW) { best = { top, left: Math.round(l + (r - l - w) / 2), w: Math.round(w) }; break; }
+      }
+    }
+    if (!best) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; } return; }
+    set('top', best.top + 'px'); set('bottom', 'auto'); set('left', best.left + 'px'); set('transform', 'none');
+    set('width', best.w + 'px'); set('min-width', '0px'); set('max-width', best.w + 'px');
+    this._mis = true; this.stats.mis = [best.left, best.top, best.w];
   }
 }

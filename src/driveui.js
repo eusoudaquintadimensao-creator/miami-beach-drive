@@ -134,7 +134,7 @@ export const DriveUI = {
       const t = clamp(1 - (ev.clientY - r.top) / r.height, 0.18, 1);
       this.setCruise(t);
     };
-    cr.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); cr.setPointerCapture(e.pointerId); setFromY(e); });
+    cr.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); (()=>{try{cr.setPointerCapture(e.pointerId)}catch(_e){}})(); setFromY(e); });
     cr.addEventListener('pointermove', (e) => { if (e.buttons || (e.pointerType === 'touch' && cr.hasPointerCapture(e.pointerId))) setFromY(e); });
     // t513: botão vermelho de Freio em 3 estágios progressivos:
     // 1) Toque curto (< 0.22s em movimento) = Drift
@@ -225,7 +225,7 @@ export const DriveUI = {
       e.preventDefault(); e.stopPropagation();
       const r = wh.getBoundingClientRect();
       this._wheelDrag = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, a0: this._wheelA, s0: Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) };
-      wh.setPointerCapture(e.pointerId);
+      (()=>{try{wh.setPointerCapture(e.pointerId)}catch(_e){}})();
     });
     wh.addEventListener('pointermove', (e) => {
       const d = this._wheelDrag; if (!d || e.pointerId !== d.id) return;
