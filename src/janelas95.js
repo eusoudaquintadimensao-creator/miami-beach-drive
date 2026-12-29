@@ -31,12 +31,16 @@ const VS = [
   '}'].join('\n');
 
 const FS = [
+  '#ifdef GL_OES_standard_derivatives',
+  '#extension GL_OES_standard_derivatives : enable',
+  '#endif',
   'uniform float uNight; uniform float uNeon; uniform vec3 uSky; uniform vec3 uHor; uniform vec3 uSun;',
   'varying vec2 vUv; varying float vSeed; varying vec3 vW; varying vec3 vN; varying vec3 vT;',
   '#include <fog_pars_fragment>',
-  'float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
-  'float rect(vec2 p, vec2 a, vec2 b){ vec2 s = step(a, p) * step(p, b); return s.x * s.y; }',
-  'float ell(vec2 p, vec2 c, vec2 r){ return 1.0 - smoothstep(0.85, 1.0, length((p - c) / r)); }',
+  '// hash estável sem sin(): o sin() de argumentos grandes em mediump variava por coluna de pixels e gerava listras verticais coloridas',
+  'float h1(vec2 p){ vec3 q = fract(vec3(p.x, p.y, p.x) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }',
+  'float rect(vec2 p, vec2 a, vec2 b){ vec2 fw = max(fwidth(p), vec2(1e-4)); vec2 s = smoothstep(a - fw, a + fw, p) * (1.0 - smoothstep(b - fw, b + fw, p)); return s.x * s.y; }',
+  'float ell(vec2 p, vec2 c, vec2 r){ float l = length((p - c) / r); float w = max(fwidth(l), 0.01); return 1.0 - smoothstep(1.0 - w, 1.0 + w, l); }',
   // interseção raio x caixa alinhada (sala): devolve a distância de saída e a normal da face atingida
   'void main(){',
   '  vec2 uv = vUv;',
@@ -75,7 +79,7 @@ const FS = [
   '  float kind = floor(r1 * 4.0);',  // 0 sala, 1 quarto, 2 jantar/escritório, 3 lounge
   '  if (face == 0) {',
   '    vec2 q = hp.xy; c = wall;',
-  '    c *= 0.92 + 0.08 * h1(floor(q * 40.0) + sd);',
+  '    c *= 1.0;',
   '    c = mix(c, wood * 0.8, rect(q, vec2(0.0, 0.0), vec2(1.0, 0.07)));',            // rodapé
   '    if (uNeon > 0.5) { float strip = rect(q, vec2(0.04, 0.90), vec2(0.96, 0.925)); c = mix(c, lampCol * 1.6, strip); emis += strip * 0.9; }', // friso luminoso
   '    if (kind < 0.5) {',                                                            // sala: TV, rack, quadro, abajur
@@ -104,7 +108,7 @@ const FS = [
   '  } else if (face == 1) {',
   '    if (d.y < 0.0) {',                                                             // piso: tábuas em perspectiva
   '      vec3 fl = mix(mix(vec3(0.62, 0.43, 0.26), vec3(0.50, 0.36, 0.24), step(0.5, r4)), mix(vec3(0.22, 0.22, 0.25), vec3(0.30, 0.28, 0.30), step(0.5, r4)), uNeon);',
-  '      float plank = step(0.5, fract(hp.x * 7.0)) * 0.08 + step(0.92, fract(hp.z * 3.0)) * 0.10;',
+  '      float plank = 0.0;',
   '      c = fl * (1.0 - plank);',
   '      float rug = rect(hp.xz, vec2(0.18, 0.25), vec2(0.82, 0.85)); c = mix(c, mix(accent * 0.75, vec3(0.80, 0.74, 0.64), 0.35 * (1.0 - uNeon)), rug * 0.8);',
   '    } else {',                                                                     // teto com luminária
@@ -165,11 +169,11 @@ const FS = [
   // ---- cortinas / persianas
   '  float curt = step(0.45, r4);',
   '  float cw = 0.07 + 0.08 * h1(vec2(sd * 3.3, 8.8));',
-  '  float folds = 0.88 + 0.12 * sin(uv.x * 42.0);',
+  '  float folds = 0.94 + 0.06 * sin(uv.x * 18.0) * (1.0 - smoothstep(0.010, 0.035, length(fwidth(vUv))));',
   '  float sideC = (1.0 - smoothstep(cw - 0.02, cw + 0.01, min(uv.x, 1.0 - uv.x))) * curt;',
-  '  float blind = step(0.86, r2) * step(0.78, uv.y);',                    // persiana descida pela metade em algumas
+  '  float bfw = max(fwidth(uv.y), 1e-4); float blind = step(0.86, r2) * smoothstep(0.78 - bfw, 0.78 + bfw, uv.y);',                    // persiana descida pela metade em algumas
   '  vec3 curtCol = mix(mix(vec3(0.92, 0.88, 0.80), accent * 0.8 + 0.2, step(0.5, r3)), mix(vec3(0.25, 0.27, 0.33), accent * 0.5, step(0.5, r3)), uNeon) * folds;',
-  '  float blindL = blind * (0.75 + 0.25 * step(0.5, fract(uv.y * 28.0)));',
+  '  float blindL = blind * 0.82;',
   // ---- iluminação do interior
   '  float depthFade = 0.62 + 0.38 * (1.0 - clamp(tHit / 2.2, 0.0, 1.0));',
   '  float lampGlow = 1.0 - smoothstep(0.0, 1.1, length(hp - vec3(0.5, 0.95, D * 0.5)));',
@@ -196,6 +200,11 @@ const FS = [
   // ---- vedação interna escura junto à esquadria (sombra do caixilho)
   '  float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));',
   '  col *= 0.70 + 0.30 * smoothstep(0.0, 0.035, edge);',
+  '  float px = length(fwidth(vUv));',
+  '  float lod = smoothstep(0.014, 0.050, px);',
+  '  vec3 avgRoom = mix(mix(vec3(0.78, 0.70, 0.60), vec3(0.16, 0.20, 0.26), uNeon), lampCol * 0.55, lit * 0.45);',
+  '  vec3 farCol = mix(avgRoom * tint, refl, clamp(reflAmt + 0.08, 0.06, 0.55));',
+  '  col = mix(col, farCol, lod * 0.85);',
   '  gl_FragColor = vec4(col, 1.0);',
   '  #include <fog_fragment>',
   '}'].join('\n');
@@ -275,7 +284,7 @@ export class Janelas95 {
     const fog = THREE.UniformsLib.fog;
     const mat = this.mat = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([fog, { uNight: { value: 0 }, uNeon: { value: this.neon }, uSky: { value: new THREE.Color(0x5aa6e6) }, uHor: { value: new THREE.Color(0xd6ecf7) }, uSun: { value: new THREE.Vector3(0.55, 0.35, 0.76).normalize() } }]),
-      vertexShader: VS, fragmentShader: FS, fog: true, side: THREE.FrontSide,
+      vertexShader: VS, fragmentShader: FS, fog: true, side: THREE.FrontSide, extensions: { derivatives: true }, precision: 'highp',
     });
     const pg = new THREE.PlaneGeometry(1, 1); pg.translate(0, 0.5, 0);
     const seeds = new Float32Array(list.length);
