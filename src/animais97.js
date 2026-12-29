@@ -200,6 +200,7 @@ export class Animais97 {
   // ------------------------------------------------------------- jogo: hub t483
   update(dt, t, camera) {
     this.t += dt; this._cool = Math.max(0, this._cool - dt);
+    this._ringStep(dt);
     const G = this.G;
     this._placeT -= dt; if (this._placeT <= 0) { this._placeT = 0.4; this._refreshUI(); }
     this._selT -= dt; if (this._selT <= 0) { this._selT = 1; this._injectSelector(); }
@@ -407,7 +408,20 @@ export class Animais97 {
   call() { if (!this.on || !this.a || this._act > 0) return; this._act = 1.6; this.st.happy = true; this._snd(this.cur.sp); }
 
   // ------------------------------------------------------------- efeitos
-  _ring(x, y, z) { try { const pw = this.G.powers; if (pw && pw.ring) pw.ring(x, Math.max(y, WATER_Y) + 0.05, z, IS_NEON ? 0x29f0ff : 0xffe6a8, 2.2, 0.6); } catch (e) { } }
+  // anel de chegada/saída: UM mesh com material fixo, reaproveitado (sem criar/liberar material a cada uso — criar e liberar
+  // na hora corria com o renderer.compileAsync do motor92 e gerava "reading 'isReady'" no three.js)
+  _ring(x, y, z) {
+    try {
+      if (!this._fxR) { const m = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 40), new THREE.MeshBasicMaterial({ color: IS_NEON ? 0x29f0ff : 0xffe6a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4; this._fxR = m; this.G.scene.add(m); }
+      this._fxR.position.set(x, Math.max(y, WATER_Y) + 0.13, z); this._fxRT = 0;
+    } catch (e) { }
+  }
+  _ringStep(dt) {
+    const m = this._fxR; if (!m || this._fxRT == null) return;
+    this._fxRT += dt; const k = this._fxRT / 0.6;
+    if (k >= 1) { m.visible = false; m.material.opacity = 0; this._fxRT = null; return; }
+    m.visible = true; m.scale.setScalar(0.3 + k * 4.4); m.material.opacity = 0.9 * (1 - k);
+  }
   _toast(msg, ms = 2600) { try { this.G.ui && this.G.ui.toast && this.G.ui.toast(msg, ms); } catch (e) { } }
   _snd(sp, vol = 1) {
     try {
