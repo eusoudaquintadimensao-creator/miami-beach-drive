@@ -389,6 +389,9 @@ export class Hud96 {
     const c = document.getElementById('mis');
     if (!c) return;
     const props = ['top', 'bottom', 'left', 'width', 'min-width', 'max-width', 'transform', 'transition'];
+    // no celular o hud96 é o dono do cartão: desfaz o que o msgguard/hud492 fizeram (deslocar ou esconder) antes de medir,
+    // senão os dois brigam (um esconde, o outro solta) e o cartão acaba fora da tela
+    if (!c.hidden && (c._g || c._h492)) { c.style.translate = ''; if (c._g && c._g.hid) c.style.visibility = ''; if (c._h492 && c._h492.hid) c.style.opacity = ''; c._g = null; c._h492 = null; }
     const vis = !c.hidden && shown(c);
     if (!vis) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; c._h96 = false; } return; }
     const set = (p, v) => { if (c.style.getPropertyValue(p) !== v || c.style.getPropertyPriority(p) !== 'important') c.style.setProperty(p, v, 'important'); };
