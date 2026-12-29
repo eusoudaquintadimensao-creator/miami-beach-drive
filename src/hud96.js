@@ -344,7 +344,7 @@ export class Hud96 {
       this._freeContainingBlocks(e);
     }
     this._placeRaceCard(W, H, y0, topH, place, obs);
-    this._placeMisCard(W, H, y0, topH, place, obs);
+    this._placeMisCard(W, H, y0, topH, place, obs, ess);
     this.stats.runs++; this.stats.placed = order.filter(i => i.rc).length; this.stats.unplaced = order.filter(i => !i.rc).map(i => i.e.id);
     this.stats.total = order.length;
   }
@@ -372,21 +372,24 @@ export class Hud96 {
 
   // ACDM-99: cartão da missão (#mis) no celular ficava embaixo da linha de botões do topo (paisagem) ou das colunas
   // laterais (retrato). Procura a primeira faixa livre abaixo do topo, entre os botões, e ajusta largura e posição.
-  _placeMisCard(W, H, y0, topH, place, obs) {
+  _placeMisCard(W, H, y0, topH, place, obs, ess = []) {
     const c = document.getElementById('mis');
     if (!c) return;
     const props = ['top', 'bottom', 'left', 'width', 'min-width', 'max-width', 'transform'];
     const vis = !c.hidden && shown(c);
     if (!vis) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; } return; }
     const set = (p, v) => { if (c.style.getPropertyValue(p) !== v || c.style.getPropertyPriority(p) !== 'important') c.style.setProperty(p, v, 'important'); };
-    const blocks = place.concat(obs);
-    if (!this._mis) { const r0 = c.getBoundingClientRect(); const cr = { l: r0.left, t: r0.top - 16, r: r0.right, b: r0.bottom }; if (!place.some(b => overlaps(cr, b, 0))) return; } // só mexe se estiver embaixo de algum botão
+    const blocks = place.concat(obs, ess);
+    const rc = document.getElementById('corr508Card'); if (rc && !rc.hidden && shown(rc)) blocks.push(rectOf(rc)); // cartão de corrida
+    const r0 = c.getBoundingClientRect(); const cur = { l: r0.left, t: r0.top - 16, r: r0.right, b: r0.bottom };
+    if (!this._mis && !blocks.some(b => overlaps(cur, b, 0))) return; // só mexe se estiver embaixo de algum botão/cartão
     const MINW = 200, PADTOP = 16; // 16: botão de minimizar do cartão fica 14 px acima da borda
     const want = Math.min(W - 16, 420);
     const h0 = Math.max(60, Math.round(c.getBoundingClientRect().height) || 80);
-    let best = null;
-    for (let top = y0 + PADTOP; top < H * 0.62 && !best; top += 6) {
-      for (const hh of [h0, Math.round(h0 * 1.4)]) {
+    let best = null; const tops = []; for (let t = y0 + PADTOP; t <= H - h0 - 8; t += 6) tops.push(t);
+    const t0 = this._mis && this.stats.mis ? this.stats.mis[1] : r0.top; tops.sort((a, b) => Math.abs(a - t0) - Math.abs(b - t0)); // o mais perto de onde já está
+    for (const top of tops) { if (best) break;
+      for (const hh of [h0, Math.round(h0 * 1.25)]) {
         // vão horizontal livre em volta do centro na faixa [top-PADTOP, top+hh]
         let l = 8, r = W - 8; const cx = W / 2;
         for (const b of blocks) { if (b.b <= top - PADTOP || b.t >= top + hh) continue; if (b.r <= cx) l = Math.max(l, b.r + GAP); else if (b.l >= cx) r = Math.min(r, b.l - GAP); else { l = r = 0; break; } }
