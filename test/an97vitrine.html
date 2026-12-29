@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Vitrine Animais 97</title>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+<style>body{margin:0;background:#9ec3dc}canvas{display:block}</style></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { buildAnimal, animate, ESPECIES, PELAGENS } from '../src/animais97m.js';
+const W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9ec3dc);
+sc.add(new THREE.HemisphereLight(0xdfefff, 0x6b5a40, 1.1)); const d = new THREE.DirectionalLight(0xfff2dd, 2.2); d.position.set(3, 6, 4); sc.add(d);
+const gr = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0xc9b48a, roughness: 1 })); gr.rotation.x = -Math.PI / 2; sc.add(gr);
+const cam = new THREE.PerspectiveCamera(35, W / H, 0.05, 100);
+window.show = (cfg) => {
+  for (const o of [...sc.children]) if (o.userData.an) sc.remove(o);
+  const list = cfg.list; let x = -(list.length - 1) * cfg.gap / 2;
+  for (const it of list) { const a = buildAnimal(it.sp, it.skin || 0, cfg.neon); a.root.userData.an = 1; a.root.position.set(x, it.y || 0, 0); a.root.rotation.y = it.h == null ? cfg.h : it.h; sc.add(a.root);
+    const st = { speed: it.speed || 0, phase: it.phase || 0, t: 1, perched: it.perched, flap: it.flap, sit: it.sit, howl: it.howl, jaw: it.jaw, pitch: it.pitch || 0, bank: it.bank || 0 };
+    for (let i = 0; i < 40; i++) { st.t += 0.016; animate(a, st, 0.016); }
+    if (it.freeze != null) { st.phase = it.freeze; animate(a, st, 0.0001); for (let i=0;i<30;i++) animate(a, Object.assign(st,{}), 0.05); }
+    x += cfg.gap; }
+  cam.position.set(...cfg.cam); cam.lookAt(...cfg.look); r.render(sc, cam); return true;
+};
+window.READY = true;
+</script></body></html>
