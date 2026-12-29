@@ -53,7 +53,10 @@ export class Hud96 {
       'body.touch.hud96on #btns .h96, body.touch.hud96on .drvRight .h96{position:fixed!important}' +
       'body.touch.hud96on #prancha517{background:transparent!important}' +
       // atalhos movidos para a borda ficam dentro do #topBar: o autofade (opacity .12) os apagava ao dirigir
-      'body.touch.hud96on.autofade #topBar{opacity:1!important}';
+      'body.touch.hud96on.autofade #topBar{opacity:1!important}' +
+      // ACDM-99: no carro com o celular deitado a missão vira um chip de 44 px (toque abre o cartão por 6 s)
+      '#mis.h96chip{height:44px!important;min-height:44px!important;padding:0 12px!important;border-radius:22px!important;display:flex!important;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;cursor:pointer;pointer-events:auto!important;font:700 13px/1 system-ui,sans-serif;color:#fff;box-sizing:border-box}' +
+      '#mis.h96chip > *{display:none!important}#mis.h96chip::before{content:attr(data-chip)}';
     document.head.appendChild(s);
   }
 
@@ -393,11 +396,14 @@ export class Hud96 {
     // senão os dois brigam (um esconde, o outro solta) e o cartão acaba fora da tela
     if (!c.hidden && (c._g || c._h492)) { c.style.translate = ''; if (c._g && c._g.hid) c.style.visibility = ''; if (c._h492 && c._h492.hid) c.style.opacity = ''; c._g = null; c._h492 = null; }
     const vis = !c.hidden && shown(c);
-    if (!vis) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; c._h96 = false; } return; }
+    if (!vis) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; c._h96 = false; } c.classList.remove('h96chip'); return; }
     const set = (p, v) => { if (c.style.getPropertyValue(p) !== v || c.style.getPropertyPriority(p) !== 'important') c.style.setProperty(p, v, 'important'); };
     const blocks = place.concat(obs, ess);
     const rc = document.getElementById('corr508Card'); if (rc && !rc.hidden && shown(rc)) blocks.push(rectOf(rc)); // cartão de corrida
     { const Z = this.G && this.G.msgZone; const A = Z && Z.all; if (A && A.x1 > A.x0) blocks.push({ l: A.x0, t: A.y0, r: A.x1, b: A.y1 }); } // no veículo: área do carro na tela (a mesma que o msgguard evita)
+    const open = this._misOpenUntil > performance.now();
+    if (W > H && this.G && this.G.msgZone && !open) { this._misChip(c, W, H, y0, blocks, set); return; } // deitado no veículo: pouco espaço -> chip
+    if (c.classList.contains('h96chip')) c.classList.remove('h96chip');
     const r0 = c.getBoundingClientRect(); const cur = { l: r0.left, t: r0.top - 16, r: r0.right, b: r0.bottom };
     if (!this._mis && !(this.G && this.G.msgZone) && !blocks.some(b => overlaps(cur, b, 0))) return; // só mexe se estiver embaixo de algum botão/cartão (no veículo o hud96 sempre assume, senão o msgguard esconde)
     const MINW = 200, PADTOP = 16; // 16: botão de minimizar do cartão fica 14 px acima da borda
@@ -417,6 +423,7 @@ export class Hud96 {
         if (ok.length) { const [l, r] = ok[0]; const w = Math.min(want, r - l); best = { top, left: Math.round(l + (r - l - w) / 2), w: Math.round(w) }; break; }
       }
     }
+    if (!best && open) best = { top: y0 + PADTOP, left: 8, w: Math.min(420, W - 16) };
     if (!best) {
       if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; c._h96 = false; }
       if (this.G && this.G.msgZone) { c.style.visibility = 'hidden'; c._g = { dx: 0, dy: 0, hid: true }; } // sem vaga no veículo: some até liberar (mesma regra do msgguard), sem piscar
@@ -427,6 +434,30 @@ export class Hud96 {
     set('top', best.top + 'px'); set('bottom', 'auto'); set('left', best.left + 'px'); set('transform', 'none');
     set('width', best.w + 'px'); set('min-width', '0px'); set('max-width', best.w + 'px');
     this._mis = true; this.stats.mis = [best.left, best.top, best.w];
+  }
+
+  // chip da missão: ícone + nome curto, 44 px de altura, numa vaga livre da borda (direita, esquerda, depois topo)
+  _misChip(c, W, H, y0, blocks, set) {
+    const tEl = document.getElementById('misT'); const title = ((tEl && tEl.textContent) || 'Missão').trim() || 'Missão';
+    const lbl = '🎯 ' + (title.length > 14 ? title.slice(0, 13) + '…' : title);
+    if (c.dataset.chip !== lbl) c.dataset.chip = lbl;
+    if (!c.classList.contains('h96chip')) c.classList.add('h96chip');
+    if (!this._chipClick) { this._chipClick = true; c.addEventListener('click', (e) => { if (!c.classList.contains('h96chip')) return; e.stopPropagation(); this._misOpenUntil = performance.now() + 6000; c.classList.remove('h96chip'); }, true); }
+    const w = Math.min(170, Math.max(44, 26 + lbl.length * 8)), h = 44, xa = 8, xb = W - 8;
+    const spots = [];
+    for (let t = y0; t + h <= H - 8; t += 6) { spots.push([xb - w, t]); spots.push([xa, t]); }
+    for (let l = xa; l + w <= xb; l += 6) { spots.push([l, y0]); spots.push([l, H - 8 - h]); }
+    let q = null;
+    const prev = this.stats.mis && this.stats.mis[0] === 'chip' ? { l: this.stats.mis[1], t: this.stats.mis[2], r: this.stats.mis[1] + w, b: this.stats.mis[2] + h } : null;
+    if (prev && prev.r <= xb && !blocks.some(b => overlaps(prev, b, 3))) q = prev; // fica onde está se ainda estiver livre (sem pular)
+    for (const [l, t] of spots) { if (q) break; const z = { l, t, r: l + w, b: t + h }; if (!blocks.some(b => overlaps(z, b, 3))) q = z; }
+    c._h96 = true; if (c.style.translate) c.style.translate = '';
+    set('transition', 'none'); set('transform', 'none'); set('bottom', 'auto');
+    if (!q) { c.style.visibility = 'hidden'; this._mis = true; this.stats.mis = ['chip', -1, -1]; return; }
+    if (c.style.visibility === 'hidden') c.style.visibility = '';
+    set('top', Math.round(q.t) + 'px'); set('left', Math.round(q.l) + 'px');
+    set('width', w + 'px'); set('min-width', w + 'px'); set('max-width', w + 'px');
+    this._mis = true; this.stats.mis = ['chip', Math.round(q.l), Math.round(q.t)];
   }
 }
 
