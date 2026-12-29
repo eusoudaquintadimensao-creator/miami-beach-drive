@@ -399,7 +399,7 @@ export class Hud96 {
     const rc = document.getElementById('corr508Card'); if (rc && !rc.hidden && shown(rc)) blocks.push(rectOf(rc)); // cartão de corrida
     { const Z = this.G && this.G.msgZone; const A = Z && Z.all; if (A && A.x1 > A.x0) blocks.push({ l: A.x0, t: A.y0, r: A.x1, b: A.y1 }); } // no veículo: área do carro na tela (a mesma que o msgguard evita)
     const r0 = c.getBoundingClientRect(); const cur = { l: r0.left, t: r0.top - 16, r: r0.right, b: r0.bottom };
-    if (!this._mis && !blocks.some(b => overlaps(cur, b, 0))) return; // só mexe se estiver embaixo de algum botão/cartão
+    if (!this._mis && !(this.G && this.G.msgZone) && !blocks.some(b => overlaps(cur, b, 0))) return; // só mexe se estiver embaixo de algum botão/cartão (no veículo o hud96 sempre assume, senão o msgguard esconde)
     const MINW = 200, PADTOP = 16; // 16: botão de minimizar do cartão fica 14 px acima da borda
     const want = Math.min(W - 16, 420);
     const h0 = Math.max(60, Math.round(c.getBoundingClientRect().height) || 80);
@@ -408,13 +408,20 @@ export class Hud96 {
     for (const top of tops) { if (best) break;
       for (const hh of [h0, Math.round(h0 * 1.25)]) {
         // vão horizontal livre em volta do centro na faixa [top-PADTOP, top+hh]
-        let l = 8, r = W - 8; const cx = W / 2;
-        for (const b of blocks) { if (b.b <= top - PADTOP || b.t >= top + hh) continue; if (b.r <= cx) l = Math.max(l, b.r + GAP); else if (b.l >= cx) r = Math.min(r, b.l - GAP); else { l = r = 0; break; } }
-        const w = Math.min(want, r - l);
-        if (w >= MINW) { best = { top, left: Math.round(l + (r - l - w) / 2), w: Math.round(w) }; break; }
+        // maior vão horizontal livre na faixa (não precisa ser no centro: no carro deitado o centro é a área do carro)
+        const segs = blocks.filter(b => !(b.b <= top - PADTOP || b.t >= top + hh)).map(b => [b.l - GAP, b.r + GAP]).sort((a, b) => a[0] - b[0]);
+        let x = 8; const gaps = [];
+        for (const [a, b2] of segs) { if (a > x) gaps.push([x, a]); x = Math.max(x, b2); }
+        if (W - 8 > x) gaps.push([x, W - 8]);
+        const ok = gaps.filter(g => g[1] - g[0] >= MINW).sort((g1, g2) => (g2[1] - g2[0]) - (g1[1] - g1[0]));
+        if (ok.length) { const [l, r] = ok[0]; const w = Math.min(want, r - l); best = { top, left: Math.round(l + (r - l - w) / 2), w: Math.round(w) }; break; }
       }
     }
-    if (!best) { if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; c._h96 = false; } return; }
+    if (!best) {
+      if (this._mis) { for (const p of props) c.style.removeProperty(p); this._mis = false; c._h96 = false; }
+      if (this.G && this.G.msgZone) { c.style.visibility = 'hidden'; c._g = { dx: 0, dy: 0, hid: true }; } // sem vaga no veículo: some até liberar (mesma regra do msgguard), sem piscar
+      return;
+    }
     c._h96 = true; if (c.style.translate) c.style.translate = ''; // hud96 é o dono do cartão: msgguard/hud492 não somam deslocamento por cima
     set('transition', 'none'); // #mis tem transition:all — sem isso o cartão fica "voando" entre posições e a medição seguinte erra
     set('top', best.top + 'px'); set('bottom', 'auto'); set('left', best.left + 'px'); set('transform', 'none');
