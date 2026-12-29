@@ -55,6 +55,32 @@ function ancestorsVisible(o, scene) {
   while (x) { if (!x.visible) return false; if (x === scene) return true; x = x.parent; }
   return false; // saiu da cena
 }
+// Estado dos ancestrais, calculado uma vez por sincronização: 0 fora da cena, 1 oculto, 2 visível.
+function parentState(o, scene, cache, path) {
+  let x = o.parent, result = 0;
+  path.length = 0;
+  while (x) {
+    if (x === scene) { result = x.visible ? 2 : 1; break; }
+    const cached = cache.get(x);
+    if (cached !== undefined) { result = cached; break; }
+    path.push(x);
+    x = x.parent;
+  }
+  for (let i = path.length - 1; i >= 0; i--) {
+    const p = path[i];
+    if (result === 2 && !p.visible) result = 1;
+    cache.set(p, result);
+  }
+  return result;
+}
+function sameColor(d, off, c) {
+  return d[off] === Math.fround(c.r) && d[off + 1] === Math.fround(c.g) && d[off + 2] === Math.fround(c.b);
+}
+function setBatchColor(batch, id, c) {
+  const t = batch._colorsTexture;
+  if (t && sameColor(t.image.data, id * 4, c)) return;
+  batch.setColorAt(id, c);
+}
 function inScene(o, scene) { let x = o.parent; while (x) { if (x === scene) return true; x = x.parent; } return false; }
 
 export class Lote98 {
@@ -70,6 +96,7 @@ export class Lote98 {
     this.enabled = !/[?&]nolote=1/.test(location.search);
     this.matCache = new Map(); // materiais dos lotes reaproveitados por grupo (nunca liberados: evita programa sumir durante compileAsync)
     this.retired = []; // lotes dissolvidos: liberados só depois de alguns segundos
+    this._parents = new Map(); this._path = [];
     this.stats = { batches: 0, meshes: 0, instanced: 0, instances: 0, restored: 0, scans: 0 };
     G.lote98 = this;
     if (typeof window !== 'undefined' && window.MBD) { try { window.MBD.lote98 = () => this.stats; } catch (e) {} }
@@ -93,17 +120,21 @@ export class Lote98 {
   scan() {
     const G = this.G, scene = G.scene;
     const groups = new Map();
+    const mkeys = new Map(), akeys = new Map();
     scene.traverse(o => {
       if (!this.eligible(o)) return;
-      if (!inScene(o, scene)) return;
-      const key = matKey(o.material) + '|A|' + attrKey(o.geometry) + '|ro' + o.renderOrder + '|cs' + (o.castShadow ? 1 : 0) + '|rs' + (o.receiveShadow ? 1 : 0);
+      let mk = mkeys.get(o.material);
+      if (mk === undefined) { mk = matKey(o.material); mkeys.set(o.material, mk); }
+      let ak = akeys.get(o.geometry);
+      if (ak === undefined) { ak = attrKey(o.geometry); akeys.set(o.geometry, ak); }
+      const key = mk + '|A|' + ak + '|ro' + o.renderOrder + '|cs' + (o.castShadow ? 1 : 0) + '|rs' + (o.receiveShadow ? 1 : 0);
       let g = groups.get(key); if (!g) groups.set(key, g = []);
       g.push(o);
     });
     for (const [key, list] of groups) {
       if (list.length < 2) continue;
       const g = this.groups.get(key);
-      if (g) { for (const o of list) { g.list.push(o); o.userData.__lote98cand = g; } if (g.b) g.dirty = true; }
+      if (g) { for (const o of list) { g.list.push(o); o.userData.__lote98cand = g; } if (g.b) g.dirty = true; if (g.saved) g.savedInvalid = true; }
       else { const ng = { key, list, b: null, cool: 0 }; for (const o of list) o.userData.__lote98cand = ng; this.groups.set(key, ng); }
     }
     this.scans++;
@@ -150,7 +181,8 @@ export class Lote98 {
       const n = o.isInstancedMesh ? o.instanceMatrix.count : 1;
       const ids = [];
       for (let i = 0; i < n; i++) ids.push(batch.addInstance(gid));
-      const it = { o, b, ids, gid, inst: !!o.isInstancedMesh, mat: o.material, geo: o.geometry, layer: o.layers.mask, last: new Float32Array(16 * n).fill(NaN), lastVis: null, lastCol: o.material.color.getHex(), dead: false };
+      const it = { o, b, ids, gid, inst: !!o.isInstancedMesh, mat: o.material, geo: o.geometry, layer: o.layers.mask, last: new Float32Array(16 * n).fill(NaN), lastVis: null, lastCol: o.material.color.getHex(), cr: o.material.color.r, cg: o.material.color.g, cb: o.material.color.b, dead: false };
+      if (it.inst) { it.iv = new Uint8Array(n); it.parentM = new Float64Array(16).fill(NaN); }
       o.userData.__lote98 = it;
       o.layers.mask = 1 << HIDE;
       b.items.push(it); this.items.push(it);
@@ -175,31 +207,61 @@ export class Lote98 {
 
   sync() {
     const scene = this.G.scene;
+    const cache = this._parents;
+    cache.clear();
     for (const it of this.items) {
       if (it.dead) continue;
       const o = it.o;
-      if (o.material !== it.mat || o.geometry !== it.geo || !inScene(o, scene) || o.layers.mask !== (1 << HIDE)) {
-        if (o.layers.mask !== (1 << HIDE) && o.userData.__lote98 === it && inScene(o, scene) && o.material === it.mat && o.geometry === it.geo) { o.layers.mask = 1 << HIDE; }
-        else { this.restore(it, o.material !== it.mat ? 'mat' : o.geometry !== it.geo ? 'geo' : !inScene(o, scene) ? 'scene' : 'layer'); continue; }
+      const ps = parentState(o, scene, cache, this._path);
+      if (o.material !== it.mat || o.geometry !== it.geo || ps === 0 || o.layers.mask !== (1 << HIDE)) {
+        if (o.layers.mask !== (1 << HIDE) && o.userData.__lote98 === it && ps !== 0 && o.material === it.mat && o.geometry === it.geo) { o.layers.mask = 1 << HIDE; }
+        else { this.restore(it, o.material !== it.mat ? 'mat' : o.geometry !== it.geo ? 'geo' : ps === 0 ? 'scene' : 'layer'); continue; }
       }
       const batch = it.b.batch;
-      const vis = o.visible && ancestorsVisible(o, scene);
+      const vis = o.visible && ps === 2;
       if (it.inst) {
+        if (!vis) {
+          if (it.lastVis !== false) {
+            for (let i = 0; i < it.ids.length; i++) { batch.setVisibleAt(it.ids[i], false); it.iv[i] = 0; }
+          }
+          it.lastVis = false;
+          continue;
+        }
         const n = Math.min(it.ids.length, o.count !== undefined ? o.count : o.instanceMatrix.count);
         const arr = o.instanceMatrix.array, col = o.instanceColor ? o.instanceColor.array : null;
-        const mw = o.matrixWorld.elements;
+        const mw = o.matrixWorld.elements, pm = it.parentM, L = it.last, iv = it.iv;
+        let pc = false;
+        for (let k = 0; k < 16; k++) if (pm[k] !== mw[k]) { pc = true; break; }
+        if (pc) for (let k = 0; k < 16; k++) pm[k] = mw[k];
+        const useIC = it.b.useInstColor;
         for (let i = 0; i < it.ids.length; i++) {
           const id = it.ids[i];
-          const v = vis && i < n;
-          if (it.lastVis !== vis || it['_v' + i] !== v) { batch.setVisibleAt(id, v); it['_v' + i] = v; }
+          const v = i < n;
+          const prev = iv[i];
+          if (prev !== (v ? 2 : 0)) {
+            batch.setVisibleAt(id, v);
+            iv[i] = v ? 2 : 0;
+          }
           if (!v) continue;
-          _m.fromArray(arr, i * 16).premultiply(o.matrixWorld);
-          const e = _m.elements, L = it.last, off = i * 16; let ch = false;
-          for (let k = 0; k < 16; k++) if (L[off + k] !== e[k]) { ch = true; break; }
-          if (ch) { batch.setMatrixAt(id, _m); for (let k = 0; k < 16; k++) L[off + k] = e[k]; }
-          if (it.b.useInstColor) {
+          const off = i * 16;
+          let ch = pc || prev !== 2;
+          if (!ch) {
+            for (let k = 0; k < 16; k++) if (L[off + k] !== arr[off + k]) { ch = true; break; }
+          }
+          if (ch) {
+            _m.fromArray(arr, off).premultiply(o.matrixWorld);
+            const e = _m.elements;
+            const d = batch._matricesTexture.image.data, bo = id * 16;
+            let diff = false;
+            for (let k = 0; k < 16; k++) {
+              if (d[bo + k] !== Math.fround(e[k])) { diff = true; break; }
+            }
+            if (diff) batch.setMatrixAt(id, _m);
+            for (let k = 0; k < 16; k++) L[off + k] = arr[off + k];
+          }
+          if (useIC) {
             _c.copy(o.material.color); if (col) { _c2.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); _c.multiply(_c2); }
-            batch.setColorAt(id, _c);
+            setBatchColor(batch, id, _c);
           }
         }
         it.lastVis = vis;
@@ -210,9 +272,11 @@ export class Lote98 {
         const e = o.matrixWorld.elements, L = it.last; let ch = false;
         for (let k = 0; k < 16; k++) if (L[k] !== e[k]) { ch = true; break; }
         if (ch) { batch.setMatrixAt(id, o.matrixWorld); for (let k = 0; k < 16; k++) L[k] = e[k]; }
-        if (it.b.useInstColor) { batch.setColorAt(id, o.material.color); }
-        else if (it.lastCol !== o.material.color.getHex()) {
-          it.lastCol = o.material.color.getHex();
+        const mc = o.material.color;
+        if (it.b.useInstColor) { setBatchColor(batch, id, mc); }
+        else if ((it.cr !== mc.r || it.cg !== mc.g || it.cb !== mc.b) && it.lastCol !== mc.getHex()) {
+          it.lastCol = mc.getHex();
+          it.cr = mc.r; it.cg = mc.g; it.cb = mc.b;
           let users = 0; for (const q of it.b.items) if (!q.dead && q.gid === it.gid) users++;
           const range = users === 1 ? batch.getGeometryRangeAt(it.gid) : null;
           const ca = batch.geometry.attributes.color;
@@ -224,6 +288,7 @@ export class Lote98 {
         }
       }
     }
+    cache.clear();
   }
 
   visibleCount(g) {
@@ -254,18 +319,61 @@ export class Lote98 {
     return n;
   }
 
-  dissolve(g) {
+  dissolve(g, reusable = false) {
     const b = g.b; if (!b) return;
+    const removed = new Set(b.items);
     for (const it of b.items) {
-      if (!it.dead) { it.dead = true; it.o.layers.mask = it.layer; if (it.o.userData.__lote98 === it) delete it.o.userData.__lote98; }
-      const k = this.items.indexOf(it); if (k >= 0) this.items.splice(k, 1);
+      if (!it.dead) {
+        it.dead = true;
+        it.suspended = reusable;
+        it.o.layers.mask = it.layer;
+        if (it.o.userData.__lote98 === it) delete it.o.userData.__lote98;
+      } else it.suspended = false;
     }
+    let w = 0;
+    for (let i = 0; i < this.items.length; i++) {
+      const it = this.items[i];
+      if (!removed.has(it)) this.items[w++] = it;
+    }
+    this.items.length = w;
     b.batch.removeFromParent();
     b.batch.visible = false;
-    this.retired.push({ batch: b.batch, t: performance.now() }); // libera depois (compileAsync do motor92 pode ainda estar consultando programas)
+    this.retired.push({ batch: b.batch, t: performance.now(), g, b }); // libera depois (compileAsync do motor92 pode ainda estar consultando programas)
     const k = this.batches.indexOf(b); if (k >= 0) this.batches.splice(k, 1);
     g.b = null;
+    if (reusable) { g.saved = b; g.savedInvalid = false; }
+    else { g.saved = null; }
     this.stats.dissolved = (this.stats.dissolved || 0) + 1;
+  }
+
+  reuse(g, ok) {
+    const b = g.saved;
+    if (!b || g.savedInvalid) return null;
+    const prev = b.items.filter(it => it.suspended);
+    if (prev.length !== ok.length) return null;
+    const set = new Set(ok);
+    for (const it of prev) {
+      const o = it.o;
+      if (!set.has(o) || o.material !== it.mat || o.geometry !== it.geo || o.layers.mask !== it.layer) return null;
+      if (it.lastCol !== o.material.color.getHex()) return null;
+    }
+    this.retired = this.retired.filter(r => r.b !== b);
+    for (const it of prev) {
+      it.dead = false; it.suspended = false;
+      it.o.userData.__lote98 = it;
+      it.o.layers.mask = 1 << HIDE;
+      this.items.push(it);
+    }
+    for (const t of [b.batch._matricesTexture, b.batch._indirectTexture, b.batch._colorsTexture]) {
+      if (t && b.gpuReleased) t.needsUpdate = true;
+    }
+    b.gpuReleased = false;
+    b.batch.visible = true;
+    this.G.scene.add(b.batch);
+    this.batches.push(b);
+    g.saved = null;
+    this.stats.reused = (this.stats.reused || 0) + 1;
+    return b;
   }
 
   freeRetired() {
@@ -278,7 +386,22 @@ export class Lote98 {
       if (bt._matricesTexture) bt._matricesTexture.dispose();
       if (bt._indirectTexture) bt._indirectTexture.dispose();
       if (bt._colorsTexture) bt._colorsTexture.dispose();
+      if (r.g && r.g.saved === r.b) r.g.saved = null;
       this.retired.splice(i, 1);
+    }
+  }
+
+  trimRetiredTextures() {
+    const mem = this.G.renderer && this.G.renderer.info && this.G.renderer.info.memory;
+    if (!mem || mem.textures <= 360) return;
+    // Libera da GPU apenas as texturas dos lotes inativos; mantém os dados para reutilizá-los.
+    for (const r of this.retired) {
+      if (mem.textures <= 340) break;
+      if (r.gpuReleased) continue;
+      const bt = r.batch;
+      for (const t of [bt._matricesTexture, bt._indirectTexture, bt._colorsTexture]) if (t) t.dispose();
+      r.gpuReleased = true;
+      if (r.b) r.b.gpuReleased = true;
     }
   }
 
@@ -289,9 +412,9 @@ export class Lote98 {
       if (!g.b && n >= 2) {
           const ok = g.list.filter(o => !o.userData.__lote98 && o.material && !Array.isArray(o.material) && inScene(o, this.G.scene));
         if (ok.length < 2) continue;
-        try { g.b = this.build(ok) || null; } catch (e) { this.stats.err = String(e && e.message || e); console.warn('lote98', e); g.b = null; }
+        try { g.b = this.reuse(g, ok) || this.build(ok) || null; g.saved = g.saved && g.saved !== g.b ? g.saved : null; } catch (e) { this.stats.err = String(e && e.message || e); console.warn('lote98', e); g.b = null; }
       } else if (g.b && n < 2) {
-        this.dissolve(g);
+        this.dissolve(g, true);
       }
     }
     this.stats.batches = this.batches.length;
@@ -309,6 +432,7 @@ export class Lote98 {
     }
     this.freeRetired();
     if (now >= this.evalT) { this.evaluate(); this.evalT = now + 700; }
+    this.trimRetiredTextures();
     this.sync();
   }
 }
