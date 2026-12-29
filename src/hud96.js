@@ -32,6 +32,7 @@ export class Hud96 {
     this.managed = new Map(); // el -> {w, h, props}
     this.last = '';
     this.stats = { runs: 0, placed: 0 };
+    this.olhos = new Olhos99(G); // ACDM-99: olhos numerados por momento
     this._injectCss();
     this._raf = 0;
     const loop = () => { this._raf = requestAnimationFrame(loop); this.tick(); };
@@ -63,7 +64,7 @@ export class Hud96 {
     for (const e of document.querySelectorAll('button, [role=button]')) {
       if (e.id && ESSENTIAL.has(e.id)) continue;
       if (e.closest(SKIP_ANCESTOR)) continue;
-      if (e.closest('#hud') === null && e.closest('#prancha517') === null && !/^a94/.test(e.id || '') && !/^(sair543|fs544|solaraAskBtn|rl588Btn|av597Btn|painel575Btn|re513Btn|ofr586Btn|an97Call|an97Swap|an97Up|an97Down)$/.test(e.id || '')) continue;
+      if (e.closest('#hud') === null && e.closest('#prancha517') === null && !/^a94/.test(e.id || '') && !/^(sair543|fs544|solaraAskBtn|rl588Btn|av597Btn|painel575Btn|re513Btn|ofr586Btn|an97Call|an97Swap|an97Up|an97Down|o99e\d)$/.test(e.id || '')) continue;
       if (e.classList.contains('mz595')) continue;
       if (!shown(e)) continue;
       // botões dentro de cartões/painéis abertos (não HUD) ficam onde estão
@@ -92,6 +93,7 @@ export class Hud96 {
 
   tick() {
     const touch = this._isTouch();
+    try { this.olhos.tick(touch); } catch (e) { this.olhos.err = String(e && e.message || e); }
     const hud = document.getElementById('hud');
     const playing = hud && !hud.hidden;
     if (!touch || !playing) { if (this.managed.size) this.restore(); document.body.classList.remove('hud96on'); return; }
@@ -398,3 +400,97 @@ export class Hud96 {
     this._mis = true; this.stats.mis = [best.left, best.top, best.w];
   }
 }
+
+// ACDM-99: minimização inteligente — cada momento (a pé, carro, água, avião, helicóptero, nadando, animal, missão)
+// mostra só o essencial; o resto vai para olhos numerados (👁4..👁7) que abrem/fecham só o seu grupo.
+// Estado aberto/fechado de cada grupo salvo por momento em localStorage. Controles de direção nunca entram em olho.
+// Só DOM API (createElement/textContent), sem rede/eval/innerHTML.
+const O99_KEY = 'olhos99-v1';
+const O99_GROUPS = [
+  { n: 4, ic: '🏁', name: 'Missões e corridas', ids: ['ofr586Btn'], re: /^(corr508Btn|ilha586Btn)$/ },
+  { n: 5, ic: '🦊', name: 'Solara, animal e avatar', ids: ['solaraAskBtn', 'av597Btn', 'an97Call', 'an97Swap'], re: /^t575chip-/ },
+  { n: 6, ic: '📷', name: 'Foto e manobras', ids: ['bPhoto', 'p517Board', 'bDash595'], re: null },
+  { n: 7, ic: '⚙️', name: 'Tela e ajustes', ids: ['fs544', 'rl588Btn', 'sair543', 'qMore', 'painel575Btn', 're513Btn'], re: null },
+];
+// essenciais por momento (mesmo estando num grupo, ficam sempre à mostra nesse momento)
+const O99_ESS = {
+  pe: ['p517Sprint'], nado: ['p517Sprint'], carro: ['painel575Btn', 're513Btn'], agua: ['re513Btn'],
+  aviao: [], heli: [], animal: ['an97Swap', 'an97Up', 'an97Down', 'p517Sprint'],
+};
+const O99_MOMENTS = ['pe', 'carro', 'agua', 'aviao', 'heli', 'nado', 'animal'];
+export class Olhos99 {
+  constructor(G) {
+    this.G = G; this.moment = ''; this.key = ''; this.err = null; this._f = 0;
+    this.state = this._load(); this.stats = { switches: 0, hidden: 0, shownEyes: [], toggles: 0 };
+    this._css();
+    const hud = document.getElementById('hud') || document.body;
+    const col = document.createElement('div'); col.id = 'o99col'; this.col = col; this.eyes = {};
+    for (const gr of O99_GROUPS) {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'o99e' + gr.n; b.className = 'o99eye';
+      const num = document.createElement('b'); num.textContent = String(gr.n); const eye = document.createElement('span'); eye.textContent = '👁';
+      const ic = document.createElement('small'); ic.textContent = gr.ic; b.append(num, eye, ic);
+      b.title = 'Olho ' + gr.n + ' · ' + gr.name; b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', 'false'); b.hidden = true;
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('click', (e) => { e.stopPropagation(); this.toggle(gr.n); });
+      col.appendChild(b); this.eyes[gr.n] = b;
+    }
+    hud.appendChild(col);
+    G.olhos99 = this;
+  }
+  _css() {
+    if (document.getElementById('o99Css')) return;
+    const s = document.createElement('style'); s.id = 'o99Css';
+    s.textContent = '.o99hide{visibility:hidden!important;pointer-events:none!important}' +
+      '#o99col{position:fixed;right:8px;top:34%;z-index:9;display:flex;flex-direction:column;gap:5px}' +
+      'body.touch.hud96on #o99col{display:contents}' +
+      'body.hudmin595 #o99col,body.clean #o99col{display:none!important}' +
+      '.o99eye{min-width:44px;min-height:44px;width:48px;height:44px;padding:0 2px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,24,.55);color:#fff;font:700 13px/1 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:1px;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+      '.o99eye[hidden]{display:none!important}.o99eye b{font-size:11px;opacity:.9}.o99eye small{font-size:12px}' +
+      '.o99eye.on{background:rgba(41,240,255,.32);border-color:rgba(41,240,255,.9)}';
+    document.head.appendChild(s);
+  }
+  _load() { try { const o = JSON.parse(localStorage.getItem(O99_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  _save() { try { localStorage.setItem(O99_KEY, JSON.stringify(this.state)); } catch (e) { } }
+  isOpen(n, key = this.key) { const m = this.state[key]; if (m && typeof m[n] === 'boolean') return m[n]; return /\+missao$/.test(key) && n === 4; } // padrão: fechado (na missão/corrida o 👁4 começa aberto)
+  toggle(n) {
+    const key = this.key || 'pe'; const m = (this.state[key] && typeof this.state[key] === 'object') ? this.state[key] : (this.state[key] = {});
+    m[n] = !this.isOpen(n, key); this.stats.toggles++; this._save(); this._apply(true);
+  }
+  detect() {
+    const G = this.G, p = G.player || {}, v = p.vehicle; let base = 'pe';
+    const A = typeof window !== 'undefined' && window.__animais97;
+    if (A && A.on && A.mode === 'control') base = 'animal';
+    else if (v) base = v.type === 'plane' ? 'aviao' : v.type === 'heli' ? 'heli' : (v.spec && v.spec.boat) || /jet/i.test(v.type || '') ? 'agua' : 'carro';
+    else if (p.swim) base = 'nado';
+    const mis = !!((G.missions && G.missions.active) || (G.race && G.race.active) || (G.street && G.street.race));
+    return [base, base + (mis ? '+missao' : '')];
+  }
+  groupOf(id) { if (!id) return null; for (const gr of O99_GROUPS) if (gr.ids.includes(id) || (gr.re && gr.re.test(id))) return gr; return null; }
+  tick(touch) {
+    const G = this.G; if (!G.started) return;
+    const [base, key] = this.detect();
+    if (key !== this.key) { this.key = key; this.moment = base; this.stats.switches++; this._apply(true); return; }
+    if (++this._f % 5 === 0) this._apply(false); // novos botões que aparecem (módulos lazy) entram no grupo certo
+  }
+  _apply() {
+    const ess = O99_ESS[this.moment] || []; const present = {}; let hidden = 0;
+    for (const e of document.querySelectorAll('#hud button[id], button[id^="t575chip-"], #prancha517 button[id], button#sair543, button#fs544, button#solaraAskBtn, button#rl588Btn, button#av597Btn, button#painel575Btn, button#re513Btn, button#ofr586Btn, button#an97Call, button#an97Swap')) {
+      const gr = this.groupOf(e.id); if (!gr) continue;
+      const keep = ess.includes(e.id);
+      const live = e.isConnected && !e.hidden && !e.closest('[hidden]') && e.getClientRects().length > 0;
+      if (live && !keep) present[gr.n] = (present[gr.n] || 0) + 1;
+      const hide = !keep && !this.isOpen(gr.n);
+      if (e.classList.contains('o99hide') !== hide) e.classList.toggle('o99hide', hide);
+      if (hide && live) hidden++;
+    }
+    const shownEyes = [];
+    for (const gr of O99_GROUPS) {
+      const b = this.eyes[gr.n]; const on = this.isOpen(gr.n); const want = !!present[gr.n];
+      if (b.hidden === want) b.hidden = !want;
+      if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); }
+      if (want) shownEyes.push(gr.n);
+    }
+    this.stats.hidden = hidden; this.stats.shownEyes = shownEyes; this.stats.moment = this.key;
+  }
+}
+export const OLHOS99 = { groups: O99_GROUPS.map(g => ({ n: g.n, name: g.name, ids: g.ids.slice() })), ess: O99_ESS, moments: O99_MOMENTS };
