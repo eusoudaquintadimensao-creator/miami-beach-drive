@@ -1,0 +1,8 @@
+Animais de Poder (ACDM-97) — licenças
+=====================================
+Todos os animais (lobo, tigre, raposa, urso, águia e coruja), suas 3 pelagens cada, texturas de pelo/penas,
+animações e sons foram criados de forma 100% procedural em código próprio deste projeto:
+  - src/animais97m.js  (malhas por "loft" de anéis, texturas CanvasTexture geradas em tempo de execução, animação procedural)
+  - src/animais97.js   (controle, câmera, botões, sons sintetizados por WebAudio)
+Nenhum arquivo de terceiros (GLB, imagem, áudio) foi baixado ou incluído. Licença: própria do projeto (mesma do jogo).
+Download inicial: 0 KB (carregado depois do JOGAR por src/t483.js; o modelo só baixa ao chamar o animal).
