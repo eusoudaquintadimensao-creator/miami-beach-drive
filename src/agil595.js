@@ -79,6 +79,7 @@ export class Agil595 {
     this.hudMin = lsGet(this.prefix + '-hudmin595-v1') === '1';
     this.misMin = lsGet(this.prefix + '-mismin595-v1') === '1';
     this._applyHud();
+    import('./hud96.js').then((m) => { try { this.hud96 = new m.Hud96(G); } catch (e) { console.warn('hud96', e); } }).catch((e) => console.warn('hud96', e && e.message)); // ACDM-96: botões do celular no anel da borda
   }
 
   _scene() { const G = this.G; return G.scene || (G.hero && G.hero.g && G.hero.g.parent) || null; }
