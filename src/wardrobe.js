@@ -2,7 +2,10 @@
 // e trajes de herói originais com poderes. Tudo procedural (sem marcas/nomes de terceiros). Salvo por personagem em save.ward.
 import * as THREE from 'three';
 import { attach, HEROES, heroMaterials, plateArmor, plateHelmet } from './heroes.js';
-import { skinShell } from './casca103.js';
+// ACDM-103: a casca das calças baixa só depois do jogo pronto (não pesa no download inicial); antes disso usa os tubos
+let skinShell = null;
+{ const go = () => import('./casca103.js').then(m => { skinShell = m.skinShell; }).catch(() => {});
+  if (typeof window !== 'undefined' && !window.MBD_READY) { const t = setInterval(() => { if (window.MBD_READY) { clearInterval(t); go(); } }, 700); } else go(); }
 
 // tecidos: brilho/aspereza (seda brilha, linho é fosco)
 export const FAB = { seda: { r: 0.3, m: 0.12, n: 'seda' }, linho: { r: 0.95, m: 0, n: 'linho' }, algodao: { r: 0.82, m: 0, n: 'algodão' }, couro: { r: 0.45, m: 0.08, n: 'couro' }, palha: { r: 0.95, m: 0, n: 'palha' }, metal: { r: 0.3, m: 0.85, n: 'metal' }, acetato: { r: 0.25, m: 0.1, n: 'acetato' } };
@@ -193,14 +196,14 @@ function trousers(model, k, it, male) {
   if (male) { // t467: calça masculina reta (perna inteira, coxa mais grossa), cinto de couro com fivela de aço, bolsos cargo
     const mk = model.userData.masc ? 1.1 : 1, short = it.kind === 'bermuda';
     // ACDM-103: calça com a mesma pele do corpo (sem pele aparecendo atrás da coxa/joelho); tubos só se a casca falhar
-    let sh = null; try { sh = skinShell(model, short ? ['H', 'UL'] : ['H', 'UL', 'LL'], 0.006, m, short ? { cut: 0.6 } : null); } catch (e) { sh = null; }
+    let sh = null; try { sh = skinShell && skinShell(model, short ? ['H', 'UL'] : ['H', 'UL', 'LL'], 0.006, m, short ? { cut: 0.6 } : null); } catch (e) { sh = null; }
     if (!sh) for (const s of ['L', 'R']) { legSeg(model, k, 'UpperLeg' + s, 'LowerLeg' + s, 0.068 * mk, 0.061 * mk, m, short ? -0.05 : 0.04); if (!short) legSeg(model, k, 'LowerLeg' + s, 'Foot' + s, 0.061 * mk, 0.057 * mk, m, 0.02, 0.05); }
     const belt = mesh(new THREE.TorusGeometry(0.15, 0.013, 5, 22), STD(0x2a1a10, 'couro'), 0, 0, 0, Math.PI / 2); belt.scale.set(1, 0.8, 1); attach(model, 'Hips', belt, [0, 0.12, 0.005], k);
     attach(model, 'Hips', mesh(box(0.045, 0.032, 0.012), STD(0xb8bec6, 'metal')), [0, 0.12, 0.128], k);
     if (it.cargo) for (const s of ['L', 'R']) attach(model, 'UpperLeg' + s, mesh(box(0.07, 0.1, 0.03), STD(it.c, it.f)), [s === 'L' ? 0.07 : -0.07, -0.22, 0.0], k);
     return;
   }
-  let sh = null; try { sh = skinShell(model, ['H', 'UL', 'LL'], 0.006, m, { flare: 0.012 * (fl - 1) / 0.82 * 0.82 + 0.004 }); } catch (e) { sh = null; } // ACDM-103: pantalona com a pele do corpo
+  let sh = null; try { sh = skinShell && skinShell(model, ['H', 'UL', 'LL'], 0.006, m, { flare: 0.012 * (fl - 1) / 0.82 * 0.82 + 0.004 }); } catch (e) { sh = null; } // ACDM-103: pantalona com a pele do corpo
   if (!sh) { for (const s of ['L', 'R']) { legSeg(model, k, 'UpperLeg' + s, 'LowerLeg' + s, 0.088, 0.068, m, 0.1); legSeg(model, k, 'LowerLeg' + s, 'Foot' + s, 0.07, 0.066 + 0.03 * fl, m, 0.02, 0.05); }
   attach(model, 'Hips', mesh(new THREE.CylinderGeometry(0.16, 0.172, 0.16, 18, 1, true), m), [0, 0.04, 0], k); } // cós/quadril
   attach(model, 'Hips', mesh(new THREE.TorusGeometry(0.161, 0.008, 5, 22), STD(0xd9b45a, 'metal'), 0, 0, 0, Math.PI / 2), [0, 0.115, 0], k); // cinto fino dourado
