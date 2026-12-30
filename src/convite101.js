@@ -68,6 +68,14 @@ export class Convite101 {
     addEventListener('keydown', this._key);
   }
   fest() { try { const n = this.G.nov; return n && n.get ? n.get('corridas') : null; } catch (e) { return null; } }
+  // já está numa corrida? então nenhum convite acende (evita começar outra corrida no meio de uma)
+  racing() {
+    const G = this.G, f = this.fest();
+    if (f && f.active) return true;
+    for (const k of ['street', 'boatRace', 'jetRace', 'mar']) if (G[k] && G[k].race) return true;
+    try { const n = G.nov; if (n && n.get) for (const k of ['rachas525', 'drift528', 'drift558']) { const m = n.get(k); if (m && m.race) return true; } } catch (e) { }
+    return false;
+  }
   aviso() { try { const n = this.G.nov; return n && n.get ? n.get('aviso539') : null; } catch (e) { return null; } }
   dist(id) {
     const A = this.aviso(); if (!A || !A.list) return null;
@@ -122,7 +130,7 @@ export class Convite101 {
   update(dt) {
     const n = performance.now(); if (n - this._t < 90) return; this._t = n;
     const G = this.G;
-    const playing = !!G.started && !G.paused && !(G.onBus || G.onMetro);
+    const playing = !!G.started && !G.paused && !(G.onBus || G.onMetro) && !this.racing();
     this.cur = playing ? this.scan() : [];
     const lit = this.cur.length > 0;
     if (lit !== this.lit) { this.lit = lit; if (lit) this.stats.lit++; else if (this.open) { this.open = false; this.btn.setAttribute('aria-expanded', 'false'); } }
