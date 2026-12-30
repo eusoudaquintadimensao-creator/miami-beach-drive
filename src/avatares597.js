@@ -1479,8 +1479,34 @@ function limbBetween(model, R, boneName, nextName, r0, r1, mat, extStart, extEnd
 // (parado, andando, correndo, pulando). A pele coberta do corpo base deixa de ser desenhada (sem nada vazando por dentro).
 const RG = { Body: 'T', Hips: 'H', Abdomen: 'T', Torso: 'T', Shoulder: 'T', Neck: 'N', Head: 'X', UpperArm: 'UA', LowerArm: 'LA', Palm: 'P', MiddleHand: 'P', Fingers: 'P', Thumb1: 'P', Thumb2: 'P', UpperLeg: 'UL', LowerLeg: 'LL', Foot: 'F' };
 const regionOf = (name) => { const n = String(name || '').replace(/[._]/g, '').replace(/(L|R)$/, ''); return RG[n] || 'X'; };
-const COVER = { topShort: ['T', 'H', 'UA'], topLong: ['T', 'H', 'UA', 'LA'], pants: ['H', 'UL', 'LL'], shorts: ['H', 'UL', 'LL'] };
+const COVER = { topShort: ['T', 'H', 'UA', 'UL'], topLong: ['T', 'H', 'UA', 'LA', 'UL'], pants: ['H', 'UL', 'LL', 'F'], shorts: ['H', 'UL', 'LL'] };
 const LEGR = { H: 1, UL: 1, LL: 1, F: 1 };
+
+// ACDM-103: corte geométrico reto (pose de ligação): triângulos cortados no plano y = lo, pesos interpolados
+function clipTris(tri, lo) {
+  if (lo == null) return [tri];
+  const inn = tri.map(v => v.y0 >= lo);
+  const n = inn.filter(Boolean).length; if (n === 3) return [tri]; if (n === 0) return [];
+  const lerpV = (a, b) => { const t = (lo - a.y0) / (b.y0 - a.y0); const w = new Map(); for (const [k, v] of a.w) w.set(k, (w.get(k) || 0) + v * (1 - t)); for (const [k, v] of b.w) w.set(k, (w.get(k) || 0) + v * t);
+    return { y0: lo, p: a.p.map((x, i) => x + (b.p[i] - x) * t), n: a.n.map((x, i) => x + (b.n[i] - x) * t), w }; };
+  const poly = []; for (let i = 0; i < 3; i++) { const a = tri[i], b = tri[(i + 1) % 3]; if (inn[i]) poly.push(a); if (inn[i] !== inn[(i + 1) % 3]) poly.push(lerpV(a, b)); }
+  const out = []; for (let i = 1; i + 1 < poly.length; i++) out.push([poly[0], poly[i], poly[i + 1]]); return out;
+}
+function shellGeo(tris) {
+  const pos = [], nor = [], sI = [], sW = [];
+  for (const t of tris) for (const v of t) {
+    pos.push(v.p[0], v.p[1], v.p[2]); const l = Math.hypot(v.n[0], v.n[1], v.n[2]) || 1; nor.push(v.n[0] / l, v.n[1] / l, v.n[2] / l);
+    const top = [...v.w.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4); const s = top.reduce((a, e) => a + e[1], 0) || 1;
+    for (let k = 0; k < 4; k++) { sI.push(top[k] ? top[k][0] : 0); sW.push(top[k] ? top[k][1] / s : 0); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sI, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sW, 4));
+  return g;
+}
+let R_AX = '';
 function skinShells(R) {
   const srcs = R.skins.filter(o => o.visible && ['Skin', 'Shirt', 'Pants'].includes(matName(o)));
   if (!srcs.length) return;
@@ -1501,13 +1527,21 @@ function skinShells(R) {
     }
     return { o, g, p, si, sw, idx, W };
   });
+  const H0 = (maxY - minY) || 1; void H0;
+  // ACDM-103: o eixo "para cima" da malha pode não ser Y (o glTF pode vir em pé no eixo Z): medimos pelo maior comprimento e pelo lado da cabeça
+  // eixo vertical = o que mais separa tronco e pés (os braços abertos na pose T não contam)
+  const dif = [0, 1, 2].map(a => { let sT = 0, nT = 0, sF = 0, nF = 0; for (const I of info) for (let i = 0; i < I.p.count; i++) { const w = I.W[i], v = I.p.getComponent(i, a); if ((w.T || 0) > 0.6) { sT += v; nT++; } if (((w.LL || 0) + (w.F || 0)) > 0.6) { sF += v; nF++; } } return nT && nF ? sT / nT - sF / nF : 0; });
+  const ax = [0, 1, 2].reduce((b, a) => Math.abs(dif[a]) > Math.abs(dif[b]) ? a : b, 1);
+  const sgn = dif[ax] < 0 ? -1 : 1; R_AX = ax + ':' + sgn;
+  const V = (p, i) => sgn * p.getComponent(i, ax);
+  minY = Infinity; maxY = -Infinity; for (const I of info) for (let i = 0; i < I.p.count; i++) { const v = V(I.p, i); if (v < minY) minY = v; if (v > maxY) maxY = v; }
   const H = (maxY - minY) || 1;
   const cov = (w, set) => set.reduce((s, r) => s + (w[r] || 0), 0);
   // alturas do esqueleto na pose de ligação (bainha reta do moletom e dos shorts)
   const ref0 = info[0].o, bim = ref0.bindMatrixInverse;
   const boneY = (nm) => { const i = ref0.skeleton.bones.findIndex(b => b.name.replace(/[._]/g, '') === nm); if (i < 0) return null; const m = ref0.skeleton.boneInverses[i].clone().invert(); return new THREE.Vector3().setFromMatrixPosition(m).applyMatrix4(bim).y; };
   // medido nos próprios vértices (coxa e canela), no mesmo espaço da malha
-  const avgY = (reg) => { let s = 0, n = 0; for (const I of info) for (let i = 0; i < I.p.count; i++) if ((I.W[i][reg] || 0) >= 0.9) { s += I.p.getY(i); n++; } return n ? s / n : null; };
+  const avgY = (reg) => { let s = 0, n = 0; for (const I of info) for (let i = 0; i < I.p.count; i++) if ((I.W[i][reg] || 0) >= 0.9) { s += V(I.p, i); n++; } return n ? s / n : null; };
   const yUL = avgY('UL'), yLL = avgY('LL');
   const yKnee = yUL != null && yLL != null ? (yUL + yLL) / 2 : null, yHip = yKnee != null ? yUL + (yUL - yKnee) : null;
   const bIdx = (nm) => ref0.skeleton.bones.findIndex(b => b.name.replace(/[._]/g, '') === nm);
@@ -1516,33 +1550,24 @@ function skinShells(R) {
   let sideX = 1; { const i0 = iULL; let s = 0, n = 0; for (const I of info) for (let i = 0; i < I.p.count; i++) for (let k = 0; k < 4; k++) if (I.si.getComponent(i, k) === i0 && I.sw.getComponent(i, k) > 0.9) { s += I.p.getX(i); n++; } if (n) sideX = Math.sign(s / n) || 1; }
   void bX; void boneY;
   const legW = (w) => (w.H || 0) + (w.UL || 0) + (w.LL || 0) + (w.F || 0);
-  const cutTop = yHip != null && yKnee != null ? yHip - (yHip - yKnee) * 0.14 : null;
+  const cutTop = null, hemY = yHip != null && yKnee != null ? yHip - (yHip - yKnee) * 0.03 : null;
   const cutShorts = yHip != null && yKnee != null ? yHip - (yHip - yKnee) * 0.78 : null;
-  const build = (set, off, mat, cut) => {
-    const pos = [], sI = [], sW = [], nor = [];
+  const cuffY = yLL != null && yKnee != null ? yLL - (yKnee - yLL) * 0.8 : null;
+  const build = (set, off, mat, lo) => {
+    const tris = [];
     for (const I of info) {
       for (let t = 0; t < I.idx.length; t += 3) {
-        const tri = [I.idx[t], I.idx[t + 1], I.idx[t + 2]];
-        if ((cov(I.W[tri[0]], set) + cov(I.W[tri[1]], set) + cov(I.W[tri[2]], set)) / 3 < 0.5) continue;
-        if (cut != null && tri.every(i => legW(I.W[i]) >= 0.5 && I.p.getY(i) < cut)) continue;
-        for (const i of tri) {
-          const x = I.p.getX(i), z = I.p.getZ(i); let y = I.p.getY(i);
-          let lift = false; if (cut != null && y < cut && legW(I.W[i]) >= 0.5) { y = cut; lift = true; } const a = acc.get(key(x, I.p.getY(i), z)); const l = Math.hypot(a[0], a[1], a[2]) || 1;
-          const oo = lift ? off * 2.4 : off; /* bainha um pouco mais larga cobre a calça */ pos.push(x + a[0] / l * oo * H, y + a[1] / l * off * H, z + a[2] / l * oo * H); nor.push(a[0] / l, a[1] / l, a[2] / l);
-          if (!lift) { for (let k = 0; k < 4; k++) { sI.push(I.si.getComponent(i, k)); sW.push(I.sw.getComponent(i, k)); } }
-          else if (cut === cutTop) { sI.push(iHips, 0, 0, 0); sW.push(1, 0, 0, 0); } // bainha do moletom segue o quadril
-          else { sI.push(x * sideX >= 0 ? iULL : iULR, 0, 0, 0); sW.push(1, 0, 0, 0); } // bainha dos shorts segue a coxa
-        }
+        const ids = [I.idx[t], I.idx[t + 1], I.idx[t + 2]];
+        if ((cov(I.W[ids[0]], set) + cov(I.W[ids[1]], set) + cov(I.W[ids[2]], set)) / 3 < 0.5) continue;
+        const tri = ids.map(i => { const x = I.p.getX(i), y = I.p.getY(i), z = I.p.getZ(i); const a = acc.get(key(x, y, z)); const l = Math.hypot(a[0], a[1], a[2]) || 1;
+          const w = new Map(); for (let k = 0; k < 4; k++) { const v = I.sw.getComponent(i, k); if (v > 0) { const b = I.si.getComponent(i, k); w.set(b, (w.get(b) || 0) + v); } }
+          return { y0: V(I.p, i), p: [x + a[0] / l * off * H, y + a[1] / l * off * H, z + a[2] / l * off * H], n: [a[0] / l, a[1] / l, a[2] / l], w }; });
+        for (const c of clipTris(tri, lo)) tris.push(c);
       }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sI, 4));
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sW, 4));
-    // UV simples (trama do tecido): cilíndrico em volta do eixo vertical
-    const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(Math.atan2(pos[i], pos[i + 2]) / Math.PI * 2, pos[i + 1] / H * 6);
+    const g = shellGeo(tris);
+    const uv = [], pa = g.attributes.position.array; for (let i = 0; i < pa.length; i += 3) uv.push(Math.atan2(pa[i], pa[i + 2]) / Math.PI * 2, pa[i + 1] / H * 6);
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.computeBoundingSphere();
     const ref = info[0].o;
     const m = new THREE.SkinnedMesh(g, mat); m.name = 'av103Shell'; m.frustumCulled = false; m.castShadow = true;
@@ -1552,13 +1577,13 @@ function skinShells(R) {
     return m;
   };
   R.shell = {
-    topShort: build(COVER.topShort, 0.0085, R.cm.top, cutTop), topLong: build(COVER.topLong, 0.0085, R.cm.top, cutTop),
-    pants: build(COVER.pants, 0.0050, R.cm.bottom, null), shorts: build(COVER.shorts, 0.0050, R.cm.bottom, cutShorts),
+    topShort: build(COVER.topShort, 0.0085, R.cm.top, hemY), topLong: build(COVER.topLong, 0.0085, R.cm.top, hemY),
+    pants: build(COVER.pants, 0.0050, R.cm.bottom, cuffY), shorts: build(COVER.shorts, 0.0050, R.cm.bottom, cutShorts),
   };
   for (const k in R.shell) R.shell[k].visible = false;
   // máscara do corpo base: triângulos totalmente cobertos somem
   R.shellSrc = info.map(I => ({ o: I.o, idx: I.idx, W: I.W, key: '' }));
-  R.shellCov = cov;
+  R.shellCov = cov; R.ax = R_AX;
 }
 function maskBody(R, sets) {
   if (!R.shellSrc) return;
@@ -1864,7 +1889,9 @@ function applyReal(R, P) {
     const topSet = longSleeve ? ['T', 'UA', 'LA'] : (shortSleeve ? ['T', 'UA'] : null);
     SH.topLong.visible = longSleeve; SH.topShort.visible = shortSleeve && !longSleeve;
     SH.pants.visible = !shorts; SH.shorts.visible = shorts;
-    maskBody(R, [topSet, shorts ? ['H'] : COVER.pants].filter(Boolean));
+    maskBody(R, [topSet, shorts ? ['H'] : ['H', 'UL']].filter(Boolean));
+    for (const k in R.topG) R.topG[k].visible = false; // detalhes rígidos (zíper, lapela, bolso) flutuavam fora da casca
+    for (const l of R.legsC) { if (l.stripe) l.stripe.visible = false; if (l.pocket) l.pocket.visible = false; }
   }
   const shoeHex = hexOf(CLOTH_COLORS, P.shoesColor);
   R.cm.shoes.color.set(shoeHex);
