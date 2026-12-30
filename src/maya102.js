@@ -31,7 +31,7 @@ export class Maya102 {
     this.ground = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, blending: THREE.NormalBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
     this.ground.frustumCulled = false; this.ground.visible = false; this.g.add(this.ground);
     this.o = new THREE.Vector3(); this.f = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.z = new THREE.Vector3(0, 0, 1);
-    G.scene.add(this.g);
+    this.g.userData.noLote98 = true; G.scene.add(this.g);
     this._sync();
     const P = G.powers;
     if (P && !P._m102) {

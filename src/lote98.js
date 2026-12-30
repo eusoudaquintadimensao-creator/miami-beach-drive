@@ -114,6 +114,12 @@ export class Lote98 {
     if (g.morphAttributes && Object.keys(g.morphAttributes).length) return false;
     if (o.customDepthMaterial || o.customDistanceMaterial) return false;
     if (o.isInstancedMesh && (!o.instanceMatrix || o.instanceMatrix.array.length === 0)) return false;
+    // ACDM-103: nada que anda junto de um corpo animado entra em lote (roupas/cabelo/acessórios presos a ossos, o jogador,
+    // o animal, efeitos de poder). O lote copia a matriz antes da animação do quadro -> no celular as peças ficavam para trás
+    // e o avatar parecia dividido em dois (corpo base na frente, roupas atrás) ou com a calça "rasgada".
+    const hg = this.G.hero && this.G.hero.g;
+    for (let p = o.parent; p; p = p.parent) { if (p.isBone || p.isSkinnedMesh || p === hg || (p.userData && p.userData.noLote98) || (this.G.powers && p === this.G.powers.fx)) return false; }
+    if (o.userData.noLote98 || o.userData.av597) return false;
     return true;
   }
 

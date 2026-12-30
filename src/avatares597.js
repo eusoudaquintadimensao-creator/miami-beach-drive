@@ -1531,15 +1531,17 @@ function buildClothes(R) {
   // ---- parte de baixo: calças por cima das pernas
   R.legsC = [];
   for (const s of ['L', 'R']) {
-    const thigh = limbBetween(model, R, 'UpperLeg' + s, 'LowerLeg' + s, 0.086 * (fem ? 1 : 1.05), 0.068, bottom, 0.04, 0.0);
-    const shin = limbBetween(model, R, 'LowerLeg' + s, 'Foot' + s, 0.066, 0.056, bottom, 0.0, -0.03);
-    const shinSport = limbBetween(model, R, 'LowerLeg' + s, 'Foot' + s, 0.062, 0.050, bottom, 0.0, -0.03);
+    const thigh = limbBetween(model, R, 'UpperLeg' + s, 'LowerLeg' + s, 0.088 * (fem ? 1 : 1.05), 0.072, bottom, 0.04, 0.03);
+    const shin = limbBetween(model, R, 'LowerLeg' + s, 'Foot' + s, 0.072, 0.061, bottom, 0.03, -0.005);
+    const shinSport = limbBetween(model, R, 'LowerLeg' + s, 'Foot' + s, 0.069, 0.057, bottom, 0.03, -0.005);
+    // ACDM-103 joelho: esfera da calça no joelho (sem vão de pele entre coxa e canela quando a perna dobra)
+    const knee = new THREE.Group(); knee.add(mk(new THREE.SphereGeometry(0.074, 18, 12), bottom, 0, 0, 0)); place(model, 'LowerLeg' + s, knee, [0, 0, 0]);
     const shorts = limbBetween(model, R, 'UpperLeg' + s, 'LowerLeg' + s, 0.090, 0.080, bottom, 0.04, -0.20);
     const pocket = new THREE.Group();
     pocket.add(mk(new THREE.BoxGeometry(0.022, 0.09, 0.07), bottom, (s === 'L' ? 1 : -1) * 0.075, -0.20, 0));
     place(model, 'UpperLeg' + s, pocket, [0, 0, 0]);
     const stripe = limbBetween(model, R, 'LowerLeg' + s, 'Foot' + s, 0.006, 0.006, white, 0.0, -0.03);
-    if (stripe) stripe.position.x += (s === 'L' ? 1 : -1) * 0.058;
+    if (stripe) stripe.position.x += (s === 'L' ? 1 : -1) * 0.066;
     // calçados extras
     const shoeG = {};
     const boot = new THREE.Group();
@@ -1553,7 +1555,7 @@ function buildClothes(R) {
     const sd = mk(new THREE.BoxGeometry(0.095, 0.018, 0.25), shoes, 0, -0.045, 0.05); sand.add(sd);
     const strap = mk(new THREE.TorusGeometry(0.046, 0.007, 6, 18, Math.PI), shoes, 0, -0.02, 0.03); strap.rotation.y = Math.PI / 2; sand.add(strap);
     place(model, 'Foot' + s, sand, [0, 0, 0]);
-    R.legsC.push({ thigh, shin, shinSport, shorts, pocket, stripe, shoes: shoeG, s });
+    R.legsC.push({ thigh, shin, shinSport, knee, shorts, pocket, stripe, shoes: shoeG, s });
   }
   // quadril / cós
   const waist = mk(new THREE.CylinderGeometry(0.16, 0.165, 0.14, 26), bottom, 0, 0.02, 0); waist.scale.z = 0.78;
@@ -1743,6 +1745,7 @@ function applyReal(R, P) {
     if (l.shorts) l.shorts.visible = shorts;
     if (l.shin) l.shin.visible = P.bottom === 'jeans' || P.bottom === 'cargo';
     if (l.shinSport) l.shinSport.visible = P.bottom === 'esportiva';
+    if (l.knee) l.knee.visible = P.bottom !== 'shorts';
     if (l.pocket) l.pocket.visible = P.bottom === 'cargo';
     if (l.stripe) l.stripe.visible = P.bottom === 'esportiva';
     if (l.shoes.bota) l.shoes.bota.visible = P.shoes === 'bota';

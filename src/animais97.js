@@ -116,7 +116,7 @@ export class Animais97 {
     if (this.a) { this._stash(this.a); this.a = null; }
     this.a = this._take(sp, skin); this.cur = { sp, skin, id: this.avatarId() }; this.stats.builds++;
     this.a.root.scale.setScalar(0.001);
-    G.scene.add(this.a.root);
+    this.a.root.userData.noLote98 = true; G.scene.add(this.a.root);
     if (IS_NEON && !this.holo) { const m = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 40), new THREE.MeshBasicMaterial({ color: 0x29f0ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = 4; this.holo = m; G.scene.add(m); }
     const st = this.st; st.phase = 0; st.sit = 0; st.howl = 0; st.jaw = 0; st.perchK = null;
     if (place) {
