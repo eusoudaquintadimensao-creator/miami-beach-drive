@@ -183,7 +183,7 @@ const SP = [
     build(B) {
       const g = body(prof(0.75, 0.22, 0.035, 14), 0.2, 0.17, 18);
       const pa = g.attributes.position; for (let k = 0; k < pa.count; k++) { const z = pa.getZ(k); if (z > 0.2) { const f = 1 - (z - 0.2) * 1.2; pa.setY(k, pa.getY(k) * f); pa.setX(k, pa.getX(k) * (1 + (z - 0.2) * 0.5)); } }
-      B.add(g, (x, y, z) => { if (y < -0.02) return 0xe4e9ec; if (z > 0.47 && Math.abs(y) < 0.012) return 0x1b2228; const sp = Math.sin(z * 68) * Math.sin((y + Math.abs(x)) * 70) > 0.72; const st = frac(z * 14) < 0.07 && z < 0.3; return sp || st ? 0xf3f6f8 : 0x37505f; });
+      B.add(g, (x, y, z) => { if (y < -0.02) return 0xe4e9ec; if (z > 0.47 && Math.abs(y) < 0.012) return 0x1b2228; const sp = Math.sin(z * 60) * Math.sin((y + Math.abs(x)) * 62) > 0.86; const st = frac(z * 14) < 0.07 && z < 0.3; return sp || st ? 0xeef3f6 : 0x2c4352; });
       B.add(finYZ([[-0.02, 0.07], [-0.12, 0.2], [-0.2, 0.06]]), 0x37505f);
       B.add(finYZ([[-0.3, 0.04], [-0.33, 0.08], [-0.36, 0.035]]), 0x37505f);
       B.add(finYZ([[-0.44, 0.02], [-0.66, 0.28], [-0.6, 0.02], [-0.6, -0.16], [-0.48, -0.02]]), 0x37505f);
@@ -198,7 +198,7 @@ export class Peixes104 {
   constructor(G) {
     this.G = G; G.peixes104 = this;
     this.lowQ = !!(G.Q && G.Q.level === 'low') || (navigator.hardwareConcurrency || 8) <= 4;
-    this.active = false; this.t = 0; this._warm = 3; this.vitT = 0;
+    this.active = false; this.t = 0; this._warm0 = performance.now(); this._warm = true; this.vitT = 0;
     this.stats = { activations: 0, minSharkDist: 999, instances: 0 };
     this.uT = { value: 0 }; this.uGlow = { value: NEON ? 0.28 : 0.07 };
     // UM material para todas as espécies (1 programa de shader)
@@ -274,7 +274,7 @@ export class Peixes104 {
   update(dt, t) {
     this.t = t; this.uT.value = t;
     const G = this.G, p = G.player, cam = G.camera; if (!p || !cam) return;
-    if (this._warm > 0) { this._warm -= dt; if (this._warm <= 0 && !this.active) this.root.visible = false; return; }
+    if (this._warm) { if (performance.now() - this._warm0 < 3000) return; this._warm = false; this.root.visible = false; } // 3 s de relógio (não de quadros)
     const ag = this._agua();
     const inSea = waterBodyAt(p.x, p.z) === 'sea';
     const camUnder = !!(ag && ag.under) && waterBodyAt(cam.position.x, cam.position.z) === 'sea';
