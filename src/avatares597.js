@@ -1472,6 +1472,109 @@ function limbBetween(model, R, boneName, nextName, r0, r1, mat, extStart, extEnd
   return o;
 }
 
+
+// ---------------------------------------------------------------- ACDM-103: roupas com a MESMA pele (skinning) do corpo
+// As peças rígidas presas aos ossos deixavam pele à mostra nas dobras (manga, costas, coxa). Agora cada roupa é uma casca
+// copiada da própria malha do corpo (mesmos ossos e pesos), afastada um pouco pela normal — acompanha qualquer pose
+// (parado, andando, correndo, pulando). A pele coberta do corpo base deixa de ser desenhada (sem nada vazando por dentro).
+const RG = { Body: 'T', Hips: 'H', Abdomen: 'T', Torso: 'T', Shoulder: 'T', Neck: 'N', Head: 'X', UpperArm: 'UA', LowerArm: 'LA', Palm: 'P', MiddleHand: 'P', Fingers: 'P', Thumb1: 'P', Thumb2: 'P', UpperLeg: 'UL', LowerLeg: 'LL', Foot: 'F' };
+const regionOf = (name) => { const n = String(name || '').replace(/[._]/g, '').replace(/(L|R)$/, ''); return RG[n] || 'X'; };
+const COVER = { topShort: ['T', 'H', 'UA'], topLong: ['T', 'H', 'UA', 'LA'], pants: ['H', 'UL', 'LL'], shorts: ['H', 'UL', 'LL'] };
+const LEGR = { H: 1, UL: 1, LL: 1, F: 1 };
+function skinShells(R) {
+  const srcs = R.skins.filter(o => o.visible && ['Skin', 'Shirt', 'Pants'].includes(matName(o)));
+  if (!srcs.length) return;
+  // normal suave por posição (as malhas do glTF são separadas por material; sem isso a casca racharia nas costuras)
+  const key = (x, y, z) => Math.round(x * 2000) + ',' + Math.round(y * 2000) + ',' + Math.round(z * 2000);
+  const acc = new Map(); let minY = Infinity, maxY = -Infinity;
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  const info = srcs.map(o => {
+    const g = o.geometry, p = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const idx = g.index ? Array.from(g.index.array) : Array.from({ length: p.count }, (_, i) => i);
+    const reg = o.skeleton.bones.map(b => regionOf(b.name));
+    // peso de cada região por vértice
+    const W = []; for (let i = 0; i < p.count; i++) { const w = {}; for (let k = 0; k < 4; k++) { const r = reg[si.getComponent(i, k)]; const v = sw.getComponent(i, k); if (v > 0) w[r] = (w[r] || 0) + v; } W.push(w); minY = Math.min(minY, p.getY(i)); maxY = Math.max(maxY, p.getY(i)); }
+    for (let t = 0; t < idx.length; t += 3) {
+      va.fromBufferAttribute(p, idx[t]); vb.fromBufferAttribute(p, idx[t + 1]); vc.fromBufferAttribute(p, idx[t + 2]);
+      const n = e1.subVectors(vb, va).cross(e2.subVectors(vc, va));
+      for (const v of [va, vb, vc]) { const k = key(v.x, v.y, v.z); const a = acc.get(k) || acc.set(k, [0, 0, 0]).get(k); a[0] += n.x; a[1] += n.y; a[2] += n.z; }
+    }
+    return { o, g, p, si, sw, idx, W };
+  });
+  const H = (maxY - minY) || 1;
+  const cov = (w, set) => set.reduce((s, r) => s + (w[r] || 0), 0);
+  // alturas do esqueleto na pose de ligação (bainha reta do moletom e dos shorts)
+  const ref0 = info[0].o, bim = ref0.bindMatrixInverse;
+  const boneY = (nm) => { const i = ref0.skeleton.bones.findIndex(b => b.name.replace(/[._]/g, '') === nm); if (i < 0) return null; const m = ref0.skeleton.boneInverses[i].clone().invert(); return new THREE.Vector3().setFromMatrixPosition(m).applyMatrix4(bim).y; };
+  // medido nos próprios vértices (coxa e canela), no mesmo espaço da malha
+  const avgY = (reg) => { let s = 0, n = 0; for (const I of info) for (let i = 0; i < I.p.count; i++) if ((I.W[i][reg] || 0) >= 0.9) { s += I.p.getY(i); n++; } return n ? s / n : null; };
+  const yUL = avgY('UL'), yLL = avgY('LL');
+  const yKnee = yUL != null && yLL != null ? (yUL + yLL) / 2 : null, yHip = yKnee != null ? yUL + (yUL - yKnee) : null;
+  const bIdx = (nm) => ref0.skeleton.bones.findIndex(b => b.name.replace(/[._]/g, '') === nm);
+  const iHips = Math.max(0, bIdx('Hips')), iULL = Math.max(0, bIdx('UpperLegL')), iULR = Math.max(0, bIdx('UpperLegR'));
+  const bX = (nm) => { const i = bIdx(nm); if (i < 0) return 0; const m = ref0.skeleton.boneInverses[i].clone().invert(); return new THREE.Vector3().setFromMatrixPosition(m).applyMatrix4(bim).x; };
+  let sideX = 1; { const i0 = iULL; let s = 0, n = 0; for (const I of info) for (let i = 0; i < I.p.count; i++) for (let k = 0; k < 4; k++) if (I.si.getComponent(i, k) === i0 && I.sw.getComponent(i, k) > 0.9) { s += I.p.getX(i); n++; } if (n) sideX = Math.sign(s / n) || 1; }
+  void bX; void boneY;
+  const legW = (w) => (w.H || 0) + (w.UL || 0) + (w.LL || 0) + (w.F || 0);
+  const cutTop = yHip != null && yKnee != null ? yHip - (yHip - yKnee) * 0.10 : null;
+  const cutShorts = yHip != null && yKnee != null ? yHip - (yHip - yKnee) * 0.78 : null;
+  const build = (set, off, mat, cut) => {
+    const pos = [], sI = [], sW = [], nor = [];
+    for (const I of info) {
+      for (let t = 0; t < I.idx.length; t += 3) {
+        const tri = [I.idx[t], I.idx[t + 1], I.idx[t + 2]];
+        if ((cov(I.W[tri[0]], set) + cov(I.W[tri[1]], set) + cov(I.W[tri[2]], set)) / 3 < 0.5) continue;
+        if (cut != null && tri.every(i => legW(I.W[i]) >= 0.5 && I.p.getY(i) < cut)) continue;
+        for (const i of tri) {
+          const x = I.p.getX(i), z = I.p.getZ(i); let y = I.p.getY(i);
+          let lift = false; if (cut != null && y < cut && legW(I.W[i]) >= 0.5) { y = cut; lift = true; } const a = acc.get(key(x, I.p.getY(i), z)); const l = Math.hypot(a[0], a[1], a[2]) || 1;
+          pos.push(x + a[0] / l * off * H, y + a[1] / l * off * H, z + a[2] / l * off * H); nor.push(a[0] / l, a[1] / l, a[2] / l);
+          if (!lift) { for (let k = 0; k < 4; k++) { sI.push(I.si.getComponent(i, k)); sW.push(I.sw.getComponent(i, k)); } }
+          else if (cut === cutTop) { sI.push(iHips, 0, 0, 0); sW.push(1, 0, 0, 0); } // bainha do moletom segue o quadril
+          else { sI.push(x * sideX >= 0 ? iULL : iULR, 0, 0, 0); sW.push(1, 0, 0, 0); } // bainha dos shorts segue a coxa
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sI, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sW, 4));
+    // UV simples (trama do tecido): cilíndrico em volta do eixo vertical
+    const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(Math.atan2(pos[i], pos[i + 2]) / Math.PI * 2, pos[i + 1] / H * 6);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.computeBoundingSphere();
+    const ref = info[0].o;
+    const m = new THREE.SkinnedMesh(g, mat); m.name = 'av103Shell'; m.frustumCulled = false; m.castShadow = true;
+    m.position.copy(ref.position); m.quaternion.copy(ref.quaternion); m.scale.copy(ref.scale);
+    m.userData.av597 = true; m.userData.noLote98 = true;
+    ref.parent.add(m); m.bind(ref.skeleton, ref.bindMatrix);
+    return m;
+  };
+  R.shell = {
+    topShort: build(COVER.topShort, 0.0085, R.cm.top, cutTop), topLong: build(COVER.topLong, 0.0085, R.cm.top, cutTop),
+    pants: build(COVER.pants, 0.0050, R.cm.bottom, null), shorts: build(COVER.shorts, 0.0050, R.cm.bottom, cutShorts),
+  };
+  for (const k in R.shell) R.shell[k].visible = false;
+  // máscara do corpo base: triângulos totalmente cobertos somem
+  R.shellSrc = info.map(I => ({ o: I.o, idx: I.idx, W: I.W, key: '' }));
+  R.shellCov = cov;
+}
+function maskBody(R, sets) {
+  if (!R.shellSrc) return;
+  const all = [].concat(...sets); const k = all.join(',');
+  for (const S of R.shellSrc) {
+    if (S.key === k) continue; S.key = k;
+    const keep = [];
+    for (let t = 0; t < S.idx.length; t += 3) {
+      const a = S.idx[t], b = S.idx[t + 1], c = S.idx[t + 2];
+      const hid = sets.some(set => R.shellCov(S.W[a], set) >= 0.98 && R.shellCov(S.W[b], set) >= 0.98 && R.shellCov(S.W[c], set) >= 0.98);
+      if (!hid) keep.push(a, b, c);
+    }
+    S.o.geometry.setIndex(keep);
+  }
+}
+
 function buildClothes(R) {
   const model = R.model, fem = R.fem;
   if (!_denimTex) _denimTex = strandTexture('denim');
@@ -1560,6 +1663,8 @@ function buildClothes(R) {
   // quadril / cós
   const waist = mk(new THREE.CylinderGeometry(0.16, 0.165, 0.14, 26), bottom, 0, 0.02, 0); waist.scale.z = 0.78;
   R.waist = waist; place(model, 'Hips', waist, [0, 0.02, 0]);
+  try { skinShells(R); } catch (e) { R.shell = null; }
+  if (R.shell) for (const k in R.topG) { const c = R.topG[k].children[0]; if (c) c.userData.av103Body = true; }
 
   // ---- chapéus (presos à cabeça realista, mesma escala do crânio)
   const S = R.S, HC = R.headC;
@@ -1732,27 +1837,35 @@ function applyReal(R, P) {
   for (const k in R.topG) R.topG[k].visible = P.top === k;
   const longSleeve = P.top === 'jaqueta' || P.top === 'moletom' || P.top === 'blazer';
   const shortSleeve = P.top === 'camiseta' || P.top === 'colete';
-  for (const o of R.sleeves.short) o.visible = shortSleeve;
-  for (const o of R.sleeves.long) o.visible = longSleeve;
-  for (const o of R.sleeves.fore) o.visible = longSleeve;
+  const SH = R.shell;
+  for (const o of R.sleeves.short) o.visible = !SH && shortSleeve;
+  for (const o of R.sleeves.long) o.visible = !SH && longSleeve;
+  for (const o of R.sleeves.fore) o.visible = !SH && longSleeve;
+  if (SH) for (const k in R.topG) { const c = R.topG[k].children[0]; if (c && c.userData.av103Body) c.visible = false; }
   // baixo
   const botHex = hexOf(CLOTH_COLORS, P.bottomColor);
   R.cm.bottom.color.set(botHex);
   const shorts = P.bottom === 'shorts';
   for (const m of (R.body.Pants || [])) { m.color.set(shorts ? botHex : botHex); m.roughness = 0.88; }
   for (const l of R.legsC) {
-    if (l.thigh) l.thigh.visible = !shorts;
-    if (l.shorts) l.shorts.visible = shorts;
-    if (l.shin) l.shin.visible = P.bottom === 'jeans' || P.bottom === 'cargo';
-    if (l.shinSport) l.shinSport.visible = P.bottom === 'esportiva';
-    if (l.knee) l.knee.visible = P.bottom !== 'shorts';
+    if (l.thigh) l.thigh.visible = !SH && !shorts;
+    if (l.shorts) l.shorts.visible = !SH && shorts;
+    if (l.shin) l.shin.visible = !SH && (P.bottom === 'jeans' || P.bottom === 'cargo');
+    if (l.shinSport) l.shinSport.visible = !SH && P.bottom === 'esportiva';
+    if (l.knee) l.knee.visible = !SH && P.bottom !== 'shorts';
     if (l.pocket) l.pocket.visible = P.bottom === 'cargo';
     if (l.stripe) l.stripe.visible = P.bottom === 'esportiva';
     if (l.shoes.bota) l.shoes.bota.visible = P.shoes === 'bota';
     if (l.shoes.neon) l.shoes.neon.visible = P.shoes === 'neon';
     if (l.shoes.sandalia) l.shoes.sandalia.visible = P.shoes === 'sandalia';
   }
-  if (R.waist) R.waist.visible = !shorts;
+  if (R.waist) R.waist.visible = !SH && !shorts;
+  if (SH) {
+    const topSet = longSleeve ? ['T', 'UA', 'LA'] : (shortSleeve ? ['T', 'UA'] : null);
+    SH.topLong.visible = longSleeve; SH.topShort.visible = shortSleeve && !longSleeve;
+    SH.pants.visible = !shorts; SH.shorts.visible = shorts;
+    maskBody(R, [topSet, shorts ? ['H'] : COVER.pants].filter(Boolean));
+  }
   const shoeHex = hexOf(CLOTH_COLORS, P.shoesColor);
   R.cm.shoes.color.set(shoeHex);
   for (const m of (R.body.Shoes || [])) { m.color.set(P.shoes === 'sandalia' ? skinHex : shoeHex); m.roughness = 0.5; }
