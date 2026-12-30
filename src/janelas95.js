@@ -256,7 +256,7 @@ void main(){
   vec3 light = lampCol * lampI + vec3(1.0, 0.98, 0.95) * dayI + vec3(1.0, 0.93, 0.80) * sunI
              + tvCol * tvOn * 0.9 * sat(dot(n, normalize(tvL)) * 0.7 + 0.3) / (1.0 + 0.6 * dot(tvL, tvL))
              + vec3(0.20, 0.24, 0.36) * 0.10 * uNight * (1.0 - lit);
-  vec3 room = alb * light * ao * mix(1.0, 0.8, uNeon) + alb * em * 0.55;
+  vec3 room = alb * light * ao * mix(1.0, 1.45, uNeon) + alb * em * 0.55;   // Neon: paredes escuras, compensa a luz p/ ler os cômodos
   // ---- cortinas, voal ou persiana logo atrás do vidro (cada apartamento de um jeito)
   float cT = 0.14 * ird.z; vec3 cp = ro + rd * cT; float cu = (cp.x - xl) / S.x; float cv = (cp.y - sill) / S.y;
   float style = floor(r4 * 7.0 + r2 * 3.0); style = mod(style, 5.0);   // 0 cortinas, 1 voal, 2 persiana, 3 cortina num lado, 4 nada
