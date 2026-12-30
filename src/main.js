@@ -255,12 +255,14 @@ async function boot() {
 G.setAvatar = (id) => { if (!AVATARS[id]) return; save.avatar = id; persist(); if (G.powers) G.powers.reset(); G.hero.setAvatar(id); updatePowBtn(); if (G.player.vehicle) seatHero(G.player.vehicle); markAvatar(); };
 function markAvatar() { const cur = save.avatar || 'ela'; document.querySelectorAll('#avPick .avCard').forEach(b => { const on = b.dataset.av === cur; b.classList.toggle('sel', on); b.setAttribute('aria-checked', on); }); }
 // cartões do seletor (Ela, Ele e os heróis originais)
-export function avatarCards(cur) { return AVATAR_IDS.map(id => { const A = AVATARS[id]; return `<button class="avCard${A.hero ? ' hero' : ''}${cur === id ? ' sel' : ''}" data-av="${id}" data-a="av" data-v="${id}" role="radio" aria-checked="${cur === id}" title="${A.hero ? A.label + ': ' + A.powerTxt : A.label}"><img src="assets/avatars/${id}.webp" alt="${A.label}" width="96" height="128" loading="lazy"><b>${A.hero ? A.emoji + ' ' : ''}${A.label}</b><small>${A.name}</small></button>`; }).join(''); }
+function mayaCard(cur, ds) { return '<button class="avCard hero av102Maya' + (cur === 'maya' ? ' sel' : '') + '" data-av="maya" data-a="av" data-v="maya" role="radio" aria-checked="' + (cur === 'maya') + '" title="Maya — produtora musical, cria trilhas para a cidade · Onda Sonora"><img ' + (ds ? 'data-src' : 'src') + '="assets/avatars/maya.webp" alt="Maya" width="96" height="128" loading="lazy"><b>🎵 Maya</b><small>Produtora musical</small></button>'; } // ACDM-102: Maya no seletor da entrada (retrato só carrega quando aparece)
+export function avatarCards(cur, ds) { return AVATAR_IDS.map(id => { const A = AVATARS[id]; return `<button class="avCard${A.hero ? ' hero' : ''}${cur === id ? ' sel' : ''}" data-av="${id}" data-a="av" data-v="${id}" role="radio" aria-checked="${cur === id}" title="${A.hero ? A.label + ': ' + A.powerTxt : A.label}"><img src="assets/avatars/${id}.webp" alt="${A.label}" width="96" height="128" loading="lazy"><b>${A.hero ? A.emoji + ' ' : ''}${A.label}</b><small>${A.name}</small></button>`; }).join('') + mayaCard(cur, ds); }
 G.avatarCards = avatarCards; G.touch = touch;
-$('avPick').innerHTML = avatarCards(save.avatar || 'ela');
-function updatePowBtn() { const A = AVATARS[save.avatar || 'ela']; const b = $('bPow'); const k = G.powers && G.powers.kind; if (b) { b.hidden = !k || !touch; b.textContent = A.hero ? A.emoji : k === 'voo' ? '🚀' : k === 'escudo' ? '🛡️' : '⚡'; } }
+$('avPick').innerHTML = avatarCards(save.avatar || 'ela', 1);
+{ const mi = document.querySelector('#avPick img[data-src]'); if (mi) { const go = () => { if (!window.MBD_READY) { setTimeout(go, 600); return; } if (mi.dataset.src) { mi.src = mi.dataset.src; delete mi.dataset.src; } }; { const c = mi.closest('.avCard'), f = $('avPick').querySelector('.avCard'); if (c && f && f !== c) f.parentNode.insertBefore(c, f.nextSibling); } if ('IntersectionObserver' in window) { const o = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { go(); o.disconnect(); } }, { root: $('avPick') }); o.observe(mi); } else go(); } } // av102io: retrato da Maya só baixa quando o cartão aparece na fileira
+function updatePowBtn() { const A = AVATARS[save.avatar || 'ela'] || AVATARS.ela; const b = $('bPow'); const k = G.powers && G.powers.kind; if (b) { b.hidden = !k || !touch; b.textContent = A.hero ? A.emoji : k === 'voo' ? '🚀' : k === 'escudo' ? '🛡️' : '⚡'; } }
 G.updatePowBtn = updatePowBtn;
-document.querySelectorAll('#avPick .avCard').forEach(b => b.onclick = () => { if (G.hero) G.setAvatar(b.dataset.av); else { save.avatar = b.dataset.av; persist(); markAvatar(); } });
+document.querySelectorAll('#avPick .avCard').forEach(b => b.onclick = () => { if (G.hero && AVATARS[b.dataset.av]) G.setAvatar(b.dataset.av); else { save.avatar = b.dataset.av; persist(); markAvatar(); } });
 markAvatar();
 $('devInfo').textContent = `${DEVICE.label} · gráficos ${qName === 'low' ? 'leves' : qName === 'medium' ? 'médios' : 'altos'} (ajuste automático)`;
 G.replaceVehicle = (v, tune, color) => {
@@ -393,7 +395,7 @@ addEventListener('mousemove', (e) => {
 });
 // toque: joystick e olhar
 const stickEl = $('stick'), knob = $('knob'); let stickId = null, stickO = null; const looks = new Map();
-$('stickZone').addEventListener('pointerdown', (e) => { if (stickId !== null) return; stickId = e.pointerId; stickO = [e.clientX, e.clientY]; const zr = $('stickZone').getBoundingClientRect(); stickEl.style.left = (e.clientX - zr.left) + 'px'; stickEl.style.top = (e.clientY - zr.top) + 'px'; stickEl.style.opacity = 1; $('stickZone').setPointerCapture(e.pointerId); e.preventDefault(); });
+$('stickZone').addEventListener('pointerdown', (e) => { if (stickId !== null) return; stickId = e.pointerId; stickO = [e.clientX, e.clientY]; const zr = $('stickZone').getBoundingClientRect(); stickEl.style.left = (e.clientX - zr.left) + 'px'; stickEl.style.top = (e.clientY - zr.top) + 'px'; stickEl.style.opacity = 1; (()=>{try{$('stickZone').setPointerCapture(e.pointerId)}catch(_e){}})(); e.preventDefault(); });
 $('stickZone').addEventListener('pointermove', (e) => { if (e.pointerId !== stickId) return; let dx = e.clientX - stickO[0], dy = e.clientY - stickO[1]; const d = Math.hypot(dx, dy), R = 55, DEAD = 0.14;
   // zona morta RADIAL (input-systems): abaixo de 14% zera; depois reescala o círculo todo, para diagonal não ficar mais rápida
   if (d < 1e-6 || d / R < DEAD) { input.stick = [0, 0]; knob.style.transform = ''; return; }

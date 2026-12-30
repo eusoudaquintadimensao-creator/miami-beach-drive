@@ -193,6 +193,8 @@ export class Painel575 {
     }
   }
   pinOne(el, cor, W) {
+    // ACDM-99: cartão de missão já posicionado pelo hud96 (celular): não fixa por cima (as duas larguras brigavam)
+    if (el._h96) { if (this.pins.has(el)) { el.classList.remove('t575pin', 't575narrow'); delete el.dataset.t575mw; el.style.removeProperty('--t575l'); el.style.removeProperty('--t575t'); this.pins.delete(el); } return; }
     {
       const pinned = this.pins.has(el);
       if (!vis(el)) { if (pinned && (el.hidden || getComputedStyle(el).display === 'none')) this.unpin(el); return; }

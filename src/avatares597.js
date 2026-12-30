@@ -8,7 +8,13 @@ import * as THREE from 'three';
 import { AVATARS } from './avatar.js';
 
 // ------------------------------------------------------------------ catálogos (listas brancas)
-export const CUSTOM_IDS = ['custom_f', 'custom_m'];
+export const CUSTOM_IDS = ['custom_f', 'custom_m', 'maya'];
+// ACDM-102 (pedido t609u): Maya — avatar pronto que representa a assistente Maya (produtora musical). Usa a mesma malha 3D
+// realista dos customizáveis, mas com visual FIXO (não editável): cachos escuros num coque alto, fones de estúdio no pescoço,
+// moletom cinza com detalhes turquesa, calça confortável, tênis e pingente de nota musical. Personagem original, sem marcas.
+export const EDIT_IDS = ['custom_f', 'custom_m'];
+export const MAYA_PROFILE = Object.freeze({ skin: 'morena', eyes: 'castanho', face: 'sorridente', detail: 'nenhum', hair: 'maya', hairColor: 'preto', top: 'moletom', topColor: 'cinza', bottom: 'esportiva', bottomColor: 'preto', shoes: 'tenis', shoesColor: 'branco', glasses: 'nenhum', glassesColor: 'preto', head: 'nenhum', headColor: 'preto', back: 'nenhum', backColor: 'preto', extra: 'nenhum', extraColor: 'ciano', power: 'onda' });
+export const MAYA_DESC = 'Maya — produtora musical, cria trilhas para a cidade';
 export const SKINS = [
   ['porcelana', 'Porcelana', '#f6dcc8'], ['clara', 'Clara', '#f1c9a5'], ['bege', 'Bege', '#e0ac7e'], ['dourada', 'Dourada', '#c68a55'],
   ['morena', 'Morena', '#a86b3f'], ['bronze', 'Bronze', '#8a5232'], ['castanha', 'Castanha', '#6b3f26'], ['negra', 'Negra', '#4a2c1c'],
@@ -104,7 +110,7 @@ const mat = (hex, rough, metal, extra) => new THREE.MeshStandardMaterial(Object.
 
 // ------------------------------------------------------------------ construção do avatar 3D
 function buildAvatar(which) {
-  const fem = which === 'custom_f';
+  const fem = which !== 'custom_m';
   const A = { which, fem, mats: {}, parts: {} };
   const root = new THREE.Group(); root.name = 'av597_' + which; A.root = root;
   const M = A.mats;
@@ -299,7 +305,7 @@ function applyProfile(A, P) {
   for (const e of A.eyes) { e.lid.visible = P.detail === 'delineado' || f === 'futurista'; e.bl.visible = P.detail === 'delineado'; }
   // cabelo
   M.hair.color.set(hexOf(HAIR_COLORS, P.hairColor));
-  for (const k in A.hairG) A.hairG[k].visible = P.hair === k;
+  { const hk = A.hairG[P.hair] ? P.hair : 'coque'; for (const k in A.hairG) A.hairG[k].visible = hk === k; }
   // chapéu cobre parte do cabelo volumoso: ok
   M.head.color.set(hexOf(ACC_COLORS, P.headColor));
   for (const k in A.headG) A.headG[k].visible = P.head === k;
@@ -351,6 +357,8 @@ export class Avatares597 {
     this._css(); this._buildButton(); this._buildUI();
     this._hook();
     this._wrapBio();
+    // ACDM-102: o app Avatar do celular refaz os cartões com innerHTML mesmo com o jogo pausado -> injeta os cartões extras logo depois
+    if (typeof G.avatarCards === 'function' && !G.avatarCards._av102) { const self = this, o = G.avatarCards; const w = function () { setTimeout(() => { try { self._injectCards(); } catch (e) { } }, 0); return o.apply(this, arguments); }; w._av102 = true; G.avatarCards = w; }
     G.avatares597 = this;
     // restaura seleção salva
     const savedAv = this._savedAvatar();
@@ -360,11 +368,12 @@ export class Avatares597 {
     this._injectCards();
   }
   _register() {
+    if (!AVATARS.maya) AVATARS.maya = { id: 'maya', label: 'Maya', name: 'Maya', base: 'ela', file: AVATARS.ela.file, height: 1.66, custom597: true, hero: true, power: 'som', emoji: '🎵', powerTxt: 'Onda Sonora: anéis de som turquesa saem da mão (ninguém se machuca)', desc: MAYA_DESC, bio: MAYA_DESC, colors: Object.assign({}, AVATARS.ela.colors, { Shirt: 0x8d97a3, Pants: 0x1c1e24, Shoes: 0xf2f0ea, Hair: 0x17120f, HairBase: 0x17120f, Skin: 0xa86b3f }), fallback: { skin: 0xa86b3f, shirt: 0x8d97a3, pants: 0x1c1e24, hair: 0x17120f, stripe: 0x19d3c5 } };
     if (!AVATARS.custom_f) AVATARS.custom_f = { id: 'custom_f', label: 'Personalizada ♀', name: 'Avatar Feminino', base: 'ela', file: AVATARS.ela.file, height: 1.68, custom597: true, hero: true, emoji: '✨', powerTxt: 'poder escolhido no Estúdio de Avatares', colors: Object.assign({}, AVATARS.ela.colors), fallback: Object.assign({}, AVATARS.ela.fallback) };
     if (!AVATARS.custom_m) AVATARS.custom_m = { id: 'custom_m', label: 'Personalizado ♂', name: 'Avatar Masculino', base: 'ele', file: AVATARS.ele.file, height: 1.78, custom597: true, hero: true, emoji: '✨', powerTxt: 'poder escolhido no Estúdio de Avatares', colors: Object.assign({}, AVATARS.ele.colors), fallback: Object.assign({}, AVATARS.ele.fallback) };
   }
   _savedAvatar() { try { const s = JSON.parse(localStorage.getItem(this.gameKey) || '{}'); return s && typeof s.avatar === 'string' ? s.avatar : null; } catch (e) { return null; } }
-  profile(id) { return id === 'custom_m' ? this.data.m : this.data.f; }
+  profile(id) { return id === 'maya' ? MAYA_PROFILE : id === 'custom_m' ? this.data.m : this.data.f; }
   get activeCustom() { const h = this.G.hero; return !!(h && CUSTOM_IDS.includes(h.id)); }
 
   // ------------------------------------------------------------- persistência validada
@@ -396,7 +405,8 @@ export class Avatares597 {
   select(id, silent) {
     const G = this.G;
     if (CUSTOM_IDS.includes(id)) {
-      this.data.active = id; this.edit = id;
+      this.data.active = id; if (EDIT_IDS.includes(id)) this.edit = id;
+      if (id === 'maya' && !silent) { try { G.ui && G.ui.toast && G.ui.toast('🎧 ' + MAYA_DESC + '. Vamos dar o play?', 2600); } catch (e) { } }
       if (G.hero && G.hero.id !== id && typeof G.setAvatar === 'function') G.setAvatar(id);
       else if (G.save && G.save.avatar !== id) { G.save.avatar = id; try { G.saveNow && G.saveNow(); } catch (e) { } }
       this._applyActive(); this._syncPower();
@@ -410,7 +420,7 @@ export class Avatares597 {
   }
   setField(field, value, which) {
     which = which || this.edit;
-    if (!CUSTOM_IDS.includes(which) || !FIELDS.includes(field) || BAD_KEYS.has(field)) return false;
+    if (!EDIT_IDS.includes(which) || !FIELDS.includes(field) || BAD_KEYS.has(field)) return false;
     if (typeof value !== 'string' || !LIST[field].includes(value)) return false;
     this.profile(which)[field] = value; this.stats.changes++;
     this._save();
@@ -420,13 +430,13 @@ export class Avatares597 {
     return true;
   }
   randomize(which) {
-    which = which || this.edit; if (!CUSTOM_IDS.includes(which)) return false;
+    which = which || this.edit; if (!EDIT_IDS.includes(which)) return false;
     const P = this.profile(which);
     for (const f of FIELDS) { if (f === 'power') continue; const L = LIST[f]; P[f] = L[Math.floor(Math.random() * L.length)]; }
     this.stats.random++; this._save(); applyProfile(this._avatar(which), P); if (this.open) this._render(); return true;
   }
   reset(which) {
-    which = which || this.edit; if (!CUSTOM_IDS.includes(which)) return false;
+    which = which || this.edit; if (!EDIT_IDS.includes(which)) return false;
     const d = defaultProfile(which); const P = this.profile(which); for (const f of FIELDS) P[f] = d[f];
     this._save(); applyProfile(this._avatar(which), P); this._syncPower(); if (this.open) this._render(); return true;
   }
@@ -473,7 +483,7 @@ export class Avatares597 {
   }
   _syncPower() {
     const h = this.G.hero; if (!h) return;
-    for (const k of CUSTOM_IDS) { const P = POWERS.find(p => p.id === this.profile(k).power) || POWERS[0]; const A = AVATARS[k]; if (A) { if (P.kind) A.power = P.kind; else delete A.power; A.emoji = P.icon; } }
+    for (const k of EDIT_IDS) { const P = POWERS.find(p => p.id === this.profile(k).power) || POWERS[0]; const A = AVATARS[k]; if (A) { if (P.kind) A.power = P.kind; else delete A.power; A.emoji = P.icon; } }
     if (CUSTOM_IDS.includes(h.id)) { try { this.G.updatePowBtn && this.G.updatePowBtn(); } catch (e) { } }
   }
   usePower() {
@@ -637,10 +647,16 @@ export class Avatares597 {
       for (const id of CUSTOM_IDS) {
         if (pk.querySelector('.avCard[data-av="' + id + '"]')) continue;
         const b = el('button', 'avCard av597Card'); b.type = 'button'; b.dataset.av = id; b.dataset.a = 'av'; b.dataset.v = id; b.setAttribute('role', 'radio');
+        if (id === 'maya') {
+          b.classList.add('av102Maya');
+          const im = el('img', 'av102Img', null, b); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.setAttribute('src', 'assets/avatars/maya.webp');
+          el('b', null, 'Maya 🎧', b); el('small', null, 'Produtora musical', b); b.title = MAYA_DESC;
+        } else {
         const ic = el('span', 'av597Ic', id === 'custom_f' ? '♀' : '♂', b);
         el('b', null, id === 'custom_f' ? 'Personalizada ♀' : 'Personalizado ♂', b);
         el('small', null, 'Customizável', b);
         b.title = id === 'custom_f' ? 'Avatar Feminino Customizável' : 'Avatar Masculino Customizável';
+        }
         b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.select(id); });
         pk.appendChild(b);
       }
@@ -655,7 +671,7 @@ export class Avatares597 {
   }
   _markCards() {
     const cur = this.G.hero ? this.G.hero.id : null;
-    document.querySelectorAll('.avCard[data-av="custom_f"], .avCard[data-av="custom_m"]').forEach(b => { const on = b.dataset.av === cur; b.classList.toggle('sel', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    document.querySelectorAll('.avCard[data-av="custom_f"], .avCard[data-av="custom_m"], .avCard[data-av="maya"]').forEach(b => { const on = b.dataset.av === cur; b.classList.toggle('sel', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
   }
 
   // ------------------------------------------------------------- interface
@@ -670,7 +686,7 @@ export class Avatares597 {
     const G = this.G;
     try { const a = G.avatar591; if (a && a.open && a.close) a.close(); } catch (e) { }
     this.open = true; this.stats.opens++;
-    if (this.activeCustom) this.edit = G.hero.id;
+    if (this.activeCustom && EDIT_IDS.includes(G.hero.id)) this.edit = G.hero.id;
     if (tab) this.tab = tab;
     this.root.hidden = false; document.body.classList.add('av597Open'); if (this.btn) this.btn.hidden = true;
     this._camYaw = 0.42; this._camYawCur = 0.42; this.camView = 'auto'; this._markCam();
@@ -722,7 +738,7 @@ export class Avatares597 {
     if (this.tab === 'modelo') {
       const s = this._sec('Escolha o avatar');
       const g = el('div', 'models', null, s);
-      for (const id of CUSTOM_IDS) {
+      for (const id of EDIT_IDS) {
         const b = el('button', 'model' + (cur === id ? ' sel' : ''), null, g); b.type = 'button'; b.dataset.model = id;
         el('span', 'big', id === 'custom_f' ? '♀' : '♂', b);
         el('b', null, id === 'custom_f' ? 'Feminino 3D' : 'Masculino 3D', b);
@@ -732,7 +748,7 @@ export class Avatares597 {
       el('p', 'note', 'Cada avatar customizável guarda o próprio visual. Toque em Feminino 3D ou Masculino 3D para editar.', s);
       const s2 = this._sec('Avatares prontos');
       const g2 = el('div', 'opts', null, s2);
-      const ready = Object.keys(AVATARS).filter(id => !CUSTOM_IDS.includes(id));
+      const ready = Object.keys(AVATARS).filter(id => !EDIT_IDS.includes(id));
       for (const id of ready) {
         const A = AVATARS[id];
         const b = el('button', 'opt' + (cur === id ? ' sel' : ''), (A.hero && A.emoji ? A.emoji + ' ' : '') + (A.label || id), g2); b.type = 'button'; b.dataset.ready = id;
@@ -740,7 +756,7 @@ export class Avatares597 {
       }
       el('p', 'note', 'Os avatares prontos mantêm o rosto e o visual originais. A personalização vale só para os dois avatares customizáveis.', s2);
       const s3 = this._sec('Editando agora');
-      el('p', 'note', (which === 'custom_f' ? 'Personalizada ♀ (Feminino 3D)' : 'Personalizado ♂ (Masculino 3D)') + (CUSTOM_IDS.includes(cur) ? '' : ' — escolha um dos dois acima para vê-lo no jogo.'), s3);
+      el('p', 'note', (which === 'custom_f' ? 'Personalizada ♀ (Feminino 3D)' : 'Personalizado ♂ (Masculino 3D)') + (EDIT_IDS.includes(cur) ? '' : ' — escolha um dos dois acima para vê-lo no jogo.'), s3);
     } else if (this.tab === 'rosto') {
       let s = this._sec('Tom de pele'); this._colors(s, 'skin', SKINS, P.skin, which);
       s = this._sec('Cor dos olhos'); this._colors(s, 'eyes', EYES, P.eyes, which);
@@ -795,6 +811,7 @@ export class Avatares597 {
       '#av597 .note{color:#b8c0cf;font-size:12px;margin:6px 0}',
       '#av597 footer{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #343b4a}#av597 footer button{flex:1}#av597 footer .go{background:#2f6f4f;border-color:#4fae7a}',
       '#av597 .test{margin-top:8px;width:100%}',
+      '.av597Card .av102Img{display:block;width:64px;height:80px;margin:0 auto;border-radius:10px;object-fit:cover;background:#2a303c}',
       '.av597Card .av597Ic{display:flex;align-items:center;justify-content:center;width:64px;height:80px;margin:0 auto;border-radius:10px;font-size:40px;background:linear-gradient(160deg,#4b5568,#1f2430);color:#ffd166}',
       '.av597OpenBtn{display:block;margin:8px auto;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.12);color:inherit;font:700 13px system-ui,sans-serif;cursor:pointer}',
       '@media (orientation:portrait){#av597{top:auto;left:0;right:0;width:auto;height:52vh;border-left:0;border-top:1px solid #4a5160}#av597Btn{top:auto;bottom:calc(var(--sab,0px) + 250px);left:calc(var(--sal,0px) + 8px)}}',
@@ -1304,7 +1321,7 @@ function collapseHead(mesh, head) {
 
 // ---------------------------------------------------------------- construção do visual realista sobre o clone glTF
 function buildReal(model, which, proxy) {
-  const fem = which === 'custom_f';
+  const fem = which !== 'custom_m';
   const S = faceSpec(fem);
   const R = { model, which, fem, S, proxy, parts: {}, owned: [] };
   model.updateMatrixWorld(true);
@@ -1408,6 +1425,23 @@ function buildReal(model, which, proxy) {
     const crest = mk(tube([[0, yF, zFr + 0.004], [0, S.top - 0.018, 0.058], [0, S.top + 0.010, 0.0], [0, S.top - 0.020, -0.062], [0, 0.020, -(S.zb + 0.006)], [0, -0.035, -(S.zb * 0.80)]], 0.015, 0.008, 30, 14), hairMat); crest.scale.x = 0.62; g.add(crest); }
   { const g = HG('bob'); g.add(mk(hairGeo(S, { front: 0.034, arch: 0.010, side: -0.112, back: -0.118, fa: 0.30, fb: 0.46, th: 0.0070, vol: 0.012, str: 0.0016, strN: 50, fall: true, flare: 0.10, backFrom: 0.25, hardEdge: true }), hairMat)); }
 
+  if (which === 'maya') { // ACDM-102: cachos escuros num coque alto + cachinhos soltos nas têmporas
+    const g = HG('maya'); g.add(mk(hairGeo(S, { front: hy + 0.001, side: -0.006, back: -0.050, fa: 0.27, fb: 0.46, th: 0.0058, vol: 0.011, str: 0.0024, strN: 40 }), hairMat));
+    const bx = 0, by = S.top + 0.020, bz = -0.034;
+    const base = mk(new THREE.SphereGeometry(1, 24, 16), hairMat, bx, by, bz); base.scale.set(0.040, 0.034, 0.038); g.add(base);
+    const curl = new THREE.TorusGeometry(0.0105, 0.0058, 8, 16);
+    for (let i = 0; i < 26; i++) { // cachos distribuídos numa esfera (semente fixa, sem aleatório)
+      const t = (i + 0.5) / 26, ph = Math.acos(1 - 2 * t * 0.82), th = i * 2.39996;
+      const x = Math.sin(ph) * Math.cos(th), y = Math.cos(ph), z = Math.sin(ph) * Math.sin(th);
+      const c = mk(curl, hairMat, bx + x * 0.040, by + y * 0.034 + 0.002, bz + z * 0.038); c.rotation.set(th, ph, i * 0.7); g.add(c);
+    }
+    const tie = mk(new THREE.TorusGeometry(0.028, 0.004, 8, 28), hairMat, bx, by - 0.026, bz); tie.rotation.x = Math.PI / 2; g.add(tie);
+    for (const s of [-1, 1]) { // cachinhos em espiral na frente das orelhas
+      const rx = prof(S, hy - 0.02)[0], pts = [];
+      for (let k = 0; k <= 14; k++) { const a = k * 0.9; pts.push([s * (rx + 0.004 + Math.cos(a) * 0.005), hy - 0.006 - k * 0.0046, 0.040 + Math.sin(a) * 0.005]); }
+      g.add(mk(tube(pts, 0.0042, 0.0030, 40, 8), hairMat));
+    }
+  }
   R.anchors = { head: headC };
   return R;
 }
@@ -1601,9 +1635,44 @@ function buildClothes(R) {
     place(model, 'LowerArmR', R.brace, [0, -0.19, 0]);
     orientAlongBone(model, R.brace, 'LowerArmR', 'PalmR'); }
 
+  if (R.which === 'maya') buildMayaExtras(model, R, chestD, hipRel, mk2);
   // poder: aura
   R.aura = mk(new THREE.TorusGeometry(0.42, 0.012, 8, 48), glow.clone(), 0, 0.03, 0); R.aura.rotation.x = Math.PI / 2; R.aura.visible = false;
   place(model, 'Hips', R.aura, [0, -0.85, 0]);
+}
+// ACDM-102: fones de estúdio no pescoço, pingente de nota musical e detalhes turquesa no moletom (malhas próprias, presas aos ossos)
+function buildMayaExtras(model, R, chestD, hipRel, mk2) {
+  const neon = /neon/i.test(document.title || ''); // Neon Distrito: detalhes turquesa em neon (mais brilho)
+  const tq = M('#19d3c5', 0.35, 0.1, { emissive: new THREE.Color(neon ? '#19d3c5' : '#0d8f86'), emissiveIntensity: neon ? 1.1 : 0.35 });
+  const phone = M('#23262e', 0.45, 0.3), silver = M('#d9dde3', 0.25, 0.85), padM = M('#15171c', 0.9);
+  R.cm.maya = { tq, phone, silver, padM };
+  const g = new THREE.Group(); R.maya = g;
+  // fones: arco apoiado na nuca e conchas caídas sobre as clavículas
+  const arc = mk(new THREE.TorusGeometry(0.078, 0.0085, 10, 40, Math.PI * 1.15), phone, 0, 0.235, -0.012); arc.rotation.x = Math.PI / 2 + 0.35; arc.rotation.z = Math.PI * 0.93; g.add(arc);
+  for (const s of [-1, 1]) {
+    const cup = mk(new THREE.CylinderGeometry(0.034, 0.034, 0.022, 28), phone, s * 0.072, 0.205, 0.050); cup.rotation.x = Math.PI / 2 - 0.5; cup.rotation.z = s * 0.35; g.add(cup);
+    const ring = mk(new THREE.TorusGeometry(0.033, 0.0042, 8, 28), tq, s * 0.072, 0.209, 0.062); ring.rotation.x = -0.5; ring.rotation.y = s * 0.35; g.add(ring);
+    const pad = mk(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 24), padM, s * 0.072, 0.196, 0.040); pad.rotation.x = Math.PI / 2 - 0.5; pad.rotation.z = s * 0.35; g.add(pad);
+  }
+  // cordão e pingente de nota musical (colcheia)
+  for (const s of [-1, 1]) { const c = mk(new THREE.CylinderGeometry(0.0016, 0.0016, 0.105, 6), silver, s * 0.030, 0.168, chestD + 0.020); c.rotation.z = s * 0.42; c.rotation.x = -0.22; g.add(c); }
+  const note = new THREE.Group(); note.position.set(0.0, 0.112, chestD + 0.034); g.add(note);
+  const head = mk(new THREE.SphereGeometry(0.0105, 16, 12), silver, -0.006, -0.010, 0); head.scale.set(1.25, 0.9, 0.55); head.rotation.z = 0.4; note.add(head);
+  note.add(mk(new THREE.BoxGeometry(0.0032, 0.036, 0.004), silver, 0.0055, 0.008, 0));
+  const flag = mk(new THREE.BoxGeometry(0.014, 0.004, 0.004), silver, 0.011, 0.024, 0); flag.rotation.z = -0.6; note.add(flag);
+  // detalhes turquesa do moletom: zíper, cordões do capuz e acabamento do bolso
+  g.add(mk(new THREE.BoxGeometry(0.010, 0.30, 0.006), tq, 0, hipRel * 0.5 + 0.09, chestD + 0.026));
+  for (const s of [-1, 1]) g.add(mk(new THREE.CylinderGeometry(0.0038, 0.0038, 0.11, 8), tq, s * 0.034, 0.12, chestD + 0.030));
+  g.add(mk(new THREE.BoxGeometry(0.15, 0.008, 0.014), tq, 0, hipRel + 0.142, chestD + 0.030));
+  for (const s of [-1, 1]) g.add(mk(new THREE.BoxGeometry(0.008, 0.012, 0.32), tq, s * 0.178 * mk2, 0.19, -0.01)); // costura turquesa nos ombros
+  g.traverse(o => { o.userData.av597 = true; });
+  place(model, 'Torso', g, [0, 0, 0]);
+  // punhos turquesa nas mangas longas
+  R.mayaCuffs = [];
+  for (const s of ['L', 'R']) {
+    const c = new THREE.Group(); c.add(mk(new THREE.TorusGeometry(0.044 * mk2, 0.009, 8, 24), tq));
+    place(model, 'LowerArm' + s, c, [0, -0.215, 0]); orientAlongBone(model, c, 'LowerArm' + s, 'Palm' + s); R.mayaCuffs.push(c);
+  }
 }
 function orientAlongBone(model, obj, boneName, nextName) {
   const a = boneOf(model, boneName), b = boneOf(model, nextName); if (!a || !b) return;

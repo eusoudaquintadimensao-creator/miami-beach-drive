@@ -32,6 +32,7 @@ export function setupMsgGuard(G) {
     const hud = []; for (const id of HUD) { const e = id === 'drvRightBox' ? document.querySelector('.drvRight') : document.getElementById(id); if (!e) continue; const r = vis(e); if (r) hud.push(r); }
     const placed = [];
     for (const el of els()) {
+      if (el._h96) { if (el._g) reset(el); continue; } // ACDM-99: cartão já posicionado pelo hud96 (celular)
       const r0 = vis(el) || (el._g && el._g.hid ? (el.style.visibility = '', vis(el)) : null); if (!r0) continue;
       const g = el._g || { dx: 0, dy: 0 }; const r = mv(r0, -g.dx, -g.dy);
       const avoidHud = el.id === 'say' && el.classList.contains('top'); // t467: a fala do pedestre (faixa do topo) também não fica embaixo de botão/menu dos olhos

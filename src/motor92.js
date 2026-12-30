@@ -27,7 +27,7 @@ export class Motor92 {
     this.busy = true; this.pending = false; const t0 = performance.now();
     let p;
     try {
-      if (typeof r.compileAsync === 'function') p = r.compileAsync(G.scene, G.camera);
+      if (typeof r.compileAsync === 'function') p = this.compileSafe(r, G.scene, G.camera); // ACDM-99: versão tolerante (material liberado no meio não quebra)
       else { r.compile(G.scene, G.camera); p = Promise.resolve(null); }
     } catch (e) { this.busy = false; this.stats.err = String((e && e.message) || e); return; }
     const sync = performance.now() - t0;
@@ -36,6 +36,21 @@ export class Motor92 {
       this.settle(set);
       this.busy = false; this.cool = 6; s.warmups++;
       s.programs = r.info.programs ? r.info.programs.length : 0;
+    });
+  }
+  // ACDM-99: igual ao renderer.compileAsync do three.js, mas se um material for liberado (dispose) enquanto
+  // a GPU compila, ele sai da lista em vez de gerar "Cannot read properties of undefined (reading 'isReady')".
+  compileSafe(r, scene, camera) {
+    const mats = r.compile(scene, camera);
+    if (!mats || typeof mats.forEach !== 'function') return Promise.resolve(null);
+    const props = r.properties; let par = false; try { par = r.extensions.get('KHR_parallel_shader_compile') !== null; } catch (e) { }
+    let tries = 0;
+    return new Promise(res => {
+      const chk = () => {
+        try { mats.forEach(m => { const mp = props.get(m); const pr = mp && mp.currentProgram; if (!pr || typeof pr.isReady !== 'function' || pr.isReady()) mats.delete(m); }); } catch (e) { mats.clear(); }
+        if (mats.size === 0 || ++tries > 3000) res(scene); else setTimeout(chk, 10);
+      };
+      if (par) chk(); else setTimeout(chk, 10);
     });
   }
   // Programas já prontos: busca uniforms/atributos agora, para o 1º desenho não esperar o link do shader.

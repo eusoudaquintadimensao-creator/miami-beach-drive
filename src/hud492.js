@@ -62,6 +62,7 @@ export class Hud492 {
     if (phOn) { const r = this.vis(ph.querySelector('.ph')); if (r) hud.push(r); }
     const placed = [];
     for (const el of els) {
+      if (el._h96) { this.reset(el); continue; } // ACDM-99: cartão já posicionado pelo hud96 (celular)
       if (el._g || el._t494) continue; // msgguard (ou o celular deitado) é o dono agora
       const g = el._h492 || { dx: 0, dy: 0 }; const r1 = this.vis(el); if (!r1) { continue; }
       const r = mv(r1, -g.dx, -g.dy);
