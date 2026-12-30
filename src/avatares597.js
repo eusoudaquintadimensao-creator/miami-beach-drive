@@ -1528,7 +1528,7 @@ function skinShells(R) {
         for (const i of tri) {
           const x = I.p.getX(i), z = I.p.getZ(i); let y = I.p.getY(i);
           let lift = false; if (cut != null && y < cut && legW(I.W[i]) >= 0.5) { y = cut; lift = true; } const a = acc.get(key(x, I.p.getY(i), z)); const l = Math.hypot(a[0], a[1], a[2]) || 1;
-          const oo = lift ? off * 2.4 : off; pos.push(x + a[0] / l * oo * H, y + a[1] / l * off * H, z + a[2] / l * oo * H); // bainha um pouco mais larga cobre a calça nor.push(a[0] / l, a[1] / l, a[2] / l);
+          const oo = lift ? off * 2.4 : off; /* bainha um pouco mais larga cobre a calça */ pos.push(x + a[0] / l * oo * H, y + a[1] / l * off * H, z + a[2] / l * oo * H); nor.push(a[0] / l, a[1] / l, a[2] / l);
           if (!lift) { for (let k = 0; k < 4; k++) { sI.push(I.si.getComponent(i, k)); sW.push(I.sw.getComponent(i, k)); } }
           else if (cut === cutTop) { sI.push(iHips, 0, 0, 0); sW.push(1, 0, 0, 0); } // bainha do moletom segue o quadril
           else { sI.push(x * sideX >= 0 ? iULL : iULR, 0, 0, 0); sW.push(1, 0, 0, 0); } // bainha dos shorts segue a coxa
