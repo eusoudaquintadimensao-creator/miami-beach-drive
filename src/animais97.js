@@ -27,7 +27,7 @@ const ACAO = { lobo: 'Uivar', tigre: 'Rugir', raposa: 'Latir', urso: 'Rugir', ag
 // arquétipo de cada avatar: [animal, pelagem]
 export const MAPA97 = {
   ela: ['raposa', 0], ele: ['lobo', 0], marisol: ['aguia', 0], teia: ['tigre', 0], solar: ['aguia', 1], colosso: ['urso', 0],
-  sentinela: ['lobo', 1], ferreo: ['coruja', 0], tita: ['urso', 1], atlas: ['tigre', 2], custom_f: ['coruja', 2], custom_m: ['lobo', 2],
+  sentinela: ['lobo', 1], ferreo: ['coruja', 0], tita: ['urso', 1], atlas: ['tigre', 2], custom_f: ['coruja', 2], custom_m: ['lobo', 2], maya: ['coruja', 1],
   sky_colosso: ['urso', 2], sky_iris: ['coruja', 2], sky_kaua: ['raposa', 1], sky_nuno: ['aguia', 2], sky_jaci: ['aguia', 1],
   sky_lumi: ['coruja', 0], sky_dara: ['tigre', 1], sky_rafael: ['aguia', 0], sky_bia: ['lobo', 0],
 };
