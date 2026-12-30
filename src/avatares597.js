@@ -1516,7 +1516,7 @@ function skinShells(R) {
   let sideX = 1; { const i0 = iULL; let s = 0, n = 0; for (const I of info) for (let i = 0; i < I.p.count; i++) for (let k = 0; k < 4; k++) if (I.si.getComponent(i, k) === i0 && I.sw.getComponent(i, k) > 0.9) { s += I.p.getX(i); n++; } if (n) sideX = Math.sign(s / n) || 1; }
   void bX; void boneY;
   const legW = (w) => (w.H || 0) + (w.UL || 0) + (w.LL || 0) + (w.F || 0);
-  const cutTop = yHip != null && yKnee != null ? yHip - (yHip - yKnee) * 0.10 : null;
+  const cutTop = yHip != null && yKnee != null ? yHip - (yHip - yKnee) * 0.14 : null;
   const cutShorts = yHip != null && yKnee != null ? yHip - (yHip - yKnee) * 0.78 : null;
   const build = (set, off, mat, cut) => {
     const pos = [], sI = [], sW = [], nor = [];
@@ -1528,7 +1528,7 @@ function skinShells(R) {
         for (const i of tri) {
           const x = I.p.getX(i), z = I.p.getZ(i); let y = I.p.getY(i);
           let lift = false; if (cut != null && y < cut && legW(I.W[i]) >= 0.5) { y = cut; lift = true; } const a = acc.get(key(x, I.p.getY(i), z)); const l = Math.hypot(a[0], a[1], a[2]) || 1;
-          pos.push(x + a[0] / l * off * H, y + a[1] / l * off * H, z + a[2] / l * off * H); nor.push(a[0] / l, a[1] / l, a[2] / l);
+          const oo = lift ? off * 2.4 : off; pos.push(x + a[0] / l * oo * H, y + a[1] / l * off * H, z + a[2] / l * oo * H); // bainha um pouco mais larga cobre a calça nor.push(a[0] / l, a[1] / l, a[2] / l);
           if (!lift) { for (let k = 0; k < 4; k++) { sI.push(I.si.getComponent(i, k)); sW.push(I.sw.getComponent(i, k)); } }
           else if (cut === cutTop) { sI.push(iHips, 0, 0, 0); sW.push(1, 0, 0, 0); } // bainha do moletom segue o quadril
           else { sI.push(x * sideX >= 0 ? iULL : iULR, 0, 0, 0); sW.push(1, 0, 0, 0); } // bainha dos shorts segue a coxa
