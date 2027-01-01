@@ -1,9 +1,12 @@
 // t517: Corrida a pé (Sprint: Shift / botão "🏃 Correr") + Prancha voadora com fogo na ponta traseira
 // (botão "🛹 Prancha" / tecla U, sobe até 45 m sobre terra e mar, turbo com Shift, pouso seguro em solo firme).
+// t620u (ACDM-107): voa livre sobre o mar perto da Mega Torre (ignora o "muro" invisível de 40 m dos guarda-corpos da ponte/píer),
+// colisão em subpassos (sem atravessar paredes no nitro), analógicos duplos no celular (dualstick534 modo 'prancha') e NITRO com carga.
 // Carregado via lazy-load (src/t483.js) após JOGAR para manter o carregamento inicial leve (t432).
 import * as THREE from 'three';
 import { clamp, lerp, angDiff } from './util.js';
-import { BOUNDS, WATER_Y, surfaceY, collide, walkable, rayBlock } from './world.js';
+import { BOUNDS, BOXES, WATER_Y, surfaceY, collide, walkable, rayBlock } from './world.js';
+import { TOWER_SPEC } from './torre524.js';
 
 const $ = (id) => document.getElementById(id);
 const IS_NEON = false;
@@ -38,6 +41,13 @@ export class Prancha517 {
     this._camLook = new THREE.Vector3();
     this._camInit = false;
     this._keys = new Set();
+    this.nitro = 1;          // carga do nitro 0..1 (recarrega sozinha)
+    this.nitroHeld = false;  // botão 🔥 Nitro segurado (analógicos do celular)
+    this.nitroOn = false;
+    this._nitroLock = false; // esvaziou: espera recarregar 30% antes de usar de novo
+    this._nitroCool = 0;
+    this._nitroK = 0;        // 0..1 suavizado (chama azul, FOV)
+    this._snd = null;
 
     this._buildMesh();
     this._buildUI();
@@ -110,6 +120,18 @@ export class Prancha517 {
     flameGroup.add(this.flameOuter, this.flameMid, this.flameCore, this.flameBulb);
     g.add(flameGroup);
 
+    // NITRO: jato azul-branco longo + diamantes de choque (mesmo visual das chamas azuis do nitro dos carros)
+    const ng = this.nitroGroup = new THREE.Group();
+    ng.visible = false;
+    this.nitroOuter = mkCone(0.2, 2.6, 0x2f7bff, 0.55);
+    this.nitroCore = mkCone(0.1, 2.0, 0xcff4ff, 0.95);
+    const dGeo = new THREE.SphereGeometry(0.1, 8, 6);
+    const dMat = fMat(0x9fe2ff, 0.9);
+    this.nitroDiam = new THREE.InstancedMesh(dGeo, dMat, 4);
+    this.nitroDiam.frustumCulled = false;
+    ng.add(this.nitroOuter, this.nitroCore, this.nitroDiam);
+    flameGroup.add(ng);
+
     const N = 16;
     this._sparkN = N;
     const sGeo = new THREE.SphereGeometry(0.042, 6, 5);
@@ -181,9 +203,10 @@ export class Prancha517 {
       const tg = e.target;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
       if (e.code === 'KeyU' && !e.repeat) this.toggle();
+      if (this.on && (e.code === 'PageUp' || e.code === 'PageDown')) e.preventDefault();
     };
     this._onKU = (e) => { this._keys.delete(e.code); };
-    this._onBlur = () => { this._keys.clear(); this.holdUp = false; this.holdDown = false; };
+    this._onBlur = () => { this._keys.clear(); this.holdUp = false; this.holdDown = false; this.nitroHeld = false; };
     addEventListener('keydown', this._onKD);
     addEventListener('keyup', this._onKU);
     addEventListener('blur', this._onBlur);
@@ -232,7 +255,7 @@ export class Prancha517 {
       if (G.jet && G.jet.on) G.jet.set(false, true);
       if (this.sprint) this.setSprint(false);
       this.on = true;
-      this.holdUp = false; this.holdDown = false;
+      this.holdUp = false; this.holdDown = false; this.nitroHeld = false; this.nitroOn = false;
       this._bank = 0; this._pitch = 0; this._camInit = false;
       if (surfaceY(p.x, p.z) >= -0.3 && walkable(p.x, p.z)) this._lastFirm = { x: p.x, z: p.z };
       const floor = Math.max(surfaceY(p.x, p.z), WATER_Y);
@@ -240,10 +263,11 @@ export class Prancha517 {
       p.vy = 0; p.grounded = false; p.swim = false; p.inWater = false; p.wade = 0;
       this.board.visible = true;
       this._syncBoard(0, 0, false);
-      if (!silent && G.ui) G.ui.toast('🛹 Prancha voadora ativada · Espaço/▲ sobe · C/▼ desce · Shift turbo · U descer', 2800);
+      if (!silent && G.ui) G.ui.toast(document.body.classList.contains('touch') ? '🛹 Prancha voadora · analógico esquerdo pilota · direito sobe/desce · 🔥 Nitro' : '🛹 Prancha voadora · Espaço/PgUp sobe · C/PgDn desce · Shift ou N = 🔥 Nitro · U descer', 3000);
     } else {
       this.on = false;
-      this.holdUp = false; this.holdDown = false;
+      this.holdUp = false; this.holdDown = false; this.nitroHeld = false; this.nitroOn = false; this._nitroK = 0;
+      this._sndSet(false);
       this.board.visible = false;
       this.speed = 0;
       let lx = p.x, lz = p.z;
@@ -310,7 +334,8 @@ export class Prancha517 {
     }
 
     const pulse = 0.92 + Math.sin(this._t * 36) * 0.08 + Math.sin(this._t * 61) * 0.05;
-    const targetScale = (turbo ? 2.35 : 0.72 + accelK * 1.05) * pulse;
+    const nk = this._nitroK;
+    const targetScale = (turbo ? 2.35 : 0.72 + accelK * 1.05 + nk * 1.2) * pulse;
     this.flameScale = lerp(this.flameScale, targetScale, Math.min(1, Math.max(dt, 1 / 60) * 14));
     const fs = this.flameScale;
     const wK = 0.85 + fs * 0.24;
@@ -335,6 +360,108 @@ export class Prancha517 {
       this.sparks.setMatrixAt(i, M);
     }
     this.sparks.instanceMatrix.needsUpdate = true;
+    this.sparks.material.color.setHex(nk > 0.3 ? 0x9fdcff : 0xffb347);
+
+    // jato do nitro
+    const ng = this.nitroGroup;
+    ng.visible = nk > 0.03;
+    if (ng.visible) {
+      const L = nk * (1.0 + Math.sin(this._t * 47) * 0.08 + Math.sin(this._t * 29) * 0.06);
+      const w = 0.7 + nk * 0.5;
+      this.nitroOuter.scale.set(w, w, L);
+      this.nitroCore.scale.set(w * 0.9, w * 0.9, L * 0.95);
+      this.nitroOuter.material.opacity = 0.35 + nk * 0.3;
+      for (let i = 0; i < 4; i++) {
+        P.set(0, 0, -(0.35 + i * 0.48) * L);
+        const sc = (1 - i * 0.18) * (0.75 + 0.25 * Math.sin(this._t * 40 + i)) * nk;
+        S.set(sc, sc, sc * 1.5);
+        M.compose(P, Q, S);
+        this.nitroDiam.setMatrixAt(i, M);
+      }
+      this.nitroDiam.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  // som do nitro feito em código (ruído filtrado + ronco grave), no mixer do jogo (respeita mudo/pausa)
+  _sndSet(on) {
+    const A = this.G.audio;
+    if (!A || !A.ok || !A.ctx || !A.master) return;
+    const c = A.ctx, now = c.currentTime;
+    if (on && !this._snd) {
+      try {
+        const len = Math.floor(c.sampleRate * 1.0);
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+        bp.frequency.setValueAtTime(500, now); bp.frequency.exponentialRampToValueAtTime(2400, now + 0.35);
+        const osc = c.createOscillator(); osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(70, now); osc.frequency.exponentialRampToValueAtTime(120, now + 0.4);
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+        const g = c.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.22, now + 0.08); g.gain.exponentialRampToValueAtTime(0.13, now + 0.5);
+        const go = c.createGain(); go.gain.value = 0.35;
+        src.connect(bp); bp.connect(g); osc.connect(lp); lp.connect(go); go.connect(g); g.connect(A.master);
+        src.start(now); osc.start(now);
+        this._snd = { src, osc, g };
+      } catch (e) { this._snd = null; }
+    } else if (!on && this._snd) {
+      const s = this._snd; this._snd = null;
+      try {
+        s.g.gain.cancelScheduledValues(now); s.g.gain.setValueAtTime(Math.max(0.0001, s.g.gain.value), now);
+        s.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+        s.src.stop(now + 0.4); s.osc.stop(now + 0.4);
+      } catch (e) { }
+    }
+  }
+
+  // t620u: o térreo redondo da Mega Torre (e das Torres 2088 no Neon) usa caixas QUADRADAS de colisão; as quinas
+  // sobravam até ~12 m para fora do vidro curvo = parede invisível. Para a prancha: parede circular de verdade.
+  _ringsSync() {
+    const nov = this.G.nov;
+    const t88 = nov && nov.get ? nov.get('torres2088') : null;
+    const key = BOXES.length + ':' + (t88 && t88.towers ? t88.towers.length : 0);
+    if (this._ringsKey === key) return this._rings;
+    this._ringsKey = key;
+    const rings = [];
+    const add = (cx, cz, R, h, gap) => {
+      const boxes = BOXES.filter(b => !b.boatOnly && b.y0 == null && Math.abs(b.h - h) < 0.01 &&
+        b.x0 >= cx - R - 2.2 && b.x1 <= cx + R + 2.2 && b.z0 >= cz - R - 2.2 && b.z1 <= cz + R + 2.2 &&
+        Math.min(b.x1 - b.x0, b.z1 - b.z0) <= 3 && Math.max(b.x1 - b.x0, b.z1 - b.z0) > 8);
+      if (boxes.length) rings.push({ cx, cz, R, h, gap, boxes });
+    };
+    try { if (nov && nov.get && nov.get('torre524')) add(TOWER_SPEC.x, TOWER_SPEC.z, TOWER_SPEC.mallR, TOWER_SPEC.mallH, 9.5); } catch (e) { }
+    try { if (t88 && t88.towers) for (const o of t88.towers) if (o && o.spec) add(o.spec.x, o.spec.z, o.spec.baseR, o.spec.lobbyH, 5.4); } catch (e) { }
+    this._rings = rings;
+    return rings;
+  }
+
+  _collideBoard(pos, y, r, px, pz) {
+    const rings = this._rings || [];
+    for (const g of rings) for (const b of g.boxes) { b._p517 = b.off; b.off = true; }
+    let hit = null;
+    try { hit = collide(pos, r, false, y, true); }
+    finally { for (const g of rings) for (const b of g.boxes) { b.off = b._p517; delete b._p517; } }
+    for (const g of rings) {
+      if (y > g.h) continue;
+      const dx = pos.x - g.cx, dz = pos.z - g.cz, d = Math.hypot(dx, dz);
+      if (d < g.R - 3 || d > g.R + 3 || d < 1e-3) continue;
+      if (dz > 0 && Math.abs(dx) < g.gap) continue; // portal sul aberto
+      const T = 0.6; // meia espessura da parede de vidro
+      if (d > g.R - T - r && d < g.R + T + r) {
+        const wasOut = Math.hypot(px - g.cx, pz - g.cz) >= g.R;
+        const nd = wasOut ? g.R + T + r : g.R - T - r;
+        pos.x = g.cx + dx / d * nd; pos.z = g.cz + dz / d * nd;
+        hit = wasOut ? { x: dx / d, z: dz / d } : { x: -dx / d, z: -dz / d };
+      }
+    }
+    return hit;
+  }
+
+  // estado dos analógicos duplos (dualstick534 modo 'prancha', só no celular)
+  _ds() {
+    const d = this.G.dualStick534;
+    return d && d.active && d.mode === 'prancha' ? d : null;
   }
 
   drive(dt, mx, my, input) {
@@ -344,22 +471,45 @@ export class Prancha517 {
 
     const mbdKeys = window.MBD && window.MBD.keys ? window.MBD.keys : null;
     const hasK = (c) => this._keys.has(c) || !!(mbdKeys && mbdKeys.has(c));
+    const ds = this._ds();
 
-    const up = this.holdUp || hasK('Space') || !!(input && input.jump);
-    const down = this.holdDown || hasK('KeyC') || hasK('ControlLeft') || hasK('ControlRight') || !!(input && input.down);
-    const turbo = hasK('ShiftLeft') || hasK('ShiftRight') || !!(input && input.nitro);
+    // analógico esquerdo (celular): pilota com força analógica, relativo à câmera
+    if (ds && Math.hypot(ds.lx, ds.ly) > 0.02) { mx = ds.lx; my = ds.ly; }
+    // analógico direito (celular): sobe/desce com força analógica
+    const vAx = ds ? clamp(ds.ry, -1, 1) : 0;
+    const up = this.holdUp || hasK('Space') || hasK('PageUp') || !!(input && input.jump);
+    const down = this.holdDown || hasK('KeyC') || hasK('PageDown') || hasK('ControlLeft') || hasK('ControlRight') || !!(input && input.down);
+
+    // NITRO com carga: Shift / N / botão 🔥 (segurar). Esvaziou → trava até recarregar 30%.
+    const want = this.nitroHeld || hasK('ShiftLeft') || hasK('ShiftRight') || hasK('KeyN') || !!(input && input.nitro);
+    if (this._nitroLock && this.nitro >= 0.3) this._nitroLock = false;
+    const nitroOn = want && !this._nitroLock && this.nitro > 0.01;
+    if (nitroOn) {
+      this.nitro = Math.max(0, this.nitro - dt / 3.6); // ~3,6 s de nitro com a carga cheia
+      this._nitroCool = 0.7;
+      if (this.nitro <= 0.01) { this._nitroLock = true; if (this.G.ui) this.G.ui.toast('🔥 Nitro vazio · recarregando…', 1400); }
+    } else {
+      this._nitroCool = Math.max(0, this._nitroCool - dt);
+      if (this._nitroCool <= 0) this.nitro = Math.min(1, this.nitro + dt / 8); // recarga cheia em ~8 s
+    }
+    if (nitroOn !== this.nitroOn) { this.nitroOn = nitroOn; this._sndSet(nitroOn); }
+    this._nitroK = lerp(this._nitroK, nitroOn ? 1 : 0, Math.min(1, dt * (nitroOn ? 9 : 4)));
+    const turbo = nitroOn;
 
     const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw), rx = -fz, rz = fx;
     let dx = fx * my + rx * mx, dz = fz * my + rz * mx;
-    const dl = Math.hypot(dx, dz);
-    const maxS = turbo ? 28 : 18;
+    let dl = Math.hypot(dx, dz);
+    // nitro sem direção: dispara para a frente da prancha
+    if (nitroOn && dl < 0.05) { dx = Math.sin(p.h); dz = Math.cos(p.h); dl = 1; }
+    const maxS = nitroOn ? 46 : 18;
     let tvx = 0, tvz = 0;
     if (dl > 0.05) {
       dx /= dl; dz /= dl;
-      tvx = dx * maxS * Math.min(1, dl);
-      tvz = dz * maxS * Math.min(1, dl);
+      const k = nitroOn ? 1 : Math.min(1, dl);
+      tvx = dx * maxS * k;
+      tvz = dz * maxS * k;
     }
-    const acc = dl > 0.05 ? (turbo ? 34 : 24) : 14;
+    const acc = dl > 0.05 ? (nitroOn ? 40 : 24) : 14;
     p.vx = lerp(p.vx || 0, tvx, Math.min(1, dt * (acc / 8)));
     p.vz = lerp(p.vz || 0, tvz, Math.min(1, dt * (acc / 8)));
 
@@ -373,12 +523,32 @@ export class Prancha517 {
       p.h += da * Math.min(1, dt * 8.5);
     }
 
-    const nx = clamp(p.x + p.vx * dt, BOUNDS.x0 + 8, BOUNDS.x1 - 8);
-    const nz = clamp(p.z + p.vz * dt, BOUNDS.z0 + 8, BOUNDS.z1 - 8);
-    this._tmp.set(nx, 0, nz);
-    const wall = collide(this._tmp, 0.55, false, p.y + 0.3);
-    p.x = this._tmp.x; p.z = this._tmp.z;
-    if (wall) {
+    // altura primeiro (a colisão usa a altura nova), limitada entre o chão/mar e +45 m
+    {
+      const floor0 = Math.max(surfaceY(p.x, p.z), WATER_Y);
+      const vyT = Math.abs(vAx) > 0.05 ? vAx * (vAx > 0 ? 11 : 12) : up ? (turbo ? 13 : 10) : down ? -12 : 0;
+      p.vy = lerp(p.vy || 0, vyT, Math.min(1, dt * (vyT < 0 ? 18 : 10)));
+      p.y = clamp(p.y + p.vy * dt, floor0 + 1.05, floor0 + 45);
+    }
+
+    this._ringsSync();
+    // movimento em subpassos de no máx. 0,4 m: em 46 m/s não atravessa paredes finas
+    const mvx = p.vx * dt, mvz = p.vz * dt;
+    const nSub = Math.max(1, Math.min(12, Math.ceil(Math.hypot(mvx, mvz) / 0.4)));
+    let wall = null;
+    for (let si = 0; si < nSub; si++) {
+      const nx = clamp(p.x + mvx / nSub, BOUNDS.x0 + 8, BOUNDS.x1 - 8);
+      const nz = clamp(p.z + mvz / nSub, BOUNDS.z0 + 8, BOUNDS.z1 - 8);
+      // não entra no chão mais alto (encosta/telhado baixo): sobe junto se der, senão para
+      const fl = Math.max(surfaceY(nx, nz), WATER_Y) + 1.05;
+      if (fl > p.y) { if (fl - p.y < 2.5) p.y = fl; else { wall = { x: 0, z: 0 }; break; } }
+      this._tmp.set(nx, 0, nz);
+      // skipRail: guarda-corpos (ponte/píer, caixas de 40 m invisíveis) não seguram quem está voando
+      const w = this._collideBoard(this._tmp, p.y + 0.3, 0.55, p.x, p.z);
+      p.x = this._tmp.x; p.z = this._tmp.z;
+      if (w) wall = w;
+    }
+    if (wall && (wall.x || wall.z)) {
       const vn = p.vx * wall.x + p.vz * wall.z;
       if (vn < 0) { p.vx -= vn * wall.x; p.vz -= vn * wall.z; }
     }
@@ -389,21 +559,19 @@ export class Prancha517 {
 
     const floor = Math.max(surfaceY(p.x, p.z), WATER_Y);
     const minY = floor + 1.05;
-    const maxY = floor + 45;
-    const vyT = up ? (turbo ? 13 : 10) : down ? -12 : 0;
-    p.vy = lerp(p.vy || 0, vyT, Math.min(1, dt * (down ? 18 : 10)));
-    p.y = clamp(p.y + p.vy * dt, minY, maxY);
+    if (p.y < minY) p.y = minY; // nunca afunda (mar/chão)
     if (p.y <= minY + 0.01 && p.vy < 0) p.vy = 0;
     p.grounded = false; p.swim = false; p.inWater = false; p.wade = 0;
     if (input) input.jump = false;
 
-    const accelK = clamp(dl > 0.05 ? Math.min(1, dl) : 0, 0, 1) * 0.75 + (up ? 0.45 : 0) + clamp(spd / 22, 0, 0.5);
-    const targetPitch = (dl > 0.05 ? 0.14 : 0) + (up ? -0.18 : down ? 0.16 : 0);
+    const accelK = clamp(dl > 0.05 ? Math.min(1, dl) : 0, 0, 1) * 0.75 + (vUp ? 0.45 : 0) + clamp(spd / 22, 0, 0.5);
+    const vUp = up || vAx > 0.2, vDn = down || vAx < -0.2;
+    const targetPitch = (dl > 0.05 ? 0.14 + this._nitroK * 0.1 : 0) + (vUp ? -0.18 : vDn ? 0.16 : 0);
     const targetBank = clamp(-steerTurn * 0.36 - mx * 0.18, -0.42, 0.42);
     this._pitch = lerp(this._pitch, targetPitch, Math.min(1, dt * 7));
     this._bank = lerp(this._bank, targetBank, Math.min(1, dt * 7));
 
-    this._syncBoard(dt, clamp(accelK, 0, 1.2), turbo);
+    this._syncBoard(dt, clamp(accelK, 0, 1.2), false);
     return true;
   }
 
@@ -431,8 +599,13 @@ export class Prancha517 {
       this._camPos.z = lerp(this._camPos.z, cz, k);
     }
     camera.position.copy(this._camPos);
+    if (this._nitroK > 0.2) { const tt = this._t * 55, a = this._nitroK * 0.05; camera.position.x += Math.sin(tt * 1.7) * a; camera.position.y += Math.sin(tt * 2.3 + 1.1) * a * 0.7; }
     this._camLook.set(fx + Math.sin(p.h) * 1.1, fy + 0.1, fz + Math.cos(p.h) * 1.1);
     camera.lookAt(this._camLook);
+    // FOV: abre com a velocidade e dá um "chute" no nitro (o main.js volta ao normal quando sai da prancha)
+    const baseF = innerHeight > innerWidth ? 72 : 60;
+    const fT = baseF + Math.min(8, this.speed * 0.18) + this._nitroK * 14;
+    if (Math.abs(camera.fov - fT) > 0.05) { camera.fov = lerp(camera.fov, fT, Math.min(1, dt * (this.nitroOn ? 7 : 3))); camera.updateProjectionMatrix(); }
     return true;
   }
 
@@ -526,6 +699,9 @@ export class Prancha517 {
       flameVisible: !!(this.flameGroup && this.flameGroup.visible && this.board && this.board.visible),
       flameScale: Math.round(this.flameScale * 100) / 100,
       speed: Math.round(this.speed * 10) / 10,
+      nitro: Math.round(this.nitro * 100) / 100,
+      nitroOn: this.nitroOn,
+      nitroVisible: !!(this.nitroGroup && this.nitroGroup.visible && this.board && this.board.visible),
       y: p ? Math.round(p.y * 100) / 100 : 0,
     };
   }
