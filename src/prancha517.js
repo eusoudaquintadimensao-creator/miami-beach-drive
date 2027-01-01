@@ -5,7 +5,7 @@
 // Carregado via lazy-load (src/t483.js) após JOGAR para manter o carregamento inicial leve (t432).
 import * as THREE from 'three';
 import { clamp, lerp, angDiff } from './util.js';
-import { BOUNDS, BOXES, WATER_Y, surfaceY, collide, walkable, rayBlock } from './world.js';
+import { BOUNDS, BOXES, WATER_Y, surfaceY, collide, walkable, rayBlock, onBridge, bayBridgeUnder } from './world.js';
 import { TOWER_SPEC } from './torre524.js';
 
 const $ = (id) => document.getElementById(id);
@@ -458,6 +458,10 @@ export class Prancha517 {
     return hit;
   }
 
+  // chão para a prancha: por baixo do vão alto da Ponte da Baía o chão é o mar (não o tabuleiro)
+  _under(x, z, y) { if (!onBridge(x, z)) return null; const u = bayBridgeUnder(x); return y < u ? u : null; }
+  _floor(x, z, y) { return this._under(x, z, y) != null ? WATER_Y : Math.max(surfaceY(x, z), WATER_Y); }
+
   // estado dos analógicos duplos (dualstick534 modo 'prancha', só no celular)
   _ds() {
     const d = this.G.dualStick534;
@@ -479,6 +483,7 @@ export class Prancha517 {
     const vAx = ds ? clamp(ds.ry, -1, 1) : 0;
     const up = this.holdUp || hasK('Space') || hasK('PageUp') || !!(input && input.jump);
     const down = this.holdDown || hasK('KeyC') || hasK('PageDown') || hasK('ControlLeft') || hasK('ControlRight') || !!(input && input.down);
+    const vUp = up || vAx > 0.2, vDn = down || vAx < -0.2;
 
     // NITRO com carga: Shift / N / botão 🔥 (segurar). Esvaziou → trava até recarregar 30%.
     const want = this.nitroHeld || hasK('ShiftLeft') || hasK('ShiftRight') || hasK('KeyN') || !!(input && input.nitro);
@@ -525,10 +530,11 @@ export class Prancha517 {
 
     // altura primeiro (a colisão usa a altura nova), limitada entre o chão/mar e +45 m
     {
-      const floor0 = Math.max(surfaceY(p.x, p.z), WATER_Y);
+      const floor0 = this._floor(p.x, p.z, p.y);
+      const u0 = this._under(p.x, p.z, p.y);
       const vyT = Math.abs(vAx) > 0.05 ? vAx * (vAx > 0 ? 11 : 12) : up ? (turbo ? 13 : 10) : down ? -12 : 0;
       p.vy = lerp(p.vy || 0, vyT, Math.min(1, dt * (vyT < 0 ? 18 : 10)));
-      p.y = clamp(p.y + p.vy * dt, floor0 + 1.05, floor0 + 45);
+      p.y = clamp(p.y + p.vy * dt, floor0 + 1.05, u0 != null ? Math.max(floor0 + 1.05, u0 - 1.9) : floor0 + 45);
     }
 
     this._ringsSync();
@@ -540,7 +546,10 @@ export class Prancha517 {
       const nx = clamp(p.x + mvx / nSub, BOUNDS.x0 + 8, BOUNDS.x1 - 8);
       const nz = clamp(p.z + mvz / nSub, BOUNDS.z0 + 8, BOUNDS.z1 - 8);
       // não entra no chão mais alto (encosta/telhado baixo): sobe junto se der, senão para
-      const fl = Math.max(surfaceY(nx, nz), WATER_Y) + 1.05;
+      const un = this._under(nx, nz, p.y);
+      const fl = this._floor(nx, nz, p.y) + 1.05;
+      if (un != null && un - 1.9 < fl) { wall = { x: 0, z: 0 }; break; } // vão baixo demais (rampa da ponte): não passa por baixo
+      if (un != null && p.y > un - 1.9) p.y = un - 1.9; // cabeça não entra no tabuleiro
       if (fl > p.y) { if (fl - p.y < 2.5) p.y = fl; else { wall = { x: 0, z: 0 }; break; } }
       this._tmp.set(nx, 0, nz);
       // skipRail: guarda-corpos (ponte/píer, caixas de 40 m invisíveis) não seguram quem está voando
@@ -557,7 +566,7 @@ export class Prancha517 {
       this._lastFirm.x = p.x; this._lastFirm.z = p.z;
     }
 
-    const floor = Math.max(surfaceY(p.x, p.z), WATER_Y);
+    const floor = this._floor(p.x, p.z, p.y);
     const minY = floor + 1.05;
     if (p.y < minY) p.y = minY; // nunca afunda (mar/chão)
     if (p.y <= minY + 0.01 && p.vy < 0) p.vy = 0;
@@ -565,7 +574,6 @@ export class Prancha517 {
     if (input) input.jump = false;
 
     const accelK = clamp(dl > 0.05 ? Math.min(1, dl) : 0, 0, 1) * 0.75 + (vUp ? 0.45 : 0) + clamp(spd / 22, 0, 0.5);
-    const vUp = up || vAx > 0.2, vDn = down || vAx < -0.2;
     const targetPitch = (dl > 0.05 ? 0.14 + this._nitroK * 0.1 : 0) + (vUp ? -0.18 : vDn ? 0.16 : 0);
     const targetBank = clamp(-steerTurn * 0.36 - mx * 0.18, -0.42, 0.42);
     this._pitch = lerp(this._pitch, targetPitch, Math.min(1, dt * 7));
@@ -589,7 +597,7 @@ export class Prancha517 {
       const k = Math.max(0.25, tb - 0.06);
       cx = fx + (cx - fx) * k; cz = fz + (cz - fz) * k; cy = fy + (cy - fy) * k;
     }
-    const floor = Math.max(surfaceY(cx, cz), WATER_Y) + 0.4;
+    const floor = this._floor(cx, cz, cy) + 0.4;
     if (cy < floor) cy = floor;
     if (!this._camInit) { this._camPos.set(cx, cy, cz); this._camInit = true; }
     else {
