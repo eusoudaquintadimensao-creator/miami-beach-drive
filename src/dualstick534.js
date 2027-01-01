@@ -47,6 +47,13 @@ export class DualStick534 {
       'body.ds534-active #area,body.ds534-active #p517Sprint,body.ds534-active #p517Board,body.ds534-active #p517Bar{display:none!important}',
       'body.ds534-active #mapw{top:138px!important;bottom:auto!important;left:14px!important;transform:scale(0.68);transform-origin:top left}',
       '@media(max-width:720px),(max-height:480px){body.ds534-active #mapw{display:none!important}}',
+      'body.ds534-prancha #p517Up,body.ds534-prancha #p517Down{display:none!important}',
+      '#ds534Root.prancha .ds534Btn{min-height:46px;min-width:46px;font-size:13px}',
+      '#ds534BtnNitro{position:relative;min-width:76px!important;min-height:56px!important;padding:6px 12px 12px!important;overflow:hidden;touch-action:none}',
+      '#ds534BtnNitro.vazio{filter:grayscale(.7);opacity:.75}',
+      '.ds534Charge{position:absolute;left:8px;right:8px;bottom:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.22);pointer-events:none}',
+      '.ds534Charge i{display:block;height:100%;width:100%;border-radius:3px;background:linear-gradient(90deg,#29f0ff,#e8fbff);transform-origin:left center}',
+      '#ds534Root.prancha #ds534StickR .ds534Tick.w,#ds534Root.prancha #ds534StickR .ds534Tick.e,#ds534Root.prancha #ds534StickR .ds534CrossH{display:none}',
       '#ds534Root{position:fixed;inset:0;z-index:31;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}',
       '#ds534Root[hidden]{display:none!important}',
       '.ds534Side{position:fixed;bottom:22px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}',
@@ -199,7 +206,23 @@ export class DualStick534 {
     this.btnSpin.id = 'ds534BtnSpin';
     this.btnSpin.onclick = () => this._onManeuver('radical');
 
-    this.rightArc.append(this.btnLoop, this.btnRoll, this.btnSpin);
+    // t620u: 🔥 Nitro da prancha voadora (segurar) com barra de carga
+    this.btnNitro = makeEl('button', 'ds534Btn pri', '🔥 Nitro');
+    this.btnNitro.id = 'ds534BtnNitro';
+    this.btnNitro.type = 'button';
+    this.btnNitro.hidden = true;
+    this.nitroBar = makeEl('i');
+    const chg = makeEl('span', 'ds534Charge');
+    chg.appendChild(this.nitroBar);
+    this.btnNitro.appendChild(chg);
+    const prn = () => this.G && this.G.nov && this.G.nov.get && this.G.nov.get('prancha517');
+    this.btnNitro.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { this.btnNitro.setPointerCapture(e.pointerId); } catch (_) {} if (this.G && this.G.audio && this.G.audio.init) this.G.audio.init(); const p = prn(); if (p) p.nitroHeld = true; this.btnNitro.classList.add('on'); });
+    const nOff = () => { const p = prn(); if (p) p.nitroHeld = false; this.btnNitro.classList.remove('on'); };
+    this.btnNitro.addEventListener('pointerup', nOff);
+    this.btnNitro.addEventListener('pointercancel', nOff);
+    this.btnNitro.addEventListener('lostpointercapture', nOff);
+
+    this.rightArc.append(this.btnNitro, this.btnLoop, this.btnRoll, this.btnSpin);
     this.stickR = this._makeStick('R');
     this.rightSide.append(this.rightArc, this.stickR.wrap);
 
@@ -208,6 +231,7 @@ export class DualStick534 {
   }
 
   setStick(side, x, y) {
+    if (side === 'R' && this.mode === 'prancha') x = 0; // t620u: direito da prancha = só sobe/desce
     const DEAD = 0.06;
     const mag = Math.hypot(x, y);
     let vx = 0, vy = 0;
@@ -258,6 +282,9 @@ export class DualStick534 {
     if (ag && ag.activePlane) return 'plane523';
     const il = nov.get('ilhas509');
     if (il && il.mode === 'seaplane' && il.seaplane) return 'plane509';
+    // t620u: prancha voadora — analógicos só no celular/toque (no PC fica o teclado)
+    const pr = nov.get('prancha517');
+    if (pr && pr.on && typeof document !== 'undefined' && document.body.classList.contains('touch')) return 'prancha';
     return null;
   }
 
@@ -268,6 +295,10 @@ export class DualStick534 {
     this.state.active = this.active;
     this.state.mode = nextMode;
     this.resetSticks();
+    const isPrancha = nextMode === 'prancha';
+    if (!isPrancha) { const pr = this.G && this.G.nov && this.G.nov.get && this.G.nov.get('prancha517'); if (pr) pr.nitroHeld = false; if (this.btnNitro) this.btnNitro.classList.remove('on'); }
+    if (typeof document !== 'undefined') document.body.classList.toggle('ds534-prancha', isPrancha);
+    if (this.root) this.root.classList.toggle('prancha', isPrancha);
 
     if (!this.root) return;
     if (!nextMode) {
@@ -285,14 +316,15 @@ export class DualStick534 {
     const isPara = nextMode === 'parachute';
     const isGlider = nextMode === 'glider';
 
-    this.stickL.lbl.textContent = isHeli ? 'Frente · Lateral' : isPara ? 'Avançar · Frear' : isGlider ? 'Planeio · Freio' : 'Potência · Ajuste';
-    this.stickR.lbl.textContent = isHeli ? 'Giro · Altitude' : isPara ? 'Direção · Curva' : 'Direção · Altura';
+    this.stickL.lbl.textContent = isPrancha ? 'Pilotar · Direção' : isHeli ? 'Frente · Lateral' : isPara ? 'Avançar · Frear' : isGlider ? 'Planeio · Freio' : 'Potência · Ajuste';
+    this.stickR.lbl.textContent = isPrancha ? '▲ Subir · ▼ Descer' : isHeli ? 'Giro · Altitude' : isPara ? 'Direção · Curva' : 'Direção · Altura';
 
     this.btnTurbo.hidden = !isPlane526;
     this.btnSmoke.hidden = !(isPlane526 || isPlane523);
     this.btnHover.hidden = !isHeli;
     this.btnThermal.hidden = !isGlider;
-    this.btnExit.textContent = isPara ? '↩ Soltar / Pousar' : isGlider ? '↩ Pousar' : '↩ Sair';
+    this.btnNitro.hidden = !isPrancha;
+    this.btnExit.textContent = isPrancha ? '🛹 Descer' : isPara ? '↩ Soltar / Pousar' : isGlider ? '↩ Pousar' : '↩ Sair';
     this.btnExit.hidden = false;
 
     this.btnLoop.hidden = !(isPlane526 || isPlane523);
@@ -337,6 +369,7 @@ export class DualStick534 {
   _onExit() {
     const nov = this.G && this.G.nov;
     if (!nov) return;
+    if (this.mode === 'prancha') { const pr = nov.get('prancha517'); if (pr && pr.set) pr.set(false); return; }
     if (this.mode === 'parachute' || this.mode === 'glider') {
       const v535 = nov.get('voo535');
       if (v535 && v535.exitFlight) v535.exitFlight(true);
@@ -361,6 +394,16 @@ export class DualStick534 {
     if (!m) return;
 
     const nov = this.G && this.G.nov;
+    if (m === 'prancha') {
+      const pr = nov.get('prancha517');
+      if (pr) {
+        const c = Math.max(0, Math.min(1, pr.nitro || 0));
+        this.nitroBar.style.transform = 'scaleX(' + c.toFixed(3) + ')';
+        this.btnNitro.classList.toggle('vazio', !!pr._nitroLock);
+        this.btnNitro.setAttribute('aria-label', 'Nitro ' + Math.round(c * 100) + '%');
+      }
+      return;
+    }
     if (m === 'plane526') {
       const av = nov.get('avioes526');
       if (av && av.race && av.race.player) {
