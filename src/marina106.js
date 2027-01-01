@@ -476,7 +476,7 @@ export class Marina106 {
       this.bar.style.top = top + 'px'; this.bar.style.right = right + 'px';
       if (this.hudM && !this.hudM.hidden) { const pr = this.hudM.getBoundingClientRect(); let pt = 62; // painel da prova: abaixo de tudo que está no alto e cruza a mesma faixa
         for (const e of document.querySelectorAll('button, #topBar, #topR, #mapw')) { if (e === this.hudM || this.hudM.contains(e) || this.bar.contains(e) || !e.offsetParent) continue; const q = e.getBoundingClientRect(); if (q.width < 3 || q.height < 3 || q.top > H * 0.3 || q.right < pr.left || q.left > pr.right) continue; pt = Math.max(pt, Math.round(q.bottom + 6)); }
-        this.hudM.style.top = Math.min(pt, Math.round(H * 0.4)) + 'px'; } }
+        if (document.body.classList.contains('touch')) { this.hudM.style.top = 'auto'; this.hudM.style.bottom = Math.round(H * 0.3) + 'px'; } else { this.hudM.style.bottom = ''; this.hudM.style.top = Math.min(pt, Math.round(H * 0.4)) + 'px'; } } }
     const G = this.G, p = G.player; if (!p || !camera) return;
     const cx = camera.position.x, cz = camera.position.z, dm = Math.hypot(cx - (-150), cz - this.z);
     if (!this.built) { if (dm < 520 || (p.vehicle && p.vehicle.m106)) this.build(); if (!this.built) return; }
