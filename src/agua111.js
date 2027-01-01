@@ -9,13 +9,12 @@ import { WATER_Y } from './world.js';
 const SPRAY_N = 420, WAKE_N = 190, TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-function foamTex() {
+function foamTex() { // espuma: aglomerados de bolhas brancas suaves, mais densos no centro
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(0.55, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  x.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 70; i++) { const a = rnd() * TAU, d = rnd() * 26; x.fillStyle = 'rgba(0,0,0,' + (0.25 + rnd() * 0.5).toFixed(2) + ')'; x.beginPath(); x.arc(32 + Math.cos(a) * d, 32 + Math.sin(a) * d, 1 + rnd() * 3.2, 0, TAU); x.fill(); }
+  for (let i = 0; i < 140; i++) { const a = rnd() * TAU, d = Math.pow(rnd(), 0.7) * 27, r = 1.5 + rnd() * 4.5, px = 32 + Math.cos(a) * d, py = 32 + Math.sin(a) * d;
+    const g = x.createRadialGradient(px, py, 0, px, py, r); const al = (0.5 - d / 60) * (0.5 + rnd() * 0.5); g.addColorStop(0, 'rgba(255,255,255,' + al.toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -37,7 +36,7 @@ export class Agua111 {
       transparent: true, depthWrite: false,
       uniforms: { uPx: { value: 600 }, uCol: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: 'attribute float aLife; attribute float aSize; uniform float uPx; varying float vA; void main(){ vA = aLife; vec4 mv = modelViewMatrix*vec4(position,1.); gl_PointSize = aLife > 0.001 ? clamp(aSize*uPx/max(-mv.z,0.5), 1., 96.) : 0.; gl_Position = projectionMatrix*mv; }',
-      fragmentShader: 'uniform vec3 uCol; varying float vA; void main(){ vec2 q = gl_PointCoord-0.5; float d = length(q); if (d > 0.5) discard; float a = vA*smoothstep(0.5,0.12,d); gl_FragColor = vec4(uCol*(0.86+0.14*(1.-d*2.)), a*0.8); }',
+      fragmentShader: 'uniform vec3 uCol; varying float vA; void main(){ vec2 q = gl_PointCoord-0.5; float d = length(q); if (d > 0.5) discard; float a = vA*smoothstep(0.5,0.12,d); gl_FragColor = vec4(uCol*(0.86+0.14*(1.-d*2.)), a*0.62); }',
     });
     this.points = new THREE.Points(pg, this.pm); this.points.frustumCulled = false; this.points.renderOrder = 3; this.points.visible = false; this.points.name = 'agua111Spray';
     this.points.userData.noLote98 = true;
@@ -70,7 +69,7 @@ export class Agua111 {
     this.wx[i] = x; this.wz[i] = z; this.wvx[i] = vx; this.wvz[i] = vz; this.wr[i] = rot; this.wa[i] = 0; this.wl[i] = life; this.ws0[i] = s0; this.ws1[i] = s1; this.we[i] = elong; this.wk[i] = bright;
     this.stat.wakeSpawn++;
   }
-  _burst(x, z, y, n, spd, size) { for (let j = 0; j < n; j++) { const a = this._r() * TAU, s = spd * (0.4 + this._r() * 0.8); this.spray(x + Math.cos(a) * 0.6, y, z + Math.sin(a) * 0.6, Math.cos(a) * s, 2.5 + this._r() * spd * 0.7, Math.sin(a) * s, 0.8 + this._r() * 0.6, size * (0.6 + this._r() * 0.8)); } }
+  _burst(x, z, y, n, spd, size) { for (let j = 0; j < n; j++) { const a = this._r() * TAU, s = spd * (0.4 + this._r() * 0.8); this.spray(x + Math.cos(a) * 0.6, y, z + Math.sin(a) * 0.6, Math.cos(a) * s, 2.5 + this._r() * spd * 0.7, Math.sin(a) * s, 0.8 + this._r() * 0.6, size * (0.4 + this._r() * 0.6)); } }
 
   // ------------------------------------------------------------------ casco do barco (iate / lancha / jet ski)
   _boat(v, dt, t) {
@@ -79,7 +78,7 @@ export class Agua111 {
     const x = v.x, z = v.z, hl = L * 0.45, wl = Wd * 0.5;
     const y0 = waveH(x, z, t), hB = waveH(x + fx * hl, z + fz * hl, t), hS = waveH(x - fx * hl, z - fz * hl, t), hP = waveH(x + rx * wl, z + rz * wl, t), hR = waveH(x - rx * wl, z - rz * wl, t);
     const spd = Math.hypot(v.vx || 0, v.vz || 0), vf = v.vf != null ? v.vf : spd;
-    const ex = clamp(9 / L, 0.8, 2.6); // casco pequeno sente mais as ondas; iate grande "filtra"
+    const ex = clamp(14 / L, 0.45, 2.6); // casco pequeno sente mais as ondas; iate grande "filtra"
     const wn = TAU / (0.8 + L * 0.055), ze = 0.32; // frequência natural menor no casco grande
     const pitchT = -(hB - hS) / (hl * 2) * ex * 2.2, rollT = (hP - hR) / Wd * ex * 1.1 + (v.steer || 0) * Math.min(Math.abs(vf), 15) * (small ? 0.02 : 0.008);
     // batida: a proa sobe rápido numa crista quando está rápido → pancada (nariz sobe e desce com força)
@@ -100,8 +99,8 @@ export class Agua111 {
     this.rv += ((rollT - this.roll) * wn * wn - 2 * ze * wn * this.rv) * dt; this.roll += this.rv * dt;
     const heT = ((hB + hS + hP + hR) * 0.25 - y0) * 0.8; // casco longo = média das ondas
     this.hv += ((heT - this.heave) * wn * wn - 2 * ze * wn * this.hv) * dt; this.heave += this.hv * dt;
-    this.pitch = clamp(this.pitch, -0.35, 0.35); this.roll = clamp(this.roll, -0.3, 0.3); this.heave = clamp(this.heave, -0.6, 0.6);
-    const squat = Math.min(Math.abs(vf), 22) * (small ? 0.007 : 0.005); // planeio: proa sobe com a velocidade
+    this.pitch = clamp(this.pitch, small ? -0.2 : -0.3, small ? 0.2 : 0.3); this.roll = clamp(this.roll, -0.28, 0.28); this.heave = clamp(this.heave, -0.6, 0.6);
+    const squat = Math.min(Math.abs(vf), 22) * (small ? 0.004 : 0.005); // planeio: proa sobe com a velocidade
     const jp = jy > 0 ? -clamp((v.jvy || 0) * 0.03, -0.25, 0.25) : 0;
     v.pitch = this.pitch - squat + jp; v.roll = this.roll;
     if (v.body) v.body.rotation.set(v.pitch, 0, v.roll);
@@ -123,16 +122,16 @@ export class Agua111 {
     // spray da proa (lados)
     if (spd > 5 && jy < 0.3) {
       this.sprayAcc += dt * (spd - 5) * (small ? 5 : 2.5 + Wd * 0.9);
-      const bx = x + fx * L * (small ? 0.2 : 0.36), bz = z + fz * L * (small ? 0.2 : 0.36), sz0 = small ? 0.32 : 0.3 + L * 0.012;
+      const bx = x + fx * L * (small ? 0.2 : 0.36), bz = z + fz * L * (small ? 0.2 : 0.36), sz0 = small ? 0.2 : 0.2 + L * 0.008;
       while (this.sprayAcc > 1) { this.sprayAcc -= 1; const sd = this._r() < 0.5 ? -1 : 1, out = 1.5 + spd * 0.11 + this._r() * 1.5, up = 1.6 + spd * (small ? 0.12 : 0.1) * (0.5 + this._r());
         this.spray(bx + rx * wl * sd, wy + 0.25, bz + rz * wl * sd, (v.vx || 0) * 0.55 + rx * out * sd, up, (v.vz || 0) * 0.55 + rz * out * sd, 0.6 + this._r() * 0.6, sz0 * (0.6 + this._r() * 0.9)); this.stat.bow++; }
     }
     // jet ski: "rabo de galo" atrás
     if (small && spd > 4 && jy < 0.6) {
-      this.rtAcc += dt * clamp(spd / 20, 0.2, 1) * 95;
+      this.rtAcc += dt * clamp(spd / 20, 0.2, 1) * 150;
       const tx = x - fx * 1.5, tz = z - fz * 1.5;
-      while (this.rtAcc > 1) { this.rtAcc -= 1; const j = (this._r() - 0.5) * 1.4;
-        this.spray(tx + rx * j * 0.3, wy + 0.3, tz + rz * j * 0.3, (v.vx || 0) * 0.35 - fx * (2 + this._r() * 2) + rx * j, 3.5 + spd * 0.22 * (0.6 + this._r() * 0.6), (v.vz || 0) * 0.35 - fz * (2 + this._r() * 2) + rz * j, 0.8 + this._r() * 0.5, 0.35 + this._r() * 0.45); this.stat.rooster++; }
+      while (this.rtAcc > 1) { this.rtAcc -= 1; const j = (this._r() - 0.5) * 0.7;
+        this.spray(tx + rx * j * 0.3, wy + 0.3, tz + rz * j * 0.3, (v.vx || 0) * 0.35 - fx * (2 + this._r() * 2) + rx * j, 3.5 + spd * 0.22 * (0.6 + this._r() * 0.6), (v.vz || 0) * 0.35 - fz * (2 + this._r() * 2) + rz * j, 0.7 + this._r() * 0.5, 0.2 + this._r() * 0.3); this.stat.rooster++; }
     }
   }
   _resetBoat() { this.cur = null; this.pitch = this.roll = this.pv = this.rv = this.hv = this.heave = 0; this.hBp = null; this.jyP = 0; }
@@ -157,7 +156,7 @@ export class Agua111 {
     this.pAcc += dt * (spd - 2.5) * 5.5 * fade;
     while (this.pAcc > 1) { this.pAcc -= 1; const sd = this._r() < 0.5 ? -1 : 1, out = 1.2 + spd * 0.08 + this._r(), up = 1.2 + spd * 0.09 * (0.5 + this._r());
       const px = x + fx * 0.9 + rx * 1.6 * sd, pz = z + fz * 0.9 + rz * 1.6 * sd;
-      this.spray(px + rx * 0.35 * sd, wy + 0.2, pz + rz * 0.35 * sd, (A.vx || 0) * 0.45 + rx * out * sd, up, (A.vz || 0) * 0.45 + rz * out * sd, 0.55 + this._r() * 0.5, 0.35 + this._r() * 0.4); S.planeSpray++; }
+      this.spray(px + rx * 0.35 * sd, wy + 0.2, pz + rz * 0.35 * sd, (A.vx || 0) * 0.45 + rx * out * sd, up, (A.vz || 0) * 0.45 + rz * out * sd, 0.55 + this._r() * 0.5, 0.2 + this._r() * 0.25); S.planeSpray++; }
     // esteira dos dois flutuadores
     this.pDist += spd * dt;
     while (this.pDist > 1.1) { this.pDist -= 1.1; const lat = spd * 0.16 + 0.5;

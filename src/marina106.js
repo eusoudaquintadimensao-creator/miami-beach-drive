@@ -504,7 +504,7 @@ export class Marina106 {
       if (this.holo) this.holo.material.opacity = 0.35 + Math.sin(t * 2.4) * 0.12;
     }
     // cartão de embarque
-    const ny = !I && !pv && !(G.bail && G.bail.mode && G.bail.mode !== 'swim') ? this.nearYacht() : null;
+    const pr111 = G.nov && G.nov.get && G.nov.get('prancha517'); const ny = !I && !pv && !(pr111 && pr111.on) && !(G.bail && G.bail.mode && G.bail.mode !== 'swim') ? this.nearYacht() : null; // ACDM-111: na prancha não oferece embarque
     if (ny !== this.near) { this.near = ny; this.card.hidden = !ny; if (ny) this.cardT.textContent = '🛥️ ' + ny.spec.name + ' · ' + (G.touch ? 'toque em Entrar para conhecer por dentro' : 'E = entrar') + ' · ou pilote agora'; }
     // pilotando um iate da marina
     const mine = pv && pv.m106 ? pv : null;
