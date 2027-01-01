@@ -147,6 +147,7 @@ export class Plane {
     vx += ax * dt; vy += ay * dt; vz += az * dt;
     // deriva lateral morre (estabilidade direcional): velocidade horizontal se alinha ao bico
     { const fh = [Math.sin(this.h), Math.cos(this.h)]; const along = vx * fh[0] + vz * fh[1], side = vx * fh[1] - vz * fh[0]; const ns = side * Math.exp(-dt * (onS ? 4 : 2.2)); vx = fh[0] * along + fh[1] * ns; vz = fh[1] * along - fh[0] * ns; }
+    if (vy > 0 && alt < 0.6 && L < G0 && baseGroundY(this.x, this.z) < WATER_Y + 0.2) vy *= Math.exp(-dt * 10); // ACDM-111: sem pulinhos na corrida sobre a água antes de ter sustentação
     if (vy < -28) vy = -28; // nunca "cai como pedra"
     this.vx = vx; this.vy = vy; this.vz = vz;
     let nx = this.x + vx * dt, nz = this.z + vz * dt, ny = this.y + vy * dt; let impact = 0;
@@ -160,7 +161,7 @@ export class Plane {
     const f2 = this.floorAt(this.x, this.z, ny);
     if (ny <= f2) {
       if (this.vy < -3.2) { impact = Math.max(impact, -this.vy); this.hardT = 1.5; }
-      ny = f2; this.vy = this.vy < -4.5 ? -this.vy * 0.25 : Math.max(0, this.vy); // pouso duro quica de leve
+      ny = f2; this.vy = baseGroundY(this.x, this.z) < WATER_Y + 0.2 ? Math.max(0, this.vy) : this.vy < -4.5 ? -this.vy * 0.25 : Math.max(0, this.vy); // ACDM-111: na água não quica // pouso duro quica de leve
       if (Math.abs(this.roll) > 0.05) this.roll *= 0.8;
     }
     this.y = ny; this.air = this.y - f2 > 0.4; this.maxAlt = Math.max(this.maxAlt, this.y - f2);

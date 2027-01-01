@@ -44,7 +44,8 @@ export class Prancha517 {
     this.nitro = 1;          // carga do nitro 0..1 (recarrega sozinha)
     this.nitroHeld = false;  // botão 🔥 Nitro segurado (analógicos do celular)
     this.nitroOn = false;
-    this._nitroLock = false; // esvaziou: espera recarregar 30% antes de usar de novo
+    this._nitroLock = false; // ACDM-111: acabou → espera a recarga completa (~25 s)
+    this._nitroEdge = false; this.NITRO_DUR = 30; this.NITRO_RECHARGE = 25;
     this._nitroCool = 0;
     this._nitroK = 0;        // 0..1 suavizado (chama azul, FOV)
     this._snd = null;
@@ -124,8 +125,8 @@ export class Prancha517 {
     // NITRO: jato azul-branco longo + diamantes de choque (mesmo visual das chamas azuis do nitro dos carros)
     const ng = this.nitroGroup = new THREE.Group();
     ng.visible = false;
-    this.nitroOuter = mkCone(0.2, 2.6, 0x2f7bff, 0.55);
-    this.nitroCore = mkCone(0.1, 2.0, 0xcff4ff, 0.95);
+    this.nitroOuter = mkCone(0.2, 2.6, 0xff5a14, 0.55); // ACDM-111: fogo
+    this.nitroCore = mkCone(0.1, 2.0, 0xffe7a6, 0.95);
     const dGeo = new THREE.SphereGeometry(0.1, 8, 6);
     const dMat = fMat(0x9fe2ff, 0.9);
     this.nitroDiam = new THREE.InstancedMesh(dGeo, dMat, 4);
@@ -204,6 +205,7 @@ export class Prancha517 {
       const tg = e.target;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
       if (e.code === 'KeyU' && !e.repeat) this.toggle();
+      if (this.on && !e.repeat && (e.code === 'KeyN' || e.code === 'ShiftLeft' || e.code === 'ShiftRight')) this.toggleNitro(); // ACDM-111: um toque liga/desliga
       if (this.on && (e.code === 'PageUp' || e.code === 'PageDown')) e.preventDefault();
     };
     this._onKU = (e) => { this._keys.delete(e.code); };
@@ -211,6 +213,20 @@ export class Prancha517 {
     addEventListener('keydown', this._onKD);
     addEventListener('keyup', this._onKU);
     addEventListener('blur', this._onBlur);
+  }
+
+  // ACDM-111: liga/desliga o nitro automático (30 s sozinho com a carga cheia)
+  toggleNitro(force) {
+    if (!this.on) return false;
+    const want = force == null ? !this.nitroOn : !!force;
+    if (want === this.nitroOn) return this.nitroOn;
+    if (want) {
+      if (this._nitroLock || this.nitro < 0.03) { if (this.G.ui) this.G.ui.toast('⏳ Nitro recarregando · ' + Math.ceil((1 - this.nitro) * this.NITRO_RECHARGE) + ' s', 1200); return false; }
+      try { if (this.G.audio && this.G.audio.init) this.G.audio.init(); } catch (e) { }
+      this.nitroOn = true; this._sndSet(true);
+      if (this.G.ui) this.G.ui.toast('🔥 Nitro ligado · ' + Math.round(this.nitro * this.NITRO_DUR) + ' s sozinho · toque de novo para desligar', 1800);
+    } else { this.nitroOn = false; this._sndSet(false); }
+    return this.nitroOn;
   }
 
   setSprint(v) {
@@ -264,7 +280,7 @@ export class Prancha517 {
       p.vy = 0; p.grounded = false; p.swim = false; p.inWater = false; p.wade = 0;
       this.board.visible = true;
       this._syncBoard(0, 0, false);
-      if (!silent && G.ui) G.ui.toast(document.body.classList.contains('touch') ? '🛹 Prancha voadora · analógico esquerdo pilota · direito sobe/desce · 🔥 Nitro' : '🛹 Prancha voadora · Espaço/PgUp sobe · C/PgDn desce · Shift ou N = 🔥 Nitro · U descer', 3000);
+      if (!silent && G.ui) G.ui.toast(document.body.classList.contains('touch') ? '🛹 Prancha voadora · analógico esquerdo pilota · direito sobe/desce · 🔥 Nitro: um toque = 30 s' : '🛹 Prancha voadora · Espaço/PgUp sobe · C/PgDn desce · Shift ou N = 🔥 Nitro 30 s (um toque) · U descer', 3000);
     } else {
       this.on = false;
       this.holdUp = false; this.holdDown = false; this.nitroHeld = false; this.nitroOn = false; this._nitroK = 0;
@@ -486,17 +502,18 @@ export class Prancha517 {
     const down = this.holdDown || hasK('KeyC') || hasK('PageDown') || hasK('ControlLeft') || hasK('ControlRight') || !!(input && input.down);
     const vUp = up || vAx > 0.2, vDn = down || vAx < -0.2;
 
-    // NITRO com carga: Shift / N / botão 🔥 (segurar). Esvaziou → trava até recarregar 30%.
-    const want = this.nitroHeld || hasK('ShiftLeft') || hasK('ShiftRight') || hasK('KeyN') || !!(input && input.nitro);
-    if (this._nitroLock && this.nitro >= 0.3) this._nitroLock = false;
-    const nitroOn = want && !this._nitroLock && this.nitro > 0.01;
+    // ACDM-111 (t632u): NITRO automático — um toque (🔥 / N / Shift) liga por ~30 s sozinho (polegares livres);
+    // toque de novo desliga; acabou → recarga ~25 s mostrada no botão.
+    const edgeIn = this.nitroHeld || !!(input && input.nitro);
+    if (edgeIn && !this._nitroEdge) this.toggleNitro();
+    this._nitroEdge = edgeIn;
+    let nitroOn = this.nitroOn;
     if (nitroOn) {
-      this.nitro = Math.max(0, this.nitro - dt / 3.6); // ~3,6 s de nitro com a carga cheia
-      this._nitroCool = 0.7;
-      if (this.nitro <= 0.01) { this._nitroLock = true; if (this.G.ui) this.G.ui.toast('🔥 Nitro vazio · recarregando…', 1400); }
+      this.nitro = Math.max(0, this.nitro - dt / this.NITRO_DUR);
+      if (this.nitro <= 0.001) { this.nitro = 0; this._nitroLock = true; nitroOn = false; if (this.G.ui) this.G.ui.toast('🔥 Nitro acabou · recarregando (~' + this.NITRO_RECHARGE + ' s)', 1800); }
     } else {
-      this._nitroCool = Math.max(0, this._nitroCool - dt);
-      if (this._nitroCool <= 0) this.nitro = Math.min(1, this.nitro + dt / 8); // recarga cheia em ~8 s
+      this.nitro = Math.min(1, this.nitro + dt / this.NITRO_RECHARGE);
+      if (this._nitroLock && this.nitro >= 0.999) { this.nitro = 1; this._nitroLock = false; if (this.G.ui) this.G.ui.toast('🔥 Nitro pronto! Um toque liga por 30 s', 1600); }
     }
     if (nitroOn !== this.nitroOn) { this.nitroOn = nitroOn; this._sndSet(nitroOn); }
     this._nitroK = lerp(this._nitroK, nitroOn ? 1 : 0, Math.min(1, dt * (nitroOn ? 9 : 4)));
@@ -533,7 +550,7 @@ export class Prancha517 {
     {
       const floor0 = this._floor(p.x, p.z, p.y);
       const u0 = this._under(p.x, p.z, p.y);
-      const vyT = Math.abs(vAx) > 0.05 ? vAx * (vAx > 0 ? 11 : 12) : up ? (turbo ? 13 : 10) : down ? -12 : 0;
+      const vyT = Math.abs(vAx) > 0.05 ? vAx * (vAx > 0 ? 16 : 12) : up ? (turbo ? 19 : 15) : down ? -12 : 0; // ACDM-111: sobe ~50% mais rápido
       p.vy = lerp(p.vy || 0, vyT, Math.min(1, dt * (vyT < 0 ? 18 : 10)));
       p.y = clamp(p.y + p.vy * dt, floor0 + 1.05, u0 != null ? Math.max(floor0 + 1.05, u0 - 1.9) : floor0 + 45);
     }
@@ -710,6 +727,9 @@ export class Prancha517 {
       speed: Math.round(this.speed * 10) / 10,
       nitro: Math.round(this.nitro * 100) / 100,
       nitroOn: this.nitroOn,
+      nitroLeft: this.nitroOn ? Math.round(this.nitro * this.NITRO_DUR * 10) / 10 : 0,
+      nitroLock: !!this._nitroLock,
+      vy: p ? Math.round((p.vy || 0) * 100) / 100 : 0,
       nitroVisible: !!(this.nitroGroup && this.nitroGroup.visible && this.board && this.board.visible),
       y: p ? Math.round(p.y * 100) / 100 : 0,
     };

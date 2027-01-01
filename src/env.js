@@ -31,7 +31,7 @@ export const WAVES = [[0.035, 0.24, 1.0, 0.25, 0.55], [0.06, 0.13, 1.6, -0.6, 0.
 export function waveH(x, z, t) {
   let y = 0; const damp = x > 330 && x < SHORE_X + 60 ? clamp((x - SHORE_X + 10) / 70, 0.15, 1) : 1;
   for (const [k, a, s, dx, dz] of WAVES) { const l = Math.hypot(dx, dz); y += Math.sin((x * dx + z * dz) / l * k * 6.283 + t * s) * a; }
-  return y * damp * 0.6;
+  return y * damp * 0.82; // ACDM-111
 }
 
 export function createEnv(scene, renderer, Q) {
@@ -114,7 +114,7 @@ export function createEnv(scene, renderer, Q) {
       #include <fog_pars_vertex>
       void main(){ vec4 w = modelMatrix*vec4(position,1.); float damp = (w.x>330. && w.x<uShore+60.) ? clamp((w.x-uShore+10.)/70.,0.15,1.) : 1.; float y=0.;
         for(int i=0;i<4;i++){ y += sin(mod(dot(w.xz,uWd[i])*uWv[i].x, 1.)*6.2831853 + uPh[i])*uWv[i].y; }
-        w.y += clamp(y,-0.6,0.6)*damp*0.6; /* nunca sobe acima do chão */ vW = w.xyz; vDamp = damp; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;
+        w.y += clamp(y,-0.6,0.6)*damp*0.82; /* ACDM-111: ondas mais visíveis (igual ao waveH) */ /* nunca sobe acima do chão */ vW = w.xyz; vDamp = damp; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: `uniform float uT, uNight, uRain, uShore, uY, uDetail, uTa, uTb, uTf, uTn; uniform vec4 uPh; uniform vec3 uSun, uSunCol, uHor, uZen; uniform vec4 uWv[4]; uniform vec2 uWd[4]; varying vec3 vW; varying float vDamp;
@@ -148,6 +148,9 @@ export function createEnv(scene, renderer, Q) {
           col += vec3(0.02,0.42,0.36)*crest*crest*day*0.22*(1.-fres)*(0.4+0.6*(1.-depth));
           if (depth < 0.7) { vec2 cp = mod(vW.xz, 1000.)*0.42; float c1 = nz(cp + vec2(uTn*0.55, uTn*0.2)), c2 = nz(cp*1.6 - vec2(uTn*0.3, uTn*0.5));
             float ca = pow(1. - abs(c1 - c2), 9.); col += vec3(0.55,0.95,0.85)*ca*0.2*(1. - depth/0.7)*day*(1.-fres)*(1.-uRain); } }
+        { float hh=0.; for(int i=0;i<4;i++){ hh += sin(mod(dot(vW.xz,uWd[i])*uWv[i].x, 1.)*6.2831853 + uPh[i])*uWv[i].y; } /* ACDM-111: cristas claras com espuma, cavados mais escuros */
+          float wc = smoothstep(0.24,0.48,hh)*vDamp*smoothstep(0.35,0.75,nz(mod(vW.xz,1000.)*0.55+uTn*0.25));
+          col *= 0.86 + 0.26*clamp(hh*1.5+0.5,0.,1.); col = mix(col, vec3(0.93,0.97,1.)*(0.35+0.65*max(uSun.y+0.2,0.25)), clamp(wc*0.6,0.,0.6)); }
         // espuma na arrebentação
         if (vW.x > 330.) { float d = vW.x - uShore; float f = smoothstep(14.,0.,d)*smoothstep(-6.,2.,d); float lines = smoothstep(0.55,1.,sin(d*0.55 - uTf + nz(mod(vW.xz, 1000.)*0.1)*3.)*0.5+0.5);
           float fo = clamp(f*(0.55+lines*0.8)*nz(mod(vW.xz, 1000.)*0.8+uTn*0.3)*1.6,0.,1.); col = mix(col, vec3(0.95)*(0.4+0.6*max(uSun.y+0.2,0.25)), fo); }

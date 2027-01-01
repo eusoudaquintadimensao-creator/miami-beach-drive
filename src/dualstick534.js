@@ -51,6 +51,8 @@ export class DualStick534 {
       '#ds534Root.prancha .ds534Btn{min-height:46px;min-width:46px;font-size:13px}',
       '#ds534BtnNitro{position:relative;min-width:76px!important;min-height:56px!important;padding:6px 12px 12px!important;overflow:hidden;touch-action:none}',
       '#ds534BtnNitro.vazio{filter:grayscale(.7);opacity:.75}',
+      '.ds534Ring{position:absolute;inset:2px;border-radius:999px;pointer-events:none;background:conic-gradient(var(--rc,#ffd36b) calc(var(--p,1)*360deg),rgba(255,255,255,.14) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}',
+      '.ds534Ring.on{--rc:#fff27a}.ds534Ring.rec{--rc:#29f0ff}#ds534BtnNitro.on{box-shadow:0 0 16px #ff7b1c,0 4px 14px rgba(0,0,0,.42)}',
       '.ds534Charge{position:absolute;left:8px;right:8px;bottom:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.22);pointer-events:none}',
       '.ds534Charge i{display:block;height:100%;width:100%;border-radius:3px;background:linear-gradient(90deg,#29f0ff,#e8fbff);transform-origin:left center}',
       '#ds534Root.prancha #ds534StickR .ds534Tick.w,#ds534Root.prancha #ds534StickR .ds534Tick.e,#ds534Root.prancha #ds534StickR .ds534CrossH{display:none}',
@@ -215,9 +217,10 @@ export class DualStick534 {
     const chg = makeEl('span', 'ds534Charge');
     chg.appendChild(this.nitroBar);
     this.btnNitro.appendChild(chg);
+    this.nitroRing = makeEl('span', 'ds534Ring'); this.btnNitro.appendChild(this.nitroRing); // ACDM-111: anel de contagem
     const prn = () => this.G && this.G.nov && this.G.nov.get && this.G.nov.get('prancha517');
-    this.btnNitro.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { this.btnNitro.setPointerCapture(e.pointerId); } catch (_) {} if (this.G && this.G.audio && this.G.audio.init) this.G.audio.init(); const p = prn(); if (p) p.nitroHeld = true; this.btnNitro.classList.add('on'); });
-    const nOff = () => { const p = prn(); if (p) p.nitroHeld = false; this.btnNitro.classList.remove('on'); };
+    this.btnNitro.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { this.btnNitro.setPointerCapture(e.pointerId); } catch (_) {} if (this.G && this.G.audio && this.G.audio.init) this.G.audio.init(); const p = prn(); if (p && p.toggleNitro) p.toggleNitro(); }); // ACDM-111: um toque liga/desliga (não precisa segurar)
+    const nOff = () => { };
     this.btnNitro.addEventListener('pointerup', nOff);
     this.btnNitro.addEventListener('pointercancel', nOff);
     this.btnNitro.addEventListener('lostpointercapture', nOff);
@@ -400,6 +403,12 @@ export class DualStick534 {
         const c = Math.max(0, Math.min(1, pr.nitro || 0));
         this.nitroBar.style.transform = 'scaleX(' + c.toFixed(3) + ')';
         this.btnNitro.classList.toggle('vazio', !!pr._nitroLock);
+        { const on = !!pr.nitroOn, lock = !!pr._nitroLock; this.btnNitro.classList.toggle('on', on); // ACDM-111: contagem 30 s / recarga
+          const secs = on ? Math.ceil(c * (pr.NITRO_DUR || 30)) : lock ? Math.ceil((1 - c) * (pr.NITRO_RECHARGE || 25)) : 0;
+          const lab = on ? '🔥 ' + secs + ' s' : lock ? '⏳ ' + secs + ' s' : '🔥 Nitro';
+          if (this._nLab !== lab) { this._nLab = lab; const tn = this.btnNitro.firstChild; if (tn && tn.nodeType === 3) tn.nodeValue = lab; }
+          const st = on ? 1 : lock ? 2 : 0;
+          if (this.nitroRing && (Math.abs((this._nRing == null ? -1 : this._nRing) - c) > 0.004 || this._nRingS !== st)) { this._nRing = c; this._nRingS = st; this.nitroRing.style.setProperty('--p', c.toFixed(3)); this.nitroRing.className = 'ds534Ring' + (on ? ' on' : lock ? ' rec' : ''); } }
         this.btnNitro.setAttribute('aria-label', 'Nitro ' + Math.round(c * 100) + '%');
       }
       return;
