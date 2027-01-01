@@ -468,7 +468,8 @@ export class Marina106 {
   update(dt, t, camera) {
     this._barT = (this._barT || 0) - dt; if (this._barT <= 0 && this.bar) { this._barT = 0.5; // não cobre a coluna dos olhos (#edgeCol)
       const ec = document.getElementById('edgeCol'); let top = Math.round(innerHeight * 0.38); if (ec) { const r = ec.getBoundingClientRect(); if (r.height && r.right > innerWidth - 120) top = Math.max(top, Math.round(r.bottom + 8)); }
-      const bh = this.bar.offsetHeight || 0; if (top + bh > innerHeight - 90) top = Math.max(60, innerHeight - 90 - bh); this.bar.style.top = top + 'px'; }
+      const bh = this.bar.offsetHeight || 0; let right = 10; if (top + bh > innerHeight - 70) { top = Math.max(60, Math.round((innerHeight - bh) / 2)); if (ec) { const r = ec.getBoundingClientRect(); if (r.height && r.right > innerWidth - 120) right = Math.round(innerWidth - r.left + 8); } }
+      this.bar.style.top = top + 'px'; this.bar.style.right = right + 'px'; }
     const G = this.G, p = G.player; if (!p || !camera) return;
     const cx = camera.position.x, cz = camera.position.z, dm = Math.hypot(cx - (-150), cz - this.z);
     if (!this.built) { if (dm < 520 || (p.vehicle && p.vehicle.m106)) this.build(); if (!this.built) return; }
