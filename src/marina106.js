@@ -221,10 +221,10 @@ export class Marina106 {
     // vagas: lado norte (+z) e sul (-z), a partir do leste do viaduto
     const cur = { 1: M.slot0, '-1': M.slot0 };
     for (const d of YACHTS) { const cx = cur[d.side] + d.len / 2; cur[d.side] += d.len + M.gap; d.bx = cx; d.bz = this.z + d.side * (M.w / 2 + 1.3 + d.w / 2); d.bh = Math.PI / 2; }
-    this.slalom = []; for (let k = 0; k < 10; k++) this.slalom.push([k % 2 ? -92 : -150, this.z + 45 + k * 13.5]);
+    this.slalom = []; for (let k = 0; k < 10; k++) this.slalom.push([k % 2 ? -18 : -66, this.z + 72 + k * 11]); // água aberta a nordeste do píer, longe da ponta em T e das vagas
     this.route = [[-15, this.z - 40], [60, this.z - 100], [250, this.z - 100], [400, this.z - 95], [470, this.z + 60]];
     this.photos = [{ x: -175, z: this.z - 55, n: 'a Mega Torre vista do mar' }, { x: -20, z: this.z - 110, n: 'o viaduto da Linha Panorâmica' }, { x: 200, z: this.z - 100, n: 'a ponta sul da ilha' }, { x: 440, z: this.z - 60, n: 'a praia ao pôr do sol' }];
-    this.missionStart = [M.x1 + 22, this.z];
+    this.missionStart = [-5, this.z + 38];
     HOOKS.map.push((g, X, Z) => { g.save(); g.fillStyle = this.neon ? '#29f0ff' : '#d9a93a'; g.fillRect(X(M.x0), Z(z0), (M.x1 - M.x0) * (X(1) - X(0)), Math.max(2, M.w * (X(1) - X(0)))); g.font = '15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000b'; g.beginPath(); g.arc(X(-150), Z(this.z - 24), 10, 0, 7); g.fill(); g.fillText('🛥️', X(-150), Z(this.z - 24) + 1); g.restore(); });
     this._ui(); this._hookDrive();
   }
@@ -250,7 +250,7 @@ export class Marina106 {
     bIn.addEventListener('click', (e) => { e.stopPropagation(); if (this.near) this.board(this.near, 'in'); }); bGo.addEventListener('click', (e) => { e.stopPropagation(); if (this.near) this.board(this.near, 'go'); });
     row.append(bIn, bGo); card.append(this.cardT, row); stop(card); document.body.appendChild(card);
     // botões de bordo (anel de bordas do hud96 no celular)
-    const bar = this.bar = el('div', 'i106Bar'); hud.appendChild(bar);
+    const bar = this.bar = el('div', 'i106Bar'); document.body.appendChild(bar); this._hud = hud; // fora do #hud: posição própria, sem o anel do hud96
     const mk = (id, ic, tx, fn) => { const b = el('button', id); b.type = 'button'; b.hidden = true; const i = el('b', null, null, ic); b.append(i, document.createTextNode(tx)); b.title = tx; b.setAttribute('aria-label', tx); b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }); stop(b); bar.appendChild(b); return b; };
     this.bAnc = mk('i106Anc', '⚓', 'Âncora', () => this.toggleAnchor());
     this.bDoc = mk('i106Doca', '🅿️', 'Atracar', () => this.autoDock());
@@ -467,9 +467,16 @@ export class Marina106 {
   // ---------------------------------------------------------------- por quadro
   update(dt, t, camera) {
     this._barT = (this._barT || 0) - dt; if (this._barT <= 0 && this.bar) { this._barT = 0.5; // não cobre a coluna dos olhos (#edgeCol)
-      let ec = null; for (const id of ['o99col', 'edgeCol']) { const e = document.getElementById(id); if (!e) continue; const r = e.getBoundingClientRect(); if (r.height && r.right > innerWidth - 120 && (!ec || r.bottom > ec.getBoundingClientRect().bottom)) ec = e; } let top = Math.round(innerHeight * 0.38); if (ec) { const r = ec.getBoundingClientRect(); if (r.height && r.right > innerWidth - 120) top = Math.max(top, Math.round(r.bottom + 8)); }
-      const bh = this.bar.offsetHeight || 0; let right = 10; if (top + bh > innerHeight - 70) { top = Math.max(60, Math.round((innerHeight - bh) / 2)); if (ec) { const r = ec.getBoundingClientRect(); if (r.height && r.right > innerWidth - 120) right = Math.round(innerWidth - r.left + 8); } }
-      this.bar.style.top = top + 'px'; this.bar.style.right = right + 'px'; }
+      const W = innerWidth, H = innerHeight, hudOff = !this._hud || this._hud.hidden || getComputedStyle(this._hud).display === 'none'; this.bar.style.display = hudOff ? 'none' : '';
+      // obstáculos da borda direita: olhos, coluna da borda, dinheiro/vida (#topR e filhos) e qualquer barra fixa no alto à direita
+      let bot = 0, leftMost = W; for (const id of ['o99col', 'edgeCol', 'topR', 'topBar', 'bPause', 'bBack']) { const e = document.getElementById(id); if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.height < 2 || r.width < 2 || r.right < W - 140) continue; bot = Math.max(bot, r.bottom); leftMost = Math.min(leftMost, r.left); }
+      for (const e of document.querySelectorAll('#topR *, #hud > div')) { if (e === this.bar || e.contains(this.bar)) continue; const r = e.getBoundingClientRect(); if (r.height < 2 || r.width < 2 || r.width > 260 || r.top > H * 0.3 || r.right < W - 140 || getComputedStyle(e).position !== 'fixed' && !e.closest('#topR')) continue; bot = Math.max(bot, r.bottom); }
+      const bh = this.bar.offsetHeight || 0, limit = H * (document.body.classList.contains('touch') ? 0.62 : 0.86); let top = Math.max(Math.round(H * 0.3), Math.round(bot + 10)), right = 10; let lim = limit; for (const id of ['drvBrake', 'drvRev', 'drvCruise', 'drvRight', 'drvBeam', 'drivePad', 'stick', 'drvWheel']) { const e = document.getElementById(id); if (!e || !e.offsetParent) continue; const q = e.getBoundingClientRect(); if (q.width > 3 && q.right > W - 200 && q.top > bot) lim = Math.min(lim, q.top - 8); } const limit2 = Math.max(lim, bot + 10 + bh) > lim ? lim : lim;
+      if (top + bh > limit2) { right = Math.round(W - Math.min(leftMost, W - 70) + 8); top = Math.max(Math.round(bot > H * 0.5 ? 60 : Math.min(bot + 10, H * 0.3)), 60); if (top + bh > limit) top = Math.max(60, Math.round(limit - bh)); }
+      this.bar.style.top = top + 'px'; this.bar.style.right = right + 'px';
+      if (this.hudM && !this.hudM.hidden) { const pr = this.hudM.getBoundingClientRect(); let pt = 62; // painel da prova: abaixo de tudo que está no alto e cruza a mesma faixa
+        for (const e of document.querySelectorAll('button, #topBar, #topR, #mapw')) { if (e === this.hudM || this.hudM.contains(e) || this.bar.contains(e) || !e.offsetParent) continue; const q = e.getBoundingClientRect(); if (q.width < 3 || q.height < 3 || q.top > H * 0.3 || q.right < pr.left || q.left > pr.right) continue; pt = Math.max(pt, Math.round(q.bottom + 6)); }
+        this.hudM.style.top = Math.min(pt, Math.round(H * 0.4)) + 'px'; } }
     const G = this.G, p = G.player; if (!p || !camera) return;
     const cx = camera.position.x, cz = camera.position.z, dm = Math.hypot(cx - (-150), cz - this.z);
     if (!this.built) { if (dm < 520 || (p.vehicle && p.vehicle.m106)) this.build(); if (!this.built) return; }
