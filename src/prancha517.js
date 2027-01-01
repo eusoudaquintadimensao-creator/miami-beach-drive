@@ -57,6 +57,7 @@ export class Prancha517 {
   _buildMesh() {
     const g = this.board = new THREE.Group();
     g.visible = false;
+    g.userData.noLote98 = true; // t620u: a prancha anda com o jogador — fora do lote98 (senão fica para trás do herói em movimento)
 
     const deckMat = new THREE.MeshStandardMaterial({
       color: IS_NEON ? 0x1b2234 : 0xf4f6fa,
@@ -438,10 +439,10 @@ export class Prancha517 {
 
   _collideBoard(pos, y, r, px, pz) {
     const rings = this._rings || [];
-    for (const g of rings) for (const b of g.boxes) { b._p517 = b.off; b.off = true; }
+    for (const g of rings) for (const b of g.boxes) { b._p517 = b.y0; b.y0 = 1e9; } // base 'no céu' = ignorada pelo collide (funciona nos dois jogos)
     let hit = null;
     try { hit = collide(pos, r, false, y, true); }
-    finally { for (const g of rings) for (const b of g.boxes) { b.off = b._p517; delete b._p517; } }
+    finally { for (const g of rings) for (const b of g.boxes) { if (b._p517 === undefined) delete b.y0; else b.y0 = b._p517; delete b._p517; } }
     for (const g of rings) {
       if (y > g.h) continue;
       const dx = pos.x - g.cx, dz = pos.z - g.cz, d = Math.hypot(dx, dz);
