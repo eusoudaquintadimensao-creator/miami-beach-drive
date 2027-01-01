@@ -46,7 +46,14 @@ const LINES = {
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 function colorize(g, hex) { const c = new THREE.Color(hex); const n = g.attributes.position.count; const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
 function prep(g, hex) { let n = g.index ? g.toNonIndexed() : g; if (n !== g) g.dispose(); for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); if (!n.attributes.normal) n.computeVertexNormals(); if (hex != null) colorize(n, hex); return n; }
-function mergeList(list) { if (!list.length) return null; const m = mergeGeometries(list, false); for (const g of list) g.dispose(); return m; }
+function mergeList(list) {
+  if (!list.length) return null;
+  const L = list.map(g => { const n = g.index ? g.toNonIndexed() : g; if (n !== g) g.dispose(); if (!n.attributes.normal) n.computeVertexNormals(); return n; });
+  const anyColor = L.some(g => g.attributes.color);
+  const common = Object.keys(L[0].attributes).filter(k => L.every(g => g.attributes[k]));
+  for (const g of L) { if (anyColor && !g.attributes.color) colorize(g, 0xffffff); for (const k of Object.keys(g.attributes)) if (!common.includes(k) && !(k === 'color' && anyColor)) g.deleteAttribute(k); for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k]; }
+  const m = mergeGeometries(L, false); for (const g of L) g.dispose(); return m;
+}
 function tube(a, b, r, seg = 6) { const d = _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const L = d.length(); const g = new THREE.CylinderGeometry(r, r, Math.max(L, 0.001), seg, 1, true); _q.setFromUnitVectors(_up, d.normalize()); g.applyQuaternion(_q); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return g; }
 function box(sx, sy, sz, x, y, z, ry = 0, rx = 0) { const g = new THREE.BoxGeometry(sx, sy, sz); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); return g; }
 // casco por seções (loft): popa em z=-L/2, proa em z=+L/2, linha d'água em y=0
@@ -298,7 +305,7 @@ export class Marina106 {
     // portal com o nome (bandeiras e canteiros)
     const gx = M.x0 - 1.2; for (const s of [-1, 1]) { B(gp.body, box(0.6, 5.6, 0.6, gx, 2.8, z + s * 3.6), neon ? 0x12161f : 0xfaf7f0); B(gp.body, new THREE.CylinderGeometry(0.8, 0.7, 0.8, 12).translate(gx - 1.4, 0.4, z + s * 4.6), 0xe8e0d0); B(gp.body, new THREE.SphereGeometry(0.9, 10, 8).translate(gx - 1.4, 1.3, z + s * 4.6), 0x2f7d3a); B(gp.chrome, new THREE.CylinderGeometry(0.05, 0.05, 7, 6).translate(gx - 3, 3.5, z + s * 6), 0); }
     B(gp.body, box(1.0, 1.3, 8.2, gx, 5.9, z), neon ? 0x12161f : 0x1b2c48);
-    const merge = (arr, mat) => { if (!arr.length) return null; const g = arr === gp.deck ? mergeGeometries(arr, false) : mergeList(arr); if (arr === gp.deck) arr.forEach(a => a.dispose()); const m = new THREE.Mesh(g, mat); m.userData.noLote98 = true; m.receiveShadow = true; return m; };
+    const merge = (arr, mat) => { if (!arr.length) return null; const g = mergeList(arr); const m = new THREE.Mesh(g, mat); m.userData.noLote98 = true; m.receiveShadow = true; return m; };
     const pg = this.pierG = new THREE.Group(); pg.name = 'marina106'; pg.userData.noLote98 = true; G.scene.add(pg);
     for (const [a, m] of [[gp.deck, mats.deck], [gp.body, mats.body], [gp.chrome, mats.chrome], [gp.glow, mats.glow]]) { const me = merge(a, m); if (me) pg.add(me); }
     // placas (nome da marina) dos dois lados do portal
@@ -459,6 +466,9 @@ export class Marina106 {
   }
   // ---------------------------------------------------------------- por quadro
   update(dt, t, camera) {
+    this._barT = (this._barT || 0) - dt; if (this._barT <= 0 && this.bar) { this._barT = 0.5; // não cobre a coluna dos olhos (#edgeCol)
+      const ec = document.getElementById('edgeCol'); let top = Math.round(innerHeight * 0.38); if (ec) { const r = ec.getBoundingClientRect(); if (r.height && r.right > innerWidth - 120) top = Math.max(top, Math.round(r.bottom + 8)); }
+      const bh = this.bar.offsetHeight || 0; if (top + bh > innerHeight - 90) top = Math.max(60, innerHeight - 90 - bh); this.bar.style.top = top + 'px'; }
     const G = this.G, p = G.player; if (!p || !camera) return;
     const cx = camera.position.x, cz = camera.position.z, dm = Math.hypot(cx - (-150), cz - this.z);
     if (!this.built) { if (dm < 520 || (p.vehicle && p.vehicle.m106)) this.build(); if (!this.built) return; }
