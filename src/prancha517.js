@@ -1,5 +1,5 @@
 // t517: Corrida a pé (Sprint: Shift / botão "🏃 Correr") + Prancha voadora com fogo na ponta traseira
-// (botão "🛹 Prancha" / tecla U, sobe até 45 m sobre terra e mar, turbo com Shift, pouso seguro em solo firme).
+// (botão "🛹 Prancha" / tecla U, sobe até 45 m sobre terra e mar — ACDM-112: teto acima do prédio mais alto, turbo com Shift, pouso seguro em solo firme).
 // t620u (ACDM-107): voa livre sobre o mar perto da Mega Torre (ignora o "muro" invisível de 40 m dos guarda-corpos da ponte/píer),
 // colisão em subpassos (sem atravessar paredes no nitro), analógicos duplos no celular (dualstick534 modo 'prancha') e NITRO com carga.
 // ACDM-112 (t633u): voo mais fluido (aceleração/curva com suavização exponencial, câmera com atraso), ⏫/⏬ subida/descida rápida
@@ -7,7 +7,7 @@
 // Carregado via lazy-load (src/t483.js) após JOGAR para manter o carregamento inicial leve (t432).
 import * as THREE from 'three';
 import { clamp, lerp, angDiff } from './util.js';
-import { BOUNDS, BOXES, WATER_Y, surfaceY, collide, walkable, rayBlock, onBridge, bayBridgeUnder } from './world.js';
+import { BOUNDS, BOXES, WATER_Y, surfaceY, collide, walkable, rayBlock, onBridge, bayBridgeUnder , groundY, baseGroundY, underBridgeY} from './world.js';
 import { TOWER_SPEC } from './torre524.js';
 import { Manobra112 } from './manobra112.js'; // ACDM-112: manobras radicais
 
@@ -501,6 +501,7 @@ export class Prancha517 {
     let hit = null;
     try { hit = collide(pos, r, false, y, true); }
     finally { for (const g of rings) for (const b of g.boxes) { if (b._p517 === undefined) delete b.y0; else b.y0 = b._p517; delete b._p517; } }
+    if (y < 16 && pos.x > 280) for (const o of this._pillars()) { if (y > o.top) continue; const dx = pos.x - o.x, dz = pos.z - o.z, rr = r + 1.15, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); pos.x = o.x + dx / d * rr; pos.z = o.z + dz / d * rr; hit = { x: dx / d, z: dz / d }; } }
     for (const g of rings) {
       if (y > g.h) continue;
       const dx = pos.x - g.cx, dz = pos.z - g.cz, d = Math.hypot(dx, dz);
@@ -518,8 +519,36 @@ export class Prancha517 {
   }
 
   // chão para a prancha: por baixo do vão alto da Ponte da Baía o chão é o mar (não o tabuleiro)
-  _under(x, z, y) { if (!onBridge(x, z)) return null; const u = bayBridgeUnder(x); return y < u ? u : null; }
-  _floor(x, z, y) { return this._under(x, z, y) != null ? WATER_Y : Math.max(surfaceY(x, z), WATER_Y); }
+  // ACDM-112: por baixo de QUALQUER ponte com vão livre (Ponte da Baía, pontes das ilhas, Ponte do Mar...): chão = mar/areia, teto = tabuleiro
+  _under(x, z, y) {
+    this._uf = null;
+    const rg = this._ringAt(x, z); if (rg && y < rg.h - 0.3) return rg.h - 0.2; // dentro do shopping de vidro (entrou pelo portal): teto = laje
+    if (onBridge(x, z)) { const u = bayBridgeUnder(x); return y < u ? u : null; }
+    const s = underBridgeY(x, z);
+    if (s != null) { const d = groundY(x, z); if (y < d - 0.2) { this._uf = s; return d - 0.45; } return null; }
+    const g = groundY(x, z);
+    if (g > WATER_Y + 5.6) { const b = baseGroundY(x, z); if (b < -0.45 && y < g - 0.2) { this._uf = b; return g - 2.6; } } // laje 1,4 m + viga dos pilares
+    return null;
+  }
+  _floor(x, z, y) { if (this._under(x, z, y) != null) return Math.max(this._uf != null ? this._uf : WATER_Y, WATER_Y); const rg = this._ringAt(x, z, 0.8); return Math.max(surfaceY(x, z), WATER_Y, this._isl(x, z), rg ? rg.h : -99); }
+  // ACDM-112: muretas/muros baixos (até 6 m acima da prancha) à frente: a prancha pula por cima em vez de parar seco
+  _lowBox(x, z, y) { let m = -99; for (const b of BOXES) { if (b.boatOnly || b.rail || b.off || b.y0 != null || b.h > y + 6 || b.h < y - 1.2) continue; if (x > b.x0 - 0.6 && x < b.x1 + 0.6 && z > b.z0 - 0.6 && z < b.z1 + 0.6 && b.h > m) m = b.h; } return m; }
+  // ACDM-112: shopping redondo de vidro na base das torres: por cima é laje (não atravessa o teto)
+  _ringAt(x, z, m = 0) { const R = this._rings; if (!R) return null; for (const g of R) { const dx = x - g.cx, dz = z - g.cz; if (dx * dx + dz * dz < (g.R + m) * (g.R + m)) return g; } return null; }
+  // ACDM-112: ilhas do mar (só visuais: mansões e palmeiras sem colisão) viram 'chão alto' para a prancha não atravessar casas e coqueiros
+  _isl(x, z) {
+    const L = this.G.ilhas && this.G.ilhas.list; if (!L) return -99; let m = -99;
+    for (const I of L) { const R = I.R, dx = x - I.x, dz = z - I.z; if (dx > R || dx < -R || dz > R || dz < -R) continue; const k = Math.hypot(dx, dz) / R; if (k < 0.97) { const h = (I.kind === 'hill' ? I.top : 1.2) + 11 * clamp((0.97 - k) / 0.17, 0, 1); if (h > m) m = h; } }
+    return m;
+  }
+  // pilares da Ponte do Mar (só visuais) viram obstáculo para quem voa por baixo dela
+  _pillars() {
+    if (this._pil) return this._pil; const out = []; const PN = this.G.ponte;
+    for (const P of PN ? [PN.loop, PN.ramp] : []) { if (!P || !P.px || !P.M) continue; for (let i = 8; i < P.M; i += 16) { const j = P.id ? P.id(i) : i, j0 = P.id ? P.id(i - 1) : Math.max(0, i - 1), j1 = P.id ? P.id(i + 1) : Math.min(P.M - 1, i + 1); let dx = P.px[j1] - P.px[j0], dz = P.pz[j1] - P.pz[j0]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; for (const sd of [-1, 1]) out.push({ x: P.px[j] - dz * 5.5 * sd, z: P.pz[j] + dx * 5.5 * sd, top: P.py[j] - 1.4 }); } }
+    this._pil = out; return out;
+  }
+  // teto de voo: acima do prédio mais alto do mapa (dá para passar por cima da Mega Torre e das torres)
+  _ceil() { if (this._ceilV == null) { let m = 0; for (const b of BOXES) if (!b.boatOnly && b.h > m && b.h < 900) m = b.h; this._ceilV = Math.min(720, Math.max(700, m + 30)); } return this._ceilV; } // Mega Torre ~582 m e torres 2088 com antena ~664 m
 
   // estado dos analógicos duplos (dualstick534 modo 'prancha', só no celular)
   _ds() {
@@ -607,13 +636,21 @@ export class Prancha517 {
       // ⏫/⏬ subida/descida rápida (ACDM-112) > analógico direito > ▲/▼ normais
       const vyT = fUp ? (turbo ? 38 : 34) : fDn ? -30 : Math.abs(vAx) > 0.05 ? vAx * (vAx > 0 ? 16 : 12) : up ? (turbo ? 19 : 15) : down ? -12 : 0; // ACDM-111: sobe ~50% mais rápido
       p.vy = (p.vy || 0) + (vyT - (p.vy || 0)) * (1 - Math.exp(-dt * (fUp || fDn ? 6 : vyT < 0 ? 9 : 6.5)));
-      const top = u0 != null ? Math.max(floor0 + 1.05, u0 - 1.9) : floor0 + 45;
+      const top = u0 != null ? Math.max(floor0 + 1.05, u0 - 1.9) : Math.max(floor0 + 45, this._ceil()); this._top = top;
       p.y = clamp(p.y + p.vy * dt, floor0 + 1.05, top);
       // perto do chão/mar o ⏬ freia sozinho (não bate)
       if (p.vy < -8 && p.y - floor0 < 4) p.vy += (-4 - p.vy) * Math.min(1, dt * 8);
       if (trickMin > 0) { const need = Math.min(top, floor0 + 1.05 + trickMin); if (p.y < need) { p.y += (need - p.y) * Math.min(1, dt * 12); if (p.vy < 0) p.vy = 0; } }
     }
     this._fUp = fUp; this._fDn = fDn;
+
+    // ACDM-112: segue o relevo à frente (ilhas, morros, rampas, tabuleiros): sobe antes de bater, sem parar de repente
+    if (spd > 3 && !fDn) {
+      const ux = p.vx / spd, uz = p.vz / spd, sc = Math.max(1, spd / 18); let need = -1e9;
+      for (const dd of [1.5, 4, 8, 13]) { const ax = p.x + ux * dd * sc, az = p.z + uz * dd * sc; if (this._under(ax, az, p.y) != null) continue; const f = Math.max(surfaceY(ax, az), WATER_Y, this._isl(ax, az), this._lowBox(ax, az, p.y)) + 1.05; if (f > need) need = f; }
+      const lift = need - p.y;
+      if (lift > 0 && lift < 20) { p.y = Math.min(p.y + Math.min(lift, Math.max(14, spd * 1.2) * dt), this._top != null ? this._top : p.y + lift); if (p.vy < 0) p.vy = 0; }
+    }
 
     this._ringsSync();
     // movimento em subpassos de no máx. 0,4 m: em 46 m/s não atravessa paredes finas

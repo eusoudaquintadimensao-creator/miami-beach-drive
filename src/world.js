@@ -216,7 +216,8 @@ export function collide(pos, r, boat = false, y = 0, skipRail = false) { // t522
     }
     const c = circles.get(i + ',' + j);
     if (c && !boat) for (const o of c) {
-      if (o.off) continue; // t393: palmeira quebrada não bloqueia
+      if (o.off) continue;
+      if (skipRail && y > 13) continue; // ACDM-112: prancha/voo acima de 13 m não bate em poste/palmeira (círculo não tem altura) // t393: palmeira quebrada não bloqueia
       const dx = pos.x - o.x, dz = pos.z - o.z, d2 = dx * dx + dz * dz, rr = r + o.r;
       if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); pos.x = o.x + dx / d * rr; pos.z = o.z + dz / d * rr; hit = { x: dx / d, z: dz / d }; }
     }
