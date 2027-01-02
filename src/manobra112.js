@@ -202,7 +202,8 @@ export class Manobra112 {
   // avança a manobra; devolve a altura mínima extra exigida sobre o chão/mar
   step(dt) {
     const c = this.cur;
-    if (c) {
+    if (c && this.freeze != null) { /* teste/foto: segura a manobra no meio */ }
+    else if (c) {
       c.t += dt;
       if (c.t >= c.T.dur) {
         this.cur = null; this.comboT = 0;
@@ -222,12 +223,12 @@ export class Manobra112 {
   // quaternion da manobra (local da prancha); identidade quando parada
   quat() {
     const c = this.cur; if (!c) return null;
-    const u = clamp(c.t / c.T.dur, 0, 1), e = ease(u), T = c.T;
+    const u = this.freeze != null ? this.freeze : clamp(c.t / c.T.dur, 0, 1), e = ease(u), T = c.T;
     const wob = T.wob ? Math.sin(u * Math.PI) * T.wob : 0;
     this._e.set(T.flip * e, T.spin * e, T.roll * e + wob, 'YXZ');
     return this._q.setFromEuler(this._e);
   }
-  hop() { const c = this.cur; if (!c) return 0; const u = clamp(c.t / c.T.dur, 0, 1); return Math.sin(u * Math.PI) * 0.9; }
+  hop() { const c = this.cur; if (!c) return 0; const u = this.freeze != null ? this.freeze : clamp(c.t / c.T.dur, 0, 1); return Math.sin(u * Math.PI) * 0.9; }
 
   reset() {
     if (this.combo > 0 && this.comboPts > 0) this._finishCombo();

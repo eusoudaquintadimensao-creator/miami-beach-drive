@@ -100,7 +100,7 @@ export class Pontos112 {
     const G = this.G, p = G.player, pr = this._pr(), pad = this.near;
     if (!pr || !pad || pr.on) return false;
     if (p.vehicle) {
-      const v = p.vehicle; v.speed = 0; v.vx = v.vz = v.vf = 0;
+      const v = p.vehicle; try { v.vx = 0; v.vz = 0; v.vf = 0; } catch (e) { }
       try { G.leaveCar && G.leaveCar(true); } catch (e) { }
       this._pend = { pad, t: 0 }; return true;
     }

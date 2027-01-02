@@ -24,7 +24,7 @@ const CSS = '' +
   '#p517Sprint.on{background:rgba(22,168,108,.92);border-color:rgba(180,255,220,.75);box-shadow:0 0 12px rgba(28,210,130,.45)}' +
   '#p517Board.on{background:rgba(226,112,24,.94);border-color:rgba(255,224,150,.85);box-shadow:0 0 14px rgba(255,126,34,.5)}' +
   '#p517Up{background:rgba(36,122,218,.88)}#p517Down{background:rgba(116,74,196,.88)}' +
-  '#p517FUp{background:rgba(20,150,235,.94)}#p517FDn{background:rgba(140,60,210,.94)}#p517Pick{background:linear-gradient(135deg,#19c3d6,#ff9a2a);border-color:#fff;height:44px;font-size:14px}' +
+  '#p517FUp{background:rgba(20,150,235,.94)}#p517FDn{background:rgba(140,60,210,.94)}#prancha517 #p517Pick{background:linear-gradient(135deg,#19c3d6,#ff9a2a);border-color:#fff;height:44px;min-width:44px;font-size:14px}' +
   'body.ds534-prancha #p517FUp,body.ds534-prancha #p517FDn{display:none!important}';
 
 export class Prancha517 {

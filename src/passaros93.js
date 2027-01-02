@@ -67,19 +67,19 @@ function birdGeometry(S) {
   const L = S.len, R = S.bodyR, c = S.c;
   // corpo fusiforme (lathe ao longo de z)
   const prof = [];
-  for (let i = 0; i <= 12; i++) { const u = i / 12; const r = R * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.08)), 0.75) * (u > 0.75 ? 1 - (u - 0.75) * 1.6 : 1); prof.push(new THREE.Vector2(Math.max(0.002, r), (u - 0.55) * L * 0.78)); }
+  for (let i = 0; i <= 14; i++) { const u = i / 14; const r = R * (u < 0.62 ? Math.pow(Math.sin(Math.PI / 2 * u / 0.62), 0.62) : Math.pow(Math.cos(Math.PI / 2 * (u - 0.62) / 0.38), 0.55)); prof.push(new THREE.Vector2(Math.max(0.002, r), (u - 0.55) * L * 0.78)); } // fuso: cauda fina, peito cheio, frente arredondada que encaixa no pescoço
   const body = new THREE.LatheGeometry(prof, 14).rotateX(Math.PI / 2); // eixo y -> z
   body.scale(1, 0.92, 1);
   pushGeo(body, (cc, x, y, z) => { cc.setHex(y < -R * 0.2 ? c.belly : y > R * 0.55 && z < L * 0.1 ? c.mantle : c.body); if (S.pelican && y > 0) cc.lerp(new THREE.Color(c.mantle), 0.5); }, 'body');
   // pescoço + cabeça
-  const hz = L * 0.78 * 0.45 + S.neck, hy = R * 0.55 + (S.pelican ? 0.06 : 0.01), hr = R * (S.pelican ? 0.62 : 0.78);
+  const hz = L * 0.78 * 0.4 + S.neck * 0.8, hy = R * 0.55 + (S.pelican ? 0.06 : 0.01), hr = R * (S.pelican ? 0.62 : 0.78);
   if (S.neck > 0.05) { const nk = new THREE.CylinderGeometry(R * 0.38, R * 0.55, S.neck * 1.6, 8).rotateX(-1.1).translate(0, hy * 0.6, hz - S.neck * 0.7); pushGeo(nk, (cc) => cc.setHex(c.neckc || c.body), 'body'); }
   const head = new THREE.SphereGeometry(hr, 12, 9).scale(0.9, 0.92, 1.15).translate(0, hy, hz);
   pushGeo(head, (cc, x, y, z) => {
     cc.setHex(c.head);
     if (S.cap && y > hy + hr * 0.1) cc.setHex(c.cap);
     if (S.cap && z < hz - hr * 0.5 && y > hy) cc.setHex(c.cap); // crista para trás
-    if (S.hood) { cc.setHex(c.head); if (Math.abs(x) > hr * 0.55 && y > hy + hr * 0.15 && z > hz) cc.setHex(0xffffff); } // arco branco do olho
+    if (S.hood) { cc.setHex(c.head); if (Math.abs(x) > hr * 0.72 && y > hy + hr * 0.28 && y < hy + hr * 0.5 && z > hz + hr * 0.05 && z < hz + hr * 0.42) cc.setHex(0xffffff); } // arcos brancos finos do olho
   }, 'body');
   // olhos
   for (const s of [-1, 1]) { const e = new THREE.SphereGeometry(hr * 0.16, 6, 5).translate(s * hr * 0.78, hy + hr * 0.18, hz + hr * 0.45); pushGeo(e, (cc) => cc.setHex(0x0a0a0c), 'body'); }
@@ -151,7 +151,7 @@ function birdGeometry(S) {
 
 // material com batida de asa no vertex shader (aAnim por instância: x = ângulo do ombro, y = ângulo extra da mão, z = cauda)
 function birdMaterial(tex, geo) {
-  const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.78, metalness: 0.0, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.06 });
+  const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.05 });
   const U = geo.userData;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -301,7 +301,7 @@ export class Passaros93 {
         tx = lerp(fx, ox, orbitK); tz = lerp(fz, oz, orbitK);
         ty = p.y + up + Math.sin(this.t * 0.7 + b.wob) * 0.5;
         // antecipação: mira onde o jogador vai estar
-        tx += bv.x * 0.35 * b.lagK; tz += bv.z * 0.35 * b.lagK;
+        tx += bv.x * 0.18 * b.lagK; tz += bv.z * 0.18 * b.lagK;
       } else {
         tx = b.x + b.dx * 30; tz = b.z + b.dz * 30; ty = b.y + 12;
       }
@@ -311,7 +311,7 @@ export class Passaros93 {
       let az = (tz - b.z) * 1.5 + ((acc ? bv.z : b.dz * 16) - b.vz) * 1.1;
       for (let j = 0; j < n; j++) {
         if (j === i) continue; const o = B[j];
-        const dx = b.x - o.x, dy = b.y - o.y, dz = b.z - o.z, d2 = dx * dx + dy * dy + dz * dz, mind = (b.S.span + o.S.span) * 0.75;
+        const dx = b.x - o.x, dy = b.y - o.y, dz = b.z - o.z, d2 = dx * dx + dy * dy + dz * dz, mind = (b.S.span + o.S.span) * 1.05; // envergadura já na escala da tela (1,45x): asas nunca se cruzam
         if (d2 < mind * mind && d2 > 1e-4) { const d = Math.sqrt(d2), f = (mind - d) / mind * 28; ax += dx / d * f; ay += dy / d * f * 0.6; az += dz / d * f; }
       }
       { const dx = b.x - p.x, dy = b.y - (p.y + 1), dz = b.z - p.z, d = Math.hypot(dx, dy, dz); if (d < 2.6 && d > 1e-3) { const f = (2.6 - d) * 30; ax += dx / d * f; ay += dy / d * f; az += dz / d * f; } }
@@ -357,7 +357,7 @@ export class Passaros93 {
       // LOD simples: longe da câmera (> 160 m) some (o bando nunca fica tão longe enquanto acompanha)
       const far = cam ? Math.hypot(b.x - cam.position.x, b.y - cam.position.y, b.z - cam.position.z) > 160 : false;
       e.set(b.pitch, b.h, b.roll, 'YXZ'); q.setFromEuler(e);
-      sc.setScalar(far ? 0.0001 : (b.S.pelican ? 1.15 : 1.45)); // um pouco maiores que o real para ler bem na tela do celular pp.set(b.x, b.y, b.z);
+      sc.setScalar(far ? 0.0001 : (b.S.pelican ? 1.15 : 1.45)); pp.set(b.x, b.y, b.z); // um pouco maiores que o real para ler bem na tela do celular
       m.compose(pp, q, sc); M.im.setMatrixAt(i, m);
       M.anim.setXYZ(i, b.a1, b.a2, b.tail);
       cnt[b.k]++;
