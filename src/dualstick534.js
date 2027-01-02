@@ -49,6 +49,12 @@ export class DualStick534 {
       '@media(max-width:720px),(max-height:480px){body.ds534-active #mapw{display:none!important}}',
       'body.ds534-prancha #p517Up,body.ds534-prancha #p517Down{display:none!important}',
       '#ds534Root.prancha .ds534Btn{min-height:46px;min-width:46px;font-size:13px}',
+      '.ds534RowR{display:flex;flex-direction:row;align-items:flex-end;gap:8px;pointer-events:none}',
+      '.ds534VCol{display:flex;flex-direction:column;gap:8px;pointer-events:auto;margin-bottom:22px}',
+      '.ds534VCol[hidden]{display:none!important}',
+      '.ds534VCol .ds534Btn{min-width:52px!important;min-height:50px!important;padding:4px 6px!important;font-size:12px!important;line-height:1.05;touch-action:none}',
+      '#ds534BtnFUp{background:rgba(20,120,220,.9)}#ds534BtnFDn{background:rgba(120,52,200,.9)}#ds534BtnTrick{min-width:62px!important;touch-action:none}',
+      '@media(max-height:440px){.ds534VCol{gap:6px;margin-bottom:16px}.ds534VCol .ds534Btn{min-height:44px!important;min-width:48px!important}}',
       '#ds534BtnNitro{position:relative;min-width:76px!important;min-height:56px!important;padding:6px 12px 12px!important;overflow:hidden;touch-action:none}',
       '#ds534BtnNitro.vazio{filter:grayscale(.7);opacity:.75}',
       '.ds534Ring{position:absolute;inset:2px;border-radius:999px;pointer-events:none;background:conic-gradient(var(--rc,#ffd36b) calc(var(--p,1)*360deg),rgba(255,255,255,.14) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}',
@@ -130,6 +136,7 @@ export class DualStick534 {
       e.preventDefault();
       e.stopPropagation();
       this._ptrs[side] = e.pointerId;
+      if (side === 'R') { this._tapT0 = performance.now(); this._tapX = e.clientX; this._tapY = e.clientY; this._tapMv = 0; }
       pad.classList.add('active');
       try { pad.setPointerCapture(e.pointerId); } catch (_) {}
       updateFromEvent(e);
@@ -137,12 +144,14 @@ export class DualStick534 {
     pad.addEventListener('pointermove', (e) => {
       if (this._ptrs[side] !== e.pointerId) return;
       e.preventDefault();
+      if (side === 'R') this._tapMv = Math.max(this._tapMv || 0, Math.hypot(e.clientX - this._tapX, e.clientY - this._tapY));
       updateFromEvent(e);
     });
     const endPtr = (e) => {
       if (this._ptrs[side] !== e.pointerId) return;
       this._ptrs[side] = null;
       pad.classList.remove('active');
+      if (side === 'R' && this.mode === 'prancha') { const now = performance.now(); if (now - (this._tapT0 || 0) < 230 && (this._tapMv || 0) < 12) { if (now - (this._lastTap || 0) < 380) { this.state.rTap2 = now; this._lastTap = 0; } else this._lastTap = now; } }
       this.setStick(side, 0, 0);
     };
     pad.addEventListener('pointerup', endPtr);
@@ -225,16 +234,33 @@ export class DualStick534 {
     this.btnNitro.addEventListener('pointercancel', nOff);
     this.btnNitro.addEventListener('lostpointercapture', nOff);
 
-    this.rightArc.append(this.btnNitro, this.btnLoop, this.btnRoll, this.btnSpin);
+    // ACDM-112: 🤸 Manobra (segurar + empurrar o analógico direito) e ⏫/⏬ subida/descida rápida ao lado do analógico direito
+    this.btnTrick = makeEl('button', 'ds534Btn', '🤸 Manobra');
+    this.btnTrick.id = 'ds534BtnTrick'; this.btnTrick.type = 'button'; this.btnTrick.hidden = true;
+    const holdPr = (el, fn) => {
+      const on = (e) => { e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch (_) {} el.classList.add('on'); fn(true); };
+      const off = () => { el.classList.remove('on'); fn(false); };
+      el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
+    };
+    holdPr(this.btnTrick, (v) => { const p = prn(); if (p && p.tricks) p.tricks.btnHeld = v; });
+    this.vcol = makeEl('div', 'ds534VCol'); this.vcol.hidden = true;
+    this.btnFUp = makeEl('button', 'ds534Btn', '⏫'); this.btnFUp.id = 'ds534BtnFUp'; this.btnFUp.type = 'button'; this.btnFUp.setAttribute('aria-label', 'Subida rápida');
+    this.btnFDn = makeEl('button', 'ds534Btn', '⏬'); this.btnFDn.id = 'ds534BtnFDn'; this.btnFDn.type = 'button'; this.btnFDn.setAttribute('aria-label', 'Descida rápida');
+    holdPr(this.btnFUp, (v) => { const p = prn(); if (p) p.fastUp = v; });
+    holdPr(this.btnFDn, (v) => { const p = prn(); if (p) p.fastDown = v; });
+    this.vcol.append(this.btnFUp, this.btnFDn);
+    this.rightArc.append(this.btnNitro, this.btnTrick, this.btnLoop, this.btnRoll, this.btnSpin);
     this.stickR = this._makeStick('R');
-    this.rightSide.append(this.rightArc, this.stickR.wrap);
+    const rowR = makeEl('div', 'ds534RowR'); rowR.append(this.vcol, this.stickR.wrap);
+    this.rightSide.append(this.rightArc, rowR);
 
     this.root.append(this.leftSide, this.rightSide);
     document.body.appendChild(this.root);
   }
 
   setStick(side, x, y) {
-    if (side === 'R' && this.mode === 'prancha') x = 0; // t620u: direito da prancha = só sobe/desce
+    let knobX = null;
+    if (side === 'R' && this.mode === 'prancha') { this.state.rxT = clamp(x, -1, 1); this.state.ryT = clamp(y, -1, 1); knobX = x; x = 0; } // t620u: direito da prancha = só sobe/desce (ACDM-112: x cru vai para as manobras)
     const DEAD = 0.06;
     const mag = Math.hypot(x, y);
     let vx = 0, vy = 0;
@@ -251,7 +277,7 @@ export class DualStick534 {
     } else {
       this.state.rx = vx;
       this.state.ry = vy;
-      this._renderKnob(this.stickR, vx, vy);
+      this._renderKnob(this.stickR, knobX != null ? clamp(knobX, -1, 1) : vx, vy);
     }
   }
 
@@ -320,13 +346,15 @@ export class DualStick534 {
     const isGlider = nextMode === 'glider';
 
     this.stickL.lbl.textContent = isPrancha ? 'Pilotar · Direção' : isHeli ? 'Frente · Lateral' : isPara ? 'Avançar · Frear' : isGlider ? 'Planeio · Freio' : 'Potência · Ajuste';
-    this.stickR.lbl.textContent = isPrancha ? '▲ Subir · ▼ Descer' : isHeli ? 'Giro · Altitude' : isPara ? 'Direção · Curva' : 'Direção · Altura';
+    this.stickR.lbl.textContent = isPrancha ? '▲▼ Altura · deslize = manobra' : isHeli ? 'Giro · Altitude' : isPara ? 'Direção · Curva' : 'Direção · Altura';
 
     this.btnTurbo.hidden = !isPlane526;
     this.btnSmoke.hidden = !(isPlane526 || isPlane523);
     this.btnHover.hidden = !isHeli;
     this.btnThermal.hidden = !isGlider;
     this.btnNitro.hidden = !isPrancha;
+    this.btnTrick.hidden = !isPrancha; this.vcol.hidden = !isPrancha;
+    if (!isPrancha) { const pr = this.G && this.G.nov && this.G.nov.get && this.G.nov.get('prancha517'); if (pr) { pr.fastUp = false; pr.fastDown = false; if (pr.tricks) pr.tricks.btnHeld = false; } }
     this.btnExit.textContent = isPrancha ? '🛹 Descer' : isPara ? '↩ Soltar / Pousar' : isGlider ? '↩ Pousar' : '↩ Sair';
     this.btnExit.hidden = false;
 

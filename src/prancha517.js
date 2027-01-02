@@ -2,11 +2,14 @@
 // (botão "🛹 Prancha" / tecla U, sobe até 45 m sobre terra e mar, turbo com Shift, pouso seguro em solo firme).
 // t620u (ACDM-107): voa livre sobre o mar perto da Mega Torre (ignora o "muro" invisível de 40 m dos guarda-corpos da ponte/píer),
 // colisão em subpassos (sem atravessar paredes no nitro), analógicos duplos no celular (dualstick534 modo 'prancha') e NITRO com carga.
+// ACDM-112 (t633u): voo mais fluido (aceleração/curva com suavização exponencial, câmera com atraso), ⏫/⏬ subida/descida rápida
+// (R/Q no PC), manobras radicais (manobra112.js) e pontos de prancha pela cidade (pontos112.js).
 // Carregado via lazy-load (src/t483.js) após JOGAR para manter o carregamento inicial leve (t432).
 import * as THREE from 'three';
 import { clamp, lerp, angDiff } from './util.js';
 import { BOUNDS, BOXES, WATER_Y, surfaceY, collide, walkable, rayBlock, onBridge, bayBridgeUnder } from './world.js';
 import { TOWER_SPEC } from './torre524.js';
+import { Manobra112 } from './manobra112.js'; // ACDM-112: manobras radicais
 
 const $ = (id) => document.getElementById(id);
 const IS_NEON = false;
@@ -20,7 +23,9 @@ const CSS = '' +
   '#prancha517 button:hover{background:rgba(14,22,38,.86)}' +
   '#p517Sprint.on{background:rgba(22,168,108,.92);border-color:rgba(180,255,220,.75);box-shadow:0 0 12px rgba(28,210,130,.45)}' +
   '#p517Board.on{background:rgba(226,112,24,.94);border-color:rgba(255,224,150,.85);box-shadow:0 0 14px rgba(255,126,34,.5)}' +
-  '#p517Up{background:rgba(36,122,218,.88)}#p517Down{background:rgba(116,74,196,.88)}';
+  '#p517Up{background:rgba(36,122,218,.88)}#p517Down{background:rgba(116,74,196,.88)}' +
+  '#p517FUp{background:rgba(20,150,235,.94)}#p517FDn{background:rgba(140,60,210,.94)}#p517Pick{background:linear-gradient(135deg,#19c3d6,#ff9a2a);border-color:#fff;height:44px;font-size:14px}' +
+  'body.ds534-prancha #p517FUp,body.ds534-prancha #p517FDn{display:none!important}';
 
 export class Prancha517 {
   constructor(G) {
@@ -49,6 +54,9 @@ export class Prancha517 {
     this._nitroCool = 0;
     this._nitroK = 0;        // 0..1 suavizado (chama azul, FOV)
     this._snd = null;
+    this.fastUp = false; this.fastDown = false; // ACDM-112: ⏫/⏬ (botões ou R/Q)
+    this._yawV = 0; this.padNear = null; this._camLookS = new THREE.Vector3(); this._camLookInit = false;
+    this.tricks = new Manobra112(G, this);
 
     this._buildMesh();
     this._buildUI();
@@ -177,7 +185,14 @@ export class Prancha517 {
     const bd = this.bDown = document.createElement('button');
     bd.id = 'p517Down'; bd.type = 'button'; bd.textContent = '▼ Descer'; bd.hidden = true;
 
-    root.append(bs, bb, bu, bd);
+    const bfu = this.bFUp = document.createElement('button');
+    bfu.id = 'p517FUp'; bfu.type = 'button'; bfu.textContent = '⏫ Rápido'; bfu.hidden = true; bfu.title = 'Subida rápida (R)';
+    const bfd = this.bFDn = document.createElement('button');
+    bfd.id = 'p517FDn'; bfd.type = 'button'; bfd.textContent = '⏬ Rápido'; bfd.hidden = true; bfd.title = 'Descida rápida (Q)';
+    const bpk = this.bPick = document.createElement('button');
+    bpk.id = 'p517Pick'; bpk.type = 'button'; bpk.textContent = '🏄 Pegar prancha'; bpk.hidden = true; bpk.title = 'Pegar prancha (E)';
+    bpk.addEventListener('click', (ev) => { ev.stopPropagation(); const pt = this.G.nov && this.G.nov.get && this.G.nov.get('pontos112'); if (pt && pt.pickup) pt.pickup(); });
+    root.append(bpk, bs, bb, bu, bd, bfu, bfd);
     ($('hud') || document.body).appendChild(root);
 
     root.addEventListener('pointerdown', (ev) => ev.stopPropagation());
@@ -196,6 +211,8 @@ export class Prancha517 {
     };
     bindHold(bu, 'holdUp');
     bindHold(bd, 'holdDown');
+    bindHold(bfu, 'fastUp');
+    bindHold(bfd, 'fastDown');
   }
 
   _bindKeys() {
@@ -209,7 +226,7 @@ export class Prancha517 {
       if (this.on && (e.code === 'PageUp' || e.code === 'PageDown')) e.preventDefault();
     };
     this._onKU = (e) => { this._keys.delete(e.code); };
-    this._onBlur = () => { this._keys.clear(); this.holdUp = false; this.holdDown = false; this.nitroHeld = false; };
+    this._onBlur = () => { this._keys.clear(); this.holdUp = false; this.holdDown = false; this.nitroHeld = false; this.fastUp = false; this.fastDown = false; };
     addEventListener('keydown', this._onKD);
     addEventListener('keyup', this._onKU);
     addEventListener('blur', this._onBlur);
@@ -273,17 +290,19 @@ export class Prancha517 {
       if (this.sprint) this.setSprint(false);
       this.on = true;
       this.holdUp = false; this.holdDown = false; this.nitroHeld = false; this.nitroOn = false;
-      this._bank = 0; this._pitch = 0; this._camInit = false;
+      this._bank = 0; this._pitch = 0; this._camInit = false; this._camLookInit = false; this._yawV = 0; this.fastUp = false; this.fastDown = false;
+      this.tricks.reset();
       if (surfaceY(p.x, p.z) >= -0.3 && walkable(p.x, p.z)) this._lastFirm = { x: p.x, z: p.z };
       const floor = Math.max(surfaceY(p.x, p.z), WATER_Y);
       p.y = Math.max(p.y, floor + 1.05);
       p.vy = 0; p.grounded = false; p.swim = false; p.inWater = false; p.wade = 0;
       this.board.visible = true;
       this._syncBoard(0, 0, false);
-      if (!silent && G.ui) G.ui.toast(document.body.classList.contains('touch') ? '🛹 Prancha voadora · analógico esquerdo pilota · direito sobe/desce · 🔥 Nitro: um toque = 30 s' : '🛹 Prancha voadora · Espaço/PgUp sobe · C/PgDn desce · Shift ou N = 🔥 Nitro 30 s (um toque) · U descer', 3000);
+      if (!silent && G.ui) G.ui.toast(document.body.classList.contains('touch') ? '🛹 Prancha voadora · esquerdo pilota · direito sobe/desce · deslize rápido do direito = manobra · ⏫⏬ rápido · 🔥 Nitro 30 s' : '🛹 Prancha voadora · Espaço sobe · C desce · R/Q subida/descida rápida · segure T + setas = manobras · Shift/N = 🔥 Nitro 30 s · U descer', 3600);
     } else {
       this.on = false;
-      this.holdUp = false; this.holdDown = false; this.nitroHeld = false; this.nitroOn = false; this._nitroK = 0;
+      this.holdUp = false; this.holdDown = false; this.nitroHeld = false; this.nitroOn = false; this._nitroK = 0; this.fastUp = false; this.fastDown = false;
+      this.tricks.reset();
       this._sndSet(false);
       this.board.visible = false;
       this.speed = 0;
@@ -316,12 +335,18 @@ export class Prancha517 {
   }
 
   _syncUI() {
-    const show = this.on || this.canUse();
+    const pick = !this.on && !!this.padNear;
+    const show = this.on || this.canUse() || pick;
     this.root.hidden = !show;
     if (!show) return;
-    this.bSprint.hidden = this.on;
+    const inCar = !!(this.G.player && this.G.player.vehicle);
+    if (this.bPick.hidden === pick) this.bPick.hidden = !pick;
+    this.bSprint.hidden = this.on || inCar;
+    this.bBoard.hidden = inCar;
     this.bUp.hidden = !this.on;
     this.bDown.hidden = !this.on;
+    this.bFUp.hidden = !this.on;
+    this.bFDn.hidden = !this.on;
     this.bBoard.textContent = this.on ? '🛹 Descer' : '🛹 Prancha';
     this.bBoard.classList.toggle('on', this.on);
     this.bBoard.setAttribute('aria-pressed', this.on ? 'true' : 'false');
@@ -347,7 +372,24 @@ export class Prancha517 {
       hero.g.rotation.y = p.h + 0.35;
       hero.g.rotation.x = this._pitch * 0.7;
       hero.g.rotation.z = this._bank * 0.65;
-      if (hero.pose) hero.pose('idle', 0, Math.max(dt, 1 / 60));
+      if (hero.pose) hero.pose(this.tricks && this.tricks.active() ? 'jump' : 'idle', 0, Math.max(dt, 1 / 60));
+    }
+    // ACDM-112: manobra = gira prancha + piloto juntos em volta da cintura (só o visual; a colisão não muda)
+    const qt = this.tricks && this.tricks.quat();
+    if (qt) {
+      const T = this.tricks, qb = T._qb, v = T._v, PIV = 0.95;
+      const hopY = T.hop();
+      qb.setFromEuler(this.board.rotation).multiply(qt);
+      const cx = p.x, cy = by + PIV + hopY, cz = p.z;
+      v.set(0, -PIV, 0).applyQuaternion(qb);
+      this.board.quaternion.copy(qb);
+      this.board.position.set(cx + v.x, cy + v.y, cz + v.z);
+      if (hero && hero.g) {
+        T._qh.setFromAxisAngle(T._yAx, 0.35);
+        v.set(0, -PIV + 0.05, 0).applyQuaternion(qb);
+        hero.g.position.set(cx + v.x, cy + v.y, cz + v.z);
+        hero.g.quaternion.copy(qb).multiply(T._qh);
+      }
     }
 
     const pulse = 0.92 + Math.sin(this._t * 36) * 0.08 + Math.sin(this._t * 61) * 0.05;
@@ -519,6 +561,9 @@ export class Prancha517 {
     this._nitroK = lerp(this._nitroK, nitroOn ? 1 : 0, Math.min(1, dt * (nitroOn ? 9 : 4)));
     const turbo = nitroOn;
 
+    // ACDM-112: manobras (gesto do analógico direito / T + setas) — T segurado no PC = as setas viram manobra (a prancha plana)
+    this.tricks.input(dt, ds);
+    if (this.tricks.holdT) { mx = 0; my = 0; }
     const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw), rx = -fz, rz = fx;
     let dx = fx * my + rx * mx, dz = fz * my + rz * mx;
     let dl = Math.hypot(dx, dz);
@@ -532,28 +577,43 @@ export class Prancha517 {
       tvx = dx * maxS * k;
       tvz = dz * maxS * k;
     }
-    const acc = dl > 0.05 ? (nitroOn ? 40 : 24) : 14;
-    p.vx = lerp(p.vx || 0, tvx, Math.min(1, dt * (acc / 8)));
-    p.vz = lerp(p.vz || 0, tvz, Math.min(1, dt * (acc / 8)));
+    // ACDM-112: aceleração suave e independente do FPS (exponencial): arranca macio, plana ao soltar
+    const rate = dl > 0.05 ? (nitroOn ? 3.4 : 2.5) : 1.5;
+    const ka = 1 - Math.exp(-dt * rate);
+    const ovx = p.vx || 0, ovz = p.vz || 0;
+    p.vx = ovx + (tvx - ovx) * ka;
+    p.vz = ovz + (tvz - ovz) * ka;
 
     const spd = Math.hypot(p.vx, p.vz);
     this.speed = spd;
-    let steerTurn = 0;
-    if (spd > 0.5) {
+    // curva responsiva mas suavizada: velocidade angular com limite e suavização (sem tremer em baixa velocidade)
+    let wantYawV = 0;
+    if (spd > 1.2) {
       const targetH = Math.atan2(p.vx, p.vz);
       const da = angDiff(p.h, targetH);
-      steerTurn = clamp(da, -1, 1);
-      p.h += da * Math.min(1, dt * 8.5);
+      const maxW = nitroOn ? 2.6 : 3.6;
+      wantYawV = clamp(da * 6, -maxW, maxW) * clamp((spd - 1.2) / 3, 0, 1);
     }
+    this._yawV += (wantYawV - this._yawV) * (1 - Math.exp(-dt * 11));
+    p.h += this._yawV * dt;
+    const steerTurn = clamp(this._yawV / 3.2, -1, 1);
 
     // altura primeiro (a colisão usa a altura nova), limitada entre o chão/mar e +45 m
+    const trickMin = this.tricks.step(dt); // altura mínima extra durante a manobra (pouso seguro)
+    const fUp = this.fastUp || hasK('KeyR'), fDn = this.fastDown || hasK('KeyQ');
     {
       const floor0 = this._floor(p.x, p.z, p.y);
       const u0 = this._under(p.x, p.z, p.y);
-      const vyT = Math.abs(vAx) > 0.05 ? vAx * (vAx > 0 ? 16 : 12) : up ? (turbo ? 19 : 15) : down ? -12 : 0; // ACDM-111: sobe ~50% mais rápido
-      p.vy = lerp(p.vy || 0, vyT, Math.min(1, dt * (vyT < 0 ? 18 : 10)));
-      p.y = clamp(p.y + p.vy * dt, floor0 + 1.05, u0 != null ? Math.max(floor0 + 1.05, u0 - 1.9) : floor0 + 45);
+      // ⏫/⏬ subida/descida rápida (ACDM-112) > analógico direito > ▲/▼ normais
+      const vyT = fUp ? (turbo ? 38 : 34) : fDn ? -30 : Math.abs(vAx) > 0.05 ? vAx * (vAx > 0 ? 16 : 12) : up ? (turbo ? 19 : 15) : down ? -12 : 0; // ACDM-111: sobe ~50% mais rápido
+      p.vy = (p.vy || 0) + (vyT - (p.vy || 0)) * (1 - Math.exp(-dt * (fUp || fDn ? 6 : vyT < 0 ? 9 : 6.5)));
+      const top = u0 != null ? Math.max(floor0 + 1.05, u0 - 1.9) : floor0 + 45;
+      p.y = clamp(p.y + p.vy * dt, floor0 + 1.05, top);
+      // perto do chão/mar o ⏬ freia sozinho (não bate)
+      if (p.vy < -8 && p.y - floor0 < 4) p.vy += (-4 - p.vy) * Math.min(1, dt * 8);
+      if (trickMin > 0) { const need = Math.min(top, floor0 + 1.05 + trickMin); if (p.y < need) { p.y += (need - p.y) * Math.min(1, dt * 12); if (p.vy < 0) p.vy = 0; } }
     }
+    this._fUp = fUp; this._fDn = fDn;
 
     this._ringsSync();
     // movimento em subpassos de no máx. 0,4 m: em 46 m/s não atravessa paredes finas
@@ -592,10 +652,11 @@ export class Prancha517 {
     if (input) input.jump = false;
 
     const accelK = clamp(dl > 0.05 ? Math.min(1, dl) : 0, 0, 1) * 0.75 + (vUp ? 0.45 : 0) + clamp(spd / 22, 0, 0.5);
-    const targetPitch = (dl > 0.05 ? 0.14 + this._nitroK * 0.1 : 0) + (vUp ? -0.18 : vDn ? 0.16 : 0);
-    const targetBank = clamp(-steerTurn * 0.36 - mx * 0.18, -0.42, 0.42);
-    this._pitch = lerp(this._pitch, targetPitch, Math.min(1, dt * 7));
-    this._bank = lerp(this._bank, targetBank, Math.min(1, dt * 7));
+    const targetPitch = (dl > 0.05 ? 0.14 + this._nitroK * 0.1 : 0) + (this._fUp ? -0.3 : this._fDn ? 0.28 : vUp ? -0.18 : vDn ? 0.16 : 0);
+    const targetBank = clamp(-steerTurn * 0.5 - mx * 0.12, -0.55, 0.55);
+    const kr = 1 - Math.exp(-dt * 6);
+    this._pitch += (targetPitch - this._pitch) * kr;
+    this._bank += (targetBank - this._bank) * kr;
 
     this._syncBoard(dt, clamp(accelK, 0, 1.2), false);
     return true;
@@ -619,15 +680,22 @@ export class Prancha517 {
     if (cy < floor) cy = floor;
     if (!this._camInit) { this._camPos.set(cx, cy, cz); this._camInit = true; }
     else {
-      const k = Math.min(1, dt * 12);
-      this._camPos.x = lerp(this._camPos.x, cx, k);
-      this._camPos.y = lerp(this._camPos.y, cy, k);
-      this._camPos.z = lerp(this._camPos.z, cz, k);
+      // ACDM-112: atraso de câmera suave e independente do FPS (horizontal mais firme, vertical com mais atraso)
+      const kh = 1 - Math.exp(-dt * (this.nitroOn ? 11 : 8.5)), kv = 1 - Math.exp(-dt * 5.5);
+      this._camPos.x += (cx - this._camPos.x) * kh;
+      this._camPos.y += (cy - this._camPos.y) * kv;
+      this._camPos.z += (cz - this._camPos.z) * kh;
+      // nunca fica longe demais do alvo (evita a câmera "ficar para trás" no nitro)
+      const ex = this._camPos.x - cx, ey = this._camPos.y - cy, ez = this._camPos.z - cz, el = Math.hypot(ex, ey, ez);
+      if (el > 6) { const s = 6 / el; this._camPos.set(cx + ex * s, cy + ey * s, cz + ez * s); }
     }
+    if (this._camPos.y < floor) this._camPos.y = floor;
     camera.position.copy(this._camPos);
     if (this._nitroK > 0.2) { const tt = this._t * 55, a = this._nitroK * 0.05; camera.position.x += Math.sin(tt * 1.7) * a; camera.position.y += Math.sin(tt * 2.3 + 1.1) * a * 0.7; }
     this._camLook.set(fx + Math.sin(p.h) * 1.1, fy + 0.1, fz + Math.cos(p.h) * 1.1);
-    camera.lookAt(this._camLook);
+    if (!this._camLookInit) { this._camLookS.copy(this._camLook); this._camLookInit = true; }
+    else { const kl = 1 - Math.exp(-dt * 16); this._camLookS.lerp(this._camLook, kl); }
+    camera.lookAt(this._camLookS);
     // FOV: abre com a velocidade e dá um "chute" no nitro (o main.js volta ao normal quando sai da prancha)
     const baseF = innerHeight > innerWidth ? 72 : 60;
     const fT = baseF + Math.min(8, this.speed * 0.18) + this._nitroK * 14;
@@ -732,6 +800,9 @@ export class Prancha517 {
       vy: p ? Math.round((p.vy || 0) * 100) / 100 : 0,
       nitroVisible: !!(this.nitroGroup && this.nitroGroup.visible && this.board && this.board.visible),
       y: p ? Math.round(p.y * 100) / 100 : 0,
+      fastUp: !!this._fUp, fastDown: !!this._fDn, yawV: Math.round(this._yawV * 100) / 100,
+      padNear: this.padNear ? this.padNear.name : null,
+      tricks: this.tricks ? this.tricks.info() : null,
     };
   }
 }
