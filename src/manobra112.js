@@ -114,13 +114,13 @@ export class Manobra112 {
     const x = ds.rxT || 0, y = ds.ryT != null ? ds.ryT : (ds.ry || 0), m = Math.hypot(x, y);
     // toque duplo no analógico direito = Giro 720°
     if (ds.rTap2 && ds.rTap2 !== this._tap2) { this._tap2 = ds.rTap2; this.trigger('s720', 'tap2'); }
+    if (this.btnHeld && !this._btnWas) this._btnDirUsed = false; // acabou de apertar 🤸
     // 🤸 segurado + empurrar = manobra na hora
     if (this.btnHeld) {
       if (m > 0.7 && !this._btnFired) { this._btnFired = true; this._btnDirUsed = true; this.trigger(this.dirTrick(x, y), 'btn'); }
       if (m < 0.35) this._btnFired = false;
     }
     if (this._btnWas && !this.btnHeld) { if (!this._btnDirUsed) this.trigger('spinR', 'btnTap'); }
-    if (this.btnHeld && !this._btnWas) this._btnDirUsed = false;
     this._btnWas = this.btnHeld;
     // círculo rápido = pirueta
     if (m > 0.6) {
@@ -132,17 +132,17 @@ export class Manobra112 {
       if (Math.abs(this._circ) > TAU * 0.8) { this._circA = null; this._circ = 0; this._arm = null; this._st = 'h'; this.trigger('pirueta', 'circle'); return; }
     } else if (m < 0.4) { this._lowT += dt; if (this._lowT > 0.15) { this._circA = null; this._circ = 0; } }
     if (this.btnHeld) return;
-    // flick: sai do centro e chega na borda em < 0,22 s, volta ao centro em < 0,38 s
+    // flick: sai do centro e chega na borda em < 0,26 s, volta ao centro em < 0,42 s
     if (this._st === 'c') {
       if (m > 0.35) { this._st = 'o'; this._tLeave = now; }
     } else if (this._st === 'o') {
-      if (m > 0.8) { if (now - this._tLeave < 220) { this._st = 'a'; this._arm = this.dirTrick(x, y); this._armT = now; } else this._st = 'h'; }
+      if (m > 0.8) { if (now - this._tLeave < 260) { this._st = 'a'; this._arm = this.dirTrick(x, y); this._armT = now; } else this._st = 'h'; }
       else if (m < 0.3) this._st = 'c';
-      else if (now - this._tLeave > 220) this._st = 'h';
+      else if (now - this._tLeave > 260) this._st = 'h';
     } else if (this._st === 'a') {
       if (m > 0.8) this._arm = this.dirTrick(x, y);
-      if (m < 0.3) { if (now - this._armT < 380 && this._arm) this.trigger(this._arm, 'flick'); this._st = 'c'; this._arm = null; }
-      else if (now - this._armT > 380) { this._st = 'h'; this._arm = null; }
+      if (m < 0.3) { if (now - this._armT < 420 && this._arm) this.trigger(this._arm, 'flick'); this._st = 'c'; this._arm = null; }
+      else if (now - this._armT > 420) { this._st = 'h'; this._arm = null; }
     } else if (m < 0.3) this._st = 'c'; // 'h' = empurrão normal (sobe/desce), sem manobra
   }
 

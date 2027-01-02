@@ -55,7 +55,7 @@ export class DualStick534 {
       '.ds534VCol .ds534Btn{min-width:52px!important;min-height:50px!important;padding:4px 6px!important;font-size:12px!important;line-height:1.05;touch-action:none}',
       '#ds534BtnFUp{background:rgba(20,120,220,.9)}#ds534BtnFDn{background:rgba(120,52,200,.9)}#ds534BtnTrick{min-width:62px!important;touch-action:none}',
       '@media(max-height:440px){.ds534VCol{gap:6px;margin-bottom:16px}.ds534VCol .ds534Btn{min-height:44px!important;min-width:48px!important}}',
-      '#ds534BtnNitro{position:relative;min-width:76px!important;min-height:56px!important;padding:6px 12px 12px!important;overflow:hidden;touch-action:none}',
+      '#ds534BtnNitro{position:relative;min-width:90px!important;white-space:nowrap;min-height:56px!important;padding:6px 12px 12px!important;overflow:hidden;touch-action:none}',
       '#ds534BtnNitro.vazio{filter:grayscale(.7);opacity:.75}',
       '.ds534Ring{position:absolute;inset:2px;border-radius:999px;pointer-events:none;background:conic-gradient(var(--rc,#ffd36b) calc(var(--p,1)*360deg),rgba(255,255,255,.14) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}',
       '.ds534Ring.on{--rc:#fff27a}.ds534Ring.rec{--rc:#29f0ff}#ds534BtnNitro.on{box-shadow:0 0 16px #ff7b1c,0 4px 14px rgba(0,0,0,.42)}',
