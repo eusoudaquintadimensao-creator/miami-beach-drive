@@ -93,7 +93,7 @@ export const TRACK_ZONE = { x0: -1088, x1: -698, z0: -716, z1: -443 };
 export const inTrackZone = (x, z, m = 0) => x > TRACK_ZONE.x0 - m && x < TRACK_ZONE.x1 + m && z > TRACK_ZONE.z0 - m && z < TRACK_ZONE.z1 + m;
 export const SERP_ZONE = { x0: -1040, x1: -280, z0: 575, z1: 900 };
 export const inSerpZone = (x, z, m = 0) => x > SERP_ZONE.x0 - m && x < SERP_ZONE.x1 + m && z > SERP_ZONE.z0 - m && z < SERP_ZONE.z1 + m;
-export const HOOKS = { surfs: [], map: [], grounds: [] }; // pistas registram aderência, desenho no mapa e altura de tabuleiro (pontes)
+export const HOOKS = { surfs: [], map: [], grounds: [], lands: [] }; // pistas registram aderência, desenho no mapa e altura de tabuleiro (pontes)
 HOOKS.surf = (x, z) => { for (const f of HOOKS.surfs) { const r = f(x, z); if (r != null) return r; } return null; };
 const POOLS = []; // poças do pântano (visual)
 {
@@ -116,6 +116,7 @@ export const bayBridgeUnder = (x) => bayBridgeY(x) - BAY_BRIDGE.thick;
 const bayBridgeHigh = (x) => bayBridgeUnder(x) >= WATER_Y + 2.4;
 export function onPier(x, z) { for (const p of PIERS) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) { if (p.holes && p.holes.length && p.holes.some(h => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1)) continue; return p; } return null; } // t419: tábuas quebradas abrem buraco (o carro passa)
 function landBase(x, z) {
+  for (const f of HOOKS.lands) if (f(x, z)) return true;
   if (x >= ISL.x0 && x < SHORE_X + 200 && z >= ISL.z0 && z <= ISL.z1) return true;
   if (x >= MAIN.x0 && x <= MAIN.x1 && z >= MAIN.z0 && z <= MAIN.z1) return true;
   if (inSerpZone(x, z)) return true; // aterro do Circuito Solara Bay, ao sul da Casa Solara
@@ -156,6 +157,7 @@ export function roadAt(x, z) { // via mais próxima (para o GPS e nomes de rua)
   return { seg: best, d: bd };
 }
 export function districtName(x, z) {
+  const d113 = HOOKS.dist && HOOKS.dist(x, z); if (d113) return d113;
   if (inSerpZone(x, z) && z > 718) return 'Circuito Solara Bay';
   if (x > 322) return 'Praia de Solara';
   if (x > 25) return z > 560 ? 'Ponta Sul' : 'Solara Beach';
@@ -198,6 +200,7 @@ export function collide(pos, r, boat = false, y = 0, skipRail = false) { // t522
     if (a) for (const b of a) {
       if (b.off) continue;
       if (b.boatOnly && !boat) continue;
+      if (b.land && boat) continue;
       if ((skipRail || boat) && b.rail) continue; // t522: barcos/jet skis/iates passam por baixo do guarda-corpo (a onda levantava o casco acima de y0)
       if (y > b.h) continue;
       if (b.y0 != null && y < b.y0) continue;

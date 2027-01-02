@@ -54,9 +54,10 @@ const PYLONS = [1875, 2025]; // vão central de 150 m entre as torres
 const SERP_GAP = [560, 915]; // sem pilares sobre o Circuito Solara Bay (arco por baixo do tabuleiro)
 
 // ---------------------------------------------------------------- ilha
-export const ISL = { x0: -2350, x1: 650, z0: 3150, z1: 6150, cx: -850, cz: 4650, hw: 1500, hh: 1500, R: 420 };
+// ACDM-113: ilha deslocada 1200 m para oeste (a ponte e a praça continuam iguais) para abrir espaço à Orla Nova (praia estendida até z 5680)
+export const ISL = { x0: -3550, x1: -550, z0: 3150, z1: 6150, cx: -2050, cz: 4650, hw: 1500, hh: 1500, R: 420 };
 const PLAZA = { x: -850, z: 3262, r: 72, y: 8 };
-const NG = 7, GX0 = -2050, GZ0 = 3480, GS = 400, RW = 8; // grade 7x7 de cruzamentos, estradas com 16 m de largura
+const NG = 7, GX0 = -3250, GZ0 = 3480, GS = 400, RW = 8; // grade 7x7 de cruzamentos, estradas com 16 m de largura
 const SURF = { deck: { grip: 1.0, drag: 0.02, max: 1 }, dirt: { grip: 0.9, drag: 0.05, max: 1 }, grass: { grip: 0.72, drag: 0.14, max: 0.78 }, sand: { grip: 0.6, drag: 0.22, max: 0.62 },
   mud: { grip: 0.46, drag: 0.42, max: 0.55 }, water: { grip: 0.82, drag: 0.2, max: 0.86 }, plaza: { grip: 1.0, drag: 0.03, max: 1 }, sea: { grip: 0.5, drag: 1, max: 0.2 }, lagoon: { grip: 0.5, drag: 1, max: 0.2 } };
 const PLACES = ['Vale das Ondulações', 'Morro do Vento', 'Lagoa dos Jacarés', 'Trilha das Capivaras', 'Curva das Poças', 'Baixada da Lama', 'Serra Verde', 'Mirante do Sol',
@@ -122,7 +123,7 @@ export class IlhaOffroad586 {
       this.edges.push(e); if (!access) { this.ekey.set(A.id + '-' + B.id, e.id); this.ekey.set(B.id + '-' + A.id, e.id); }
       return e;
     };
-    this.access = addEdge({ x: PLAZA.x, z: PLAZA.z + PLAZA.r - 6, id: -1 }, N(3, 0), 0, true);
+    this.access = addEdge({ x: PLAZA.x, z: PLAZA.z + PLAZA.r - 6, id: -1 }, N(6, 0), 0, true);
     for (let j = 0; j < NG; j++) for (let i = 0; i < NG; i++) {
       if (i < NG - 1) addEdge(N(i, j), N(i + 1, j), (r() < 0.5 ? -1 : 1) * (22 + r() * 48));
       if (j < NG - 1) addEdge(N(i, j), N(i, j + 1), (r() < 0.5 ? -1 : 1) * (22 + r() * 48));
