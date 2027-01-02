@@ -63,7 +63,7 @@ export class Pontos112 {
     const discG = new THREE.CircleGeometry(1.7, 40).rotateX(-Math.PI / 2);
     const ringG = new THREE.TorusGeometry(1.7, 0.08, 6, 48).rotateX(Math.PI / 2);
     const beamG = new THREE.CylinderGeometry(0.9, 1.5, 7, 20, 1, true).translate(0, 3.5, 0);
-    const boardG = new THREE.CapsuleGeometry(0.34, 1.35, 4, 14).rotateX(Math.PI / 2).scale(1, 0.13, 1);
+    const boardG = new THREE.CapsuleGeometry(0.34, 1.35, 4, 14).rotateX(Math.PI / 2).scale(1.35, 0.17, 1.35);
     // textura da base: anéis e seta (canvas 128 px, uma só)
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
     const gr = g.createRadialGradient(64, 64, 6, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(0.45, 'rgba(255,255,255,.35)'); gr.addColorStop(0.8, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -73,7 +73,7 @@ export class Pontos112 {
     const discM = new THREE.MeshBasicMaterial({ color: c1, map: tex, transparent: true, opacity: 0.85, blending: add, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
     const ringM = new THREE.MeshBasicMaterial({ color: c2, toneMapped: false });
     const beamM = new THREE.MeshBasicMaterial({ color: c1, transparent: true, opacity: 0.16, blending: add, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    const boardM = new THREE.MeshStandardMaterial({ color: N ? 0x1b2234 : 0xf4f6fa, roughness: 0.3, metalness: N ? 0.6 : 0.3, emissive: c1, emissiveIntensity: 0.35 });
+    const boardM = new THREE.MeshStandardMaterial({ color: N ? 0x1b2234 : 0xf4f6fa, roughness: 0.3, metalness: N ? 0.6 : 0.3, emissive: c2, emissiveIntensity: 0.55 });
     this.disc = new THREE.InstancedMesh(discG, discM, n); this.ring = new THREE.InstancedMesh(ringG, ringM, n);
     this.beam = new THREE.InstancedMesh(beamG, beamM, n); this.boardI = new THREE.InstancedMesh(boardG, boardM, n);
     this.group = new THREE.Group(); this.group.name = 'pontos112'; this.group.userData.noLote98 = true;

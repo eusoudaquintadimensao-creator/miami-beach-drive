@@ -294,7 +294,7 @@ export class Passaros93 {
       let tx, ty, tz;
       if (acc) {
         // vaga em "V" aberto ao lado/à frente do jogador (visível da câmera que fica atrás)
-        const lat = b.side * (3.2 + b.rank * 2.3 + (b.S.pelican ? 1.5 : 0)), fwd = 3.5 - b.rank * 1.6, up = 2.4 + b.rank * 0.7 + (b.S.pelican ? 1.2 : 0);
+        const lat = b.side * (2.8 + b.rank * 2.0 + (b.S.pelican ? 1.4 : 0)), fwd = 2.5 - b.rank * 1.4, up = 1.9 + b.rank * 0.6 + (b.S.pelican ? 1.0 : 0);
         const fx = p.x + c * lat + s * fwd, fz = p.z - s * lat + c * fwd;
         const oa = this._orb + (i / n) * TAU, orr = 8 + (i % 3) * 1.6;
         const ox = p.x + Math.sin(oa) * orr, oz = p.z + Math.cos(oa) * orr;
